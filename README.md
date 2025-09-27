@@ -1,10 +1,10 @@
-# 🏥 Asani Health POC
+# 🏥 Nurse Calling System (Asani Health)
 
 This project is a **Proof of Concept (POC)** health dashboard that visualizes hospital metrics in real-time using **MQTT** and **WebSocket** communication.  
 
 It consists of:
 - A **Python backend** (`hospital_mqtt_simulator.py`) that simulates hospital MQTT data and serves it via WebSocket.  
-- A **React.js frontend** (`hospital-dashboard`) that displays live insights like Overview, LED Dashboard, Call Frequency, and Call Response Time.
+- A **React.js frontend** (`frontend-dashboard`) that displays live insights like Overview, LED Dashboard, Call Frequency, and Call Response Time.
 
 ---
 
@@ -12,9 +12,9 @@ It consists of:
 
 ```
 
-Asani-Health-POC/
-├── hospital\_mqtt\_simulator.py    # Python MQTT & WebSocket simulator (backend)
-└── hospital-dashboard/           # React frontend dashboard
+Nurse-Calling-System/
+├── hospital_mqtt_simulator.py    # Python MQTT & WebSocket simulator (backend)
+└──frontend-dashboard/           # React frontend dashboard
 
 ````
 
@@ -34,7 +34,7 @@ Before running the project, ensure you have the following installed:
 
 1. Open your terminal and navigate to the project root folder:
    ```bash
-   cd Asani-Health-POC
+   cd Nurse-Calling-System
    ```
 
 2. Run the MQTT simulator (backend):
@@ -52,7 +52,7 @@ Before running the project, ensure you have the following installed:
 1. Navigate to the React dashboard folder:
 
    ```bash
-   cd hospital-dashboard
+   cd frontend-dashboard
    ````
 
 2. Install dependencies:
