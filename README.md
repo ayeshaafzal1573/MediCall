@@ -41,7 +41,7 @@ Before running the project, ensure you have the following installed:
 
    ```bash
    python hospital_mqtt_simulator.py
-   ```
+   ````
 
 > This will start a WebSocket server and simulate hospital call data pushed via MQTT.
 
@@ -53,25 +53,25 @@ Before running the project, ensure you have the following installed:
 
    ```bash
    cd hospital-dashboard
-   ```
+   ````
 
 2. Install dependencies:
 
    ```bash
    npm install
-   ```
+   ````
 
 3. Start the development server:
 
    ```bash
    npm run dev
-   ```
+   ````
 
 4. Open the browser and visit:
 
-   ```
+   ```bash
    http://localhost:5173/
-   ```
+   ````
 
 ---
 
