@@ -35,7 +35,7 @@ Before running the project, ensure you have the following installed:
 1. Open your terminal and navigate to the project root folder:
    ```bash
    cd Asani-Health-POC
-````
+   ```
 
 2. Run the MQTT simulator (backend):
 
