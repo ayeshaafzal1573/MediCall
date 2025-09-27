@@ -1,1 +1,103 @@
-# Asani-Health-POC
+# 🏥 Asani Health POC
+
+This project is a **Proof of Concept (POC)** health dashboard that visualizes hospital metrics in real-time using **MQTT** and **WebSocket** communication.  
+
+It consists of:
+- A **Python backend** (`hospital_mqtt_simulator.py`) that simulates hospital MQTT data and serves it via WebSocket.  
+- A **React.js frontend** (`hospital-dashboard`) that displays live insights like Overview, LED Dashboard, Call Frequency, and Call Response Time.
+
+---
+
+## 🚀 Project Structure
+
+```
+
+Asani-Health-POC/
+├── hospital\_mqtt\_simulator.py    # Python MQTT & WebSocket simulator (backend)
+└── hospital-dashboard/           # React frontend dashboard
+
+````
+
+---
+
+## ⚙️ Prerequisites
+
+Before running the project, ensure you have the following installed:
+
+- [Python 3.8+](https://www.python.org/downloads/)
+- [Node.js 18+](https://nodejs.org/en/download/)
+- npm (comes with Node.js)
+
+---
+
+## 🧠 Backend Setup
+
+1. Open your terminal and navigate to the project root folder:
+   ```bash
+   cd Asani-Health-POC
+````
+
+2. Run the MQTT simulator (backend):
+
+   ```bash
+   python hospital_mqtt_simulator.py
+   ```
+
+> This will start a WebSocket server and simulate hospital call data pushed via MQTT.
+
+---
+
+## 💻 Frontend Setup
+
+1. Navigate to the React dashboard folder:
+
+   ```bash
+   cd hospital-dashboard
+   ```
+
+2. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+3. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+4. Open the browser and visit:
+
+   ```
+   http://localhost:5173/
+   ```
+
+---
+
+## 🧩 Features
+
+* ✅ Real-time data streaming using WebSocket
+* ✅ Dummy data simulation using MQTT
+* ✅ Overview dashboard
+* ✅ LED dashboard visualization
+* ✅ Call frequency analytics
+* ✅ Response time insights
+
+---
+
+## 🧠 Notes
+
+* Ensure the backend (`hospital_mqtt_simulator.py`) is **running before** starting the frontend, so the dashboard can receive real-time data.
+* You can modify the dummy MQTT data or simulation logic in `hospital_mqtt_simulator.py`.
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer         | Technology                   |
+| ------------- | ---------------------------- |
+| Frontend      | React.js, Vite, Tailwind CSS |
+| Backend       | Python, paho-mqtt, WebSocket |
+| Communication | MQTT + WebSocket             |
+| Data Type     | JSON                         |
