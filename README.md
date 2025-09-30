@@ -35,6 +35,7 @@ Before running the project, ensure you have the following installed:
 1. Open your terminal and navigate to the project root folder:
    ```bash
    cd Nurse-Calling-System
+   pip install paho-mqtt websockets asyncio typing-extensions json5
    ```
 
 2. Run the MQTT simulator (backend):
@@ -44,6 +45,20 @@ Before running the project, ensure you have the following installed:
    ````
 
 > This will start a WebSocket server and simulate hospital call data pushed via MQTT.
+
+## Create .exe file 
+
+1. Open your terminal and navigate to the project root folder:
+   ```bash
+   cd Nurse-Calling-System
+   ```
+
+2. Run : 
+   ```bash
+   pyinstaller --clean --onefile --icon=icon.ico --add-data "hospital_mqtt_simulator.py;." --add-data "frontend-dashboard;frontend-dashboard" --name "AsaniHealth" --hidden-import=paho.mqtt --hidden-import=websockets launcher.py
+   ````
+
+> This will takes 3-5 minutes to create a .exe in the dist folder then Run the .exe file it will start frontend & backend scripts runs at localhost:5173
 
 ---
 

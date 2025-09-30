@@ -15,6 +15,8 @@ from datetime import datetime
 from typing import Set
 import signal
 import sys
+# NEW: Import threading for checking main thread
+import threading
 
 # Configure logging
 logging.basicConfig(level=logging.INFO,
@@ -253,28 +255,34 @@ def signal_handler(sig, frame):
     sys.exit(0)
 
 def main():
-    signal.signal(signal.SIGINT, signal_handler)
+    # FIX: Only set signal handler if in main thread to avoid ValueError in threaded/bundled runs
+    if threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGINT, signal_handler)
 
-    print("🏥 Hospital Call System MQTT + WebSocket Bridge")
-    print("=" * 60)
+    # Use default values - no user input needed
+    broker_host = "test.mosquitto.org"
+    broker_port = 1883
+    websocket_port = 8765
 
-    broker_host = input("MQTT Broker Host (default: test.mosquitto.org): ").strip() or "test.mosquitto.org"
-    broker_port = input("MQTT Broker Port (default: 1883): ").strip()
-    broker_port = int(broker_port) if broker_port else 1883
-
-    websocket_port = input("WebSocket Port (default: 8765): ").strip()
-    websocket_port = int(websocket_port) if websocket_port else 8765
+    logger.info("🏥 Hospital Call System MQTT + WebSocket Bridge")
+    logger.info(f"📡 MQTT Broker: {broker_host}:{broker_port}")
+    logger.info(f"🌐 WebSocket Port: {websocket_port}")
+    logger.info("=" * 60)
 
     bridge = HospitalMQTTWebSocketBridge(broker_host, broker_port, websocket_port)
     success = bridge.start()
 
     if not success:
-        print("❌ Failed to start the simulator. Please check your connection settings.")
+        logger.error("❌ Failed to start the simulator. Please check your connection settings.")
         sys.exit(1)
 
     # keep main thread alive
-    while True:
-        time.sleep(1)
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        logger.info("\n🛑 Shutting down gracefully...")
+        sys.exit(0)
 
 if __name__ == "__main__":
     main()
