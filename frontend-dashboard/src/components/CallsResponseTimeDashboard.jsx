@@ -1,16 +1,56 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { Calendar, Clock, TrendingUp, Activity, BarChart3 } from "lucide-react";
+import {
+  Calendar,
+  Clock,
+  TrendingUp,
+  Activity,
+  BarChart3,
+  Download,
+  Filter,
+  User,
+  Building,
+} from "lucide-react";
 import { hospitalData } from "./HospitalData";
+import { useAuth } from "./AuthContext";
+import {
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+  ReferenceLine,
+  BarChart,
+  Bar,
+} from "recharts";
 
 const ResponseTimeDashboard = ({ realTimeData = [] }) => {
-  const [dateRange, setDateRange] = useState(() => {
-    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    const now = new Date();
-    return {
-      startDate: sevenDaysAgo.toISOString().slice(0, 16),
-      endDate: now.toISOString().slice(0, 16)
-    };
+  const { user } = useAuth();
+  const today = new Date();
+  const sevenDaysAgo = new Date();
+  sevenDaysAgo.setDate(today.getDate() - 7);
+
+  const [dateRange, setDateRange] = useState({
+    startDate: sevenDaysAgo.toISOString().slice(0, 16),
+    endDate: today.toISOString().slice(0, 16),
   });
+
+  const [presetRange, setPresetRange] = useState("last7d");
+  const [responseTimeFilter, setResponseTimeFilter] = useState("all");
+  const [roomFilter, setRoomFilter] = useState("all");
+  const [inchargeFilter, setInchargeFilter] = useState("all");
+  const [stationFilter, setStationFilter] = useState("all");
+  const [chartType, setChartType] = useState("line");
+  const [isExporting, setIsExporting] = useState(false);
+
+  const presetRanges = [
+    { label: "Last 7 Days", value: "last7d", days: 7 },
+    { label: "Last 30 Days", value: "last30d", days: 30 },
+    { label: "Last 24 Hours", value: "last24h", hours: 24 },
+    { label: "Custom Range", value: "custom" },
+  ];
 
   // Persistent data from localStorage with hospitalData as fallback
   const [persistentData, setPersistentData] = useState(() => {
@@ -24,6 +64,14 @@ const ResponseTimeDashboard = ({ realTimeData = [] }) => {
 
   const realTimeDataRef = useRef([]);
 
+  const responseTimeFilters = [
+    { label: "All Responses", value: "all" },
+    { label: "< 3 mins", value: "less3" },
+    { label: "3-5 mins", value: "3to5" },
+    { label: "5-10 mins", value: "5to10" },
+    { label: "> 10 mins", value: "more10" },
+  ];
+
   // Update localStorage when persistentData changes
   useEffect(() => {
     try {
@@ -33,7 +81,7 @@ const ResponseTimeDashboard = ({ realTimeData = [] }) => {
     }
   }, [persistentData]);
 
-  // Process real-time data
+  // Process real-time data - FIXED: Added proper dependencies
   useEffect(() => {
     if (realTimeData && realTimeData.length > 0) {
       const newData = realTimeData
@@ -49,6 +97,8 @@ const ResponseTimeDashboard = ({ realTimeData = [] }) => {
           ...item,
           id: `rt_${Date.now()}_${index}`,
           timestamp: item.timestamp || new Date().toISOString(),
+          logged_by:
+            user?.role === "incharge" ? user.name : item.assigned_nurse,
         }));
 
       if (newData.length > 0) {
@@ -56,105 +106,283 @@ const ResponseTimeDashboard = ({ realTimeData = [] }) => {
         if (realTimeDataRef.current.length > 1000) {
           realTimeDataRef.current = realTimeDataRef.current.slice(0, 1000);
         }
-        console.log("Latest Real-Time Data for Response Time:", newData);
       }
     }
-  }, [realTimeData]);
+  }, [realTimeData, user?.role, user?.name]); // FIXED: Added proper dependencies
 
-  // Combine all data
-  const allData = useMemo(() => {
-    return [...realTimeDataRef.current, ...persistentData];
-  }, [realTimeDataRef.current, persistentData]);
+  // Enhanced persistent data with logged_by
+  const enhancedPersistentData = useMemo(() => {
+    return persistentData.map((item) => ({
+      ...item,
+      logged_by: user?.role === "incharge" ? user.name : item.assigned_nurse,
+    }));
+  }, [persistentData, user]);
 
-  // Process data and generate chart data for response times
-  const { chartData, avgResponseTime, avgShiftA, avgShiftB, totalResponses } = useMemo(() => {
+  const allData = [...realTimeDataRef.current, ...enhancedPersistentData];
+
+  // Get unique values for filters
+  const { uniqueRooms, uniqueIncharges, uniqueStations } = useMemo(() => {
+    const rooms = [...new Set(allData.map((item) => item.room_id))].sort();
+    const incharges = [
+      ...new Set(allData.map((item) => item.logged_by || item.assigned_nurse)),
+    ].sort();
+    const stations = [...new Set(allData.map((item) => item.station))].sort();
+
+    return {
+      uniqueRooms: ["all", ...rooms],
+      uniqueIncharges: ["all", ...incharges],
+      uniqueStations: ["all", ...stations],
+    };
+  }, [allData]);
+
+  // Handle preset date range changes
+  const handlePresetChange = (presetValue) => {
+    setPresetRange(presetValue);
+
+    if (presetValue === "custom") return;
+
+    const newEnd = new Date();
+    const newStart = new Date();
+
+    if (presetValue === "last7d") {
+      newStart.setDate(newEnd.getDate() - 7);
+    } else if (presetValue === "last30d") {
+      newStart.setDate(newEnd.getDate() - 30);
+    } else if (presetValue === "last24h") {
+      newStart.setHours(newEnd.getHours() - 24);
+    }
+
+    setDateRange({
+      startDate: newStart.toISOString().slice(0, 16),
+      endDate: newEnd.toISOString().slice(0, 16),
+    });
+  };
+
+  const handleDateChange = (field, value) => {
+    const newDateRange = { ...dateRange, [field]: value };
+    setDateRange(newDateRange);
+    setPresetRange("custom");
+  };
+
+  // Process data and generate chart data for response times - FIXED: Added proper data filtering
+  const { chartData, statistics } = useMemo(() => {
     if (!dateRange.startDate || !dateRange.endDate) {
-      return { 
-        chartData: [], 
-        avgResponseTime: 0, 
-        avgShiftA: 0, 
-        avgShiftB: 0, 
-        totalResponses: 0 
+      return {
+        chartData: [],
+        statistics: {
+          avgResponseTime: 0,
+          avgShiftA: 0,
+          avgShiftB: 0,
+          totalResponses: 0,
+          minResponse: 0,
+          maxResponse: 0,
+        },
       };
     }
 
     const startDate = new Date(dateRange.startDate);
     const endDate = new Date(dateRange.endDate);
-    
-    // Filter data within date range (only reset events with response times)
-    const filteredData = allData.filter(item => {
+    endDate.setHours(23, 59, 59, 999); // Include entire end date
+
+    // Filter data within date range with all filters applied
+    let filteredData = allData.filter((item) => {
       const itemDate = new Date(item.timestamp);
-      return itemDate >= startDate && 
-             itemDate <= endDate && 
-             item.event === "reset" && 
-             item.response_time_seconds;
+      const dateInRange = itemDate >= startDate && itemDate <= endDate;
+
+      if (!dateInRange) return false;
+
+      // Only include reset events with response times
+      if (item.event !== "reset" || !item.response_time_seconds) return false;
+
+      // Room filter
+      if (roomFilter !== "all" && item.room_id !== roomFilter) {
+        return false;
+      }
+
+      // Response time filter
+      const responseMinutes = item.response_time_seconds / 60;
+      switch (responseTimeFilter) {
+        case "less3":
+          if (responseMinutes >= 3) return false;
+          break;
+        case "3to5":
+          if (responseMinutes < 3 || responseMinutes > 5) return false;
+          break;
+        case "5to10":
+          if (responseMinutes <= 5 || responseMinutes > 10) return false;
+          break;
+        case "more10":
+          if (responseMinutes <= 10) return false;
+          break;
+        default:
+          break;
+      }
+
+      // Incharge filter (for managers and admin)
+      if (
+        (user?.role === "manager" || user?.role === "admin") &&
+        inchargeFilter !== "all" &&
+        item.logged_by !== inchargeFilter
+      ) {
+        return false;
+      }
+
+      // Station filter (for managers and admin)
+      if (
+        (user?.role === "manager" || user?.role === "admin") &&
+        stationFilter !== "all" &&
+        item.station !== stationFilter
+      ) {
+        return false;
+      }
+
+      return true;
     });
 
-    // Calculate overall averages
+    console.log("Filtered data for response times:", filteredData.length); // Debug log
+
+    // Calculate overall statistics
     const totalResponses = filteredData.length;
-    const avgResponseTime = totalResponses > 0 
-      ? Math.round(filteredData.reduce((sum, item) => sum + item.response_time_seconds, 0) / totalResponses / 60 * 10) / 10
-      : 0;
+    const avgResponseTime =
+      totalResponses > 0
+        ? Number(
+            (
+              filteredData.reduce(
+                (sum, item) => sum + item.response_time_seconds,
+                0
+              ) /
+              totalResponses /
+              60
+            ).toFixed(1)
+          )
+        : 0;
 
     // Calculate shift-wise averages
-    const shiftAData = filteredData.filter(item => item.shift === "A");
-    const shiftBData = filteredData.filter(item => item.shift === "B");
-    
-    const avgShiftA = shiftAData.length > 0 
-      ? Math.round(shiftAData.reduce((sum, item) => sum + item.response_time_seconds, 0) / shiftAData.length / 60 * 10) / 10
-      : 0;
-      
-    const avgShiftB = shiftBData.length > 0 
-      ? Math.round(shiftBData.reduce((sum, item) => sum + item.response_time_seconds, 0) / shiftBData.length / 60 * 10) / 10
-      : 0;
+    const shiftAData = filteredData.filter((item) => item.shift === "A");
+    const shiftBData = filteredData.filter((item) => item.shift === "B");
 
-    // Generate daily chart data (grouped by day)
+    const avgShiftA =
+      shiftAData.length > 0
+        ? Number(
+            (
+              shiftAData.reduce(
+                (sum, item) => sum + item.response_time_seconds,
+                0
+              ) /
+              shiftAData.length /
+              60
+            ).toFixed(1)
+          )
+        : 0;
+
+    const avgShiftB =
+      shiftBData.length > 0
+        ? Number(
+            (
+              shiftBData.reduce(
+                (sum, item) => sum + item.response_time_seconds,
+                0
+              ) /
+              shiftBData.length /
+              60
+            ).toFixed(1)
+          )
+        : 0;
+
+    // Calculate min and max
+    const responseTimes = filteredData.map(
+      (item) => item.response_time_seconds / 60
+    );
+    const minResponse =
+      responseTimes.length > 0
+        ? Number(Math.min(...responseTimes).toFixed(1))
+        : 0;
+    const maxResponse =
+      responseTimes.length > 0
+        ? Number(Math.max(...responseTimes).toFixed(1))
+        : 0;
+
+    // Generate daily chart data
     const generateDailyData = () => {
       const dailyData = [];
       const current = new Date(startDate);
       current.setHours(0, 0, 0, 0);
-      
+
       while (current <= endDate) {
         const dayStart = new Date(current);
         const dayEnd = new Date(current);
         dayEnd.setDate(dayEnd.getDate() + 1);
-        
-        const dayResponses = filteredData.filter(item => {
+
+        const dayResponses = filteredData.filter((item) => {
           const itemDate = new Date(item.timestamp);
           return itemDate >= dayStart && itemDate < dayEnd;
         });
 
         // Calculate averages for the day
-        const dayAvg = dayResponses.length > 0 
-          ? Math.round(dayResponses.reduce((sum, item) => sum + item.response_time_seconds, 0) / dayResponses.length / 60 * 10) / 10
-          : 0;
+        const dayAvg =
+          dayResponses.length > 0
+            ? Number(
+                (
+                  dayResponses.reduce(
+                    (sum, item) => sum + item.response_time_seconds,
+                    0
+                  ) /
+                  dayResponses.length /
+                  60
+                ).toFixed(1)
+              )
+            : 0;
 
-        const dayShiftA = dayResponses.filter(item => item.shift === "A");
-        const dayShiftB = dayResponses.filter(item => item.shift === "B");
-        
-        const dayAvgA = dayShiftA.length > 0 
-          ? Math.round(dayShiftA.reduce((sum, item) => sum + item.response_time_seconds, 0) / dayShiftA.length / 60 * 10) / 10
-          : 0;
-          
-        const dayAvgB = dayShiftB.length > 0 
-          ? Math.round(dayShiftB.reduce((sum, item) => sum + item.response_time_seconds, 0) / dayShiftB.length / 60 * 10) / 10
-          : 0;
+        const dayShiftA = dayResponses.filter((item) => item.shift === "A");
+        const dayShiftB = dayResponses.filter((item) => item.shift === "B");
+
+        const dayAvgA =
+          dayShiftA.length > 0
+            ? Number(
+                (
+                  dayShiftA.reduce(
+                    (sum, item) => sum + item.response_time_seconds,
+                    0
+                  ) /
+                  dayShiftA.length /
+                  60
+                ).toFixed(1)
+              )
+            : 0;
+
+        const dayAvgB =
+          dayShiftB.length > 0
+            ? Number(
+                (
+                  dayShiftB.reduce(
+                    (sum, item) => sum + item.response_time_seconds,
+                    0
+                  ) /
+                  dayShiftB.length /
+                  60
+                ).toFixed(1)
+              )
+            : 0;
 
         dailyData.push({
-          label: current.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
-          date: current.toISOString().split('T')[0],
+          label: current.toLocaleDateString("en-US", {
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+          }),
+          date: current.toISOString().split("T")[0],
           timestamp: current.getTime(),
           avgResponse: dayAvg,
           avgShiftA: dayAvgA,
           avgShiftB: dayAvgB,
           responseCount: dayResponses.length,
           shiftAResponses: dayShiftA.length,
-          shiftBResponses: dayShiftB.length
+          shiftBResponses: dayShiftB.length,
         });
-        
+
         current.setDate(current.getDate() + 1);
       }
-      
+
       return dailyData;
     };
 
@@ -162,14 +390,224 @@ const ResponseTimeDashboard = ({ realTimeData = [] }) => {
 
     return {
       chartData,
-      avgResponseTime,
-      avgShiftA,
-      avgShiftB,
-      totalResponses
+      statistics: {
+        avgResponseTime,
+        avgShiftA,
+        avgShiftB,
+        totalResponses,
+        minResponse,
+        maxResponse,
+      },
     };
-  }, [allData, dateRange]);
+  }, [
+    allData,
+    dateRange,
+    responseTimeFilter,
+    roomFilter,
+    inchargeFilter,
+    stationFilter,
+    user?.role,
+  ]); // FIXED: Added proper dependencies
 
-  const maxResponseTime = Math.max(...chartData.map(item => Math.max(item.avgResponse, item.avgShiftA, item.avgShiftB)), 10);
+  // Export functions
+  const exportToPDF = async () => {
+    setIsExporting(true);
+    try {
+      const htmlContent = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Response Time Analysis Report</title>
+          <style>
+            body { font-family: Arial, sans-serif; margin: 20px; }
+            .header { text-align: center; margin-bottom: 30px; }
+            .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 20px 0; }
+            .stat-card { background: #f8f9fa; padding: 15px; border-radius: 8px; text-align: center; }
+            .filters { background: #e9ecef; padding: 15px; border-radius: 8px; margin: 20px 0; }
+            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+            th { background-color: #f2f2f2; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <h1>Response Time Analysis Report</h1>
+            <p>Generated by: ${user?.name} (${user?.role})</p>
+            <p>Date: ${new Date().toLocaleString()}</p>
+          </div>
+          
+          <div class="filters">
+            <h3>Filters Applied</h3>
+            <p><strong>Date Range:</strong> ${new Date(
+              dateRange.startDate
+            ).toLocaleDateString()} - ${new Date(
+        dateRange.endDate
+      ).toLocaleDateString()}</p>
+            <p><strong>Response Time:</strong> ${
+              responseTimeFilters.find((f) => f.value === responseTimeFilter)
+                ?.label
+            }</p>
+            ${
+              roomFilter !== "all"
+                ? `<p><strong>Room:</strong> ${roomFilter}</p>`
+                : ""
+            }
+            ${
+              inchargeFilter !== "all"
+                ? `<p><strong>Incharge:</strong> ${inchargeFilter}</p>`
+                : ""
+            }
+            ${
+              stationFilter !== "all"
+                ? `<p><strong>Station:</strong> ${stationFilter}</p>`
+                : ""
+            }
+          </div>
+
+          <div class="stats">
+            <div class="stat-card">
+              <h3>Avg Response Time</h3>
+              <p style="font-size: 24px; font-weight: bold; color: #3b82f6;">${
+                statistics.avgResponseTime
+              }m</p>
+            </div>
+            <div class="stat-card">
+              <h3>Shift A Avg</h3>
+              <p style="font-size: 24px; font-weight: bold; color: #10b981;">${
+                statistics.avgShiftA
+              }m</p>
+            </div>
+            <div class="stat-card">
+              <h3>Shift B Avg</h3>
+              <p style="font-size: 24px; font-weight: bold; color: #4388BC;">${
+                statistics.avgShiftB
+              }m</p>
+            </div>
+          </div>
+
+          <div class="stats">
+            <div class="stat-card">
+              <h3>Total Responses</h3>
+              <p style="font-size: 24px; font-weight: bold; color: #8b5cf6;">${
+                statistics.totalResponses
+              }</p>
+            </div>
+            <div class="stat-card">
+              <h3>Minimum</h3>
+              <p style="font-size: 24px; font-weight: bold; color: #ef4444;">${
+                statistics.minResponse
+              }m</p>
+            </div>
+            <div class="stat-card">
+              <h3>Maximum</h3>
+              <p style="font-size: 24px; font-weight: bold; color: #f59e0b;">${
+                statistics.maxResponse
+              }m</p>
+            </div>
+          </div>
+
+          <h3>Daily Response Time Data</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Avg Response (m)</th>
+                <th>Shift A Avg (m)</th>
+                <th>Shift B Avg (m)</th>
+                <th>Total Responses</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${chartData
+                .map(
+                  (item) => `
+                <tr>
+                  <td>${item.label}</td>
+                  <td>${item.avgResponse}</td>
+                  <td>${item.avgShiftA}</td>
+                  <td>${item.avgShiftB}</td>
+                  <td>${item.responseCount}</td>
+                </tr>
+              `
+                )
+                .join("")}
+            </tbody>
+          </table>
+        </body>
+        </html>
+      `;
+
+      const blob = new Blob([htmlContent], { type: "text/html" });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `response-time-report-${dateRange.startDate}-to-${dateRange.endDate}.html`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Export failed:", error);
+      alert("Export failed. Please try again.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const exportToExcel = async () => {
+    if (user?.role !== "admin") return;
+
+    setIsExporting(true);
+    try {
+      const headers = [
+        "Date",
+        "Avg Response (m)",
+        "Shift A Avg (m)",
+        "Shift B Avg (m)",
+        "Total Responses",
+        "Shift A Count",
+        "Shift B Count",
+      ].join(",");
+
+      const csvData = chartData
+        .map((item) => {
+          return [
+            item.label,
+            item.avgResponse,
+            item.avgShiftA,
+            item.avgShiftB,
+            item.responseCount,
+            item.shiftAResponses,
+            item.shiftBResponses,
+          ]
+            .map((field) => `"${field}"`)
+            .join(",");
+        })
+        .join("\n");
+
+      const csvContent = headers + "\n" + csvData;
+      const blob = new Blob([csvContent], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `response-time-data-${dateRange.startDate}-to-${dateRange.endDate}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Excel export failed:", error);
+      alert("Excel export failed. Please try again.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const formatTooltip = (value, name) => {
+    return [`${value}m`, name];
+  };
 
   return (
     <div className="space-y-6">
@@ -179,7 +617,7 @@ const ResponseTimeDashboard = ({ realTimeData = [] }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-blue-100 text-sm">Avg Response Time</p>
-              <p className="text-3xl font-bold">{avgResponseTime}</p>
+              <p className="text-3xl font-bold">{statistics.avgResponseTime}</p>
               <p className="text-blue-200 text-xs mt-1">minutes</p>
             </div>
             <Clock className="w-8 h-8 text-blue-200" />
@@ -190,7 +628,7 @@ const ResponseTimeDashboard = ({ realTimeData = [] }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-green-100 text-sm">Shift A Avg Time</p>
-              <p className="text-3xl font-bold">{avgShiftA}</p>
+              <p className="text-3xl font-bold">{statistics.avgShiftA}</p>
               <p className="text-green-200 text-xs mt-1">minutes</p>
             </div>
             <TrendingUp className="w-8 h-8 text-green-200" />
@@ -201,7 +639,7 @@ const ResponseTimeDashboard = ({ realTimeData = [] }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-purple-100 text-sm">Shift B Avg Time</p>
-              <p className="text-3xl font-bold">{avgShiftB}</p>
+              <p className="text-3xl font-bold">{statistics.avgShiftB}</p>
               <p className="text-purple-200 text-xs mt-1">minutes</p>
             </div>
             <TrendingUp className="w-8 h-8 text-purple-200" />
@@ -212,7 +650,7 @@ const ResponseTimeDashboard = ({ realTimeData = [] }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-orange-100 text-sm">Total Responses</p>
-              <p className="text-3xl font-bold">{totalResponses}</p>
+              <p className="text-3xl font-bold">{statistics.totalResponses}</p>
               <p className="text-orange-200 text-xs mt-1">recorded</p>
             </div>
             <Activity className="w-8 h-8 text-orange-200" />
@@ -220,191 +658,313 @@ const ResponseTimeDashboard = ({ realTimeData = [] }) => {
         </div>
       </div>
 
-      {/* Chart Section */}
+      {/* Enhanced Filters Section with Date Range like Overview */}
       <div className="bg-white rounded-xl shadow-lg p-6">
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 gap-4">
-          <h3 className="text-xl font-semibold text-gray-800">Response Time Trends</h3>
-          
-          {/* Date Range Selector with Time */}
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-2">
-              <Calendar className="w-4 h-4 text-gray-600" />
-              <input
-                type="datetime-local"
-                value={dateRange.startDate}
-                onChange={(e) => setDateRange(prev => ({
-                  ...prev,
-                  startDate: e.target.value
-                }))}
-                className="bg-transparent border-none text-sm focus:outline-none"
-              />
+          <div>
+            <h3 className="text-xl font-semibold text-gray-800">
+              Response Time Trends
+            </h3>
+            <p className="text-gray-600">
+              Analyze response time patterns and performance
+            </p>
+          </div>
+        </div>
+
+        {/* Enhanced Date Range Selector like Overview */}
+        <div className="bg-gray-50 p-4 rounded-lg mb-6">
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+            {/* Date Range */}
+            <div className="lg:col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Date Range
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <select
+                  value={presetRange}
+                  onChange={(e) => handlePresetChange(e.target.value)}
+                  className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  {presetRanges.map((range) => (
+                    <option key={range.value} value={range.value}>
+                      {range.label}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="flex gap-2">
+                  <input
+                    type="datetime-local"
+                    value={dateRange.startDate}
+                    onChange={(e) =>
+                      handleDateChange("startDate", e.target.value)
+                    }
+                    className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  />
+                  <input
+                    type="datetime-local"
+                    value={dateRange.endDate}
+                    onChange={(e) =>
+                      handleDateChange("endDate", e.target.value)
+                    }
+                    className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  />
+                </div>
+              </div>
             </div>
-            
-            <span className="self-center text-gray-500">to</span>
-            
-            <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-2">
-              <Calendar className="w-4 h-4 text-gray-600" />
-              <input
-                type="datetime-local"
-                value={dateRange.endDate}
-                onChange={(e) => setDateRange(prev => ({
-                  ...prev,
-                  endDate: e.target.value
-                }))}
-                className="bg-transparent border-none text-sm focus:outline-none"
-              />
+
+            {/* Response Time Filter */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Response Time
+              </label>
+              <select
+                value={responseTimeFilter}
+                onChange={(e) => setResponseTimeFilter(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              >
+                {responseTimeFilters.map((filter) => (
+                  <option key={filter.value} value={filter.value}>
+                    {filter.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Room Filter */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Room
+              </label>
+              <select
+                value={roomFilter}
+                onChange={(e) => setRoomFilter(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              >
+                {uniqueRooms.map((room) => (
+                  <option key={room} value={room}>
+                    {room === "all" ? "All Rooms" : `Room ${room}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Chart Type */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Chart Type
+              </label>
+              <select
+                value={chartType}
+                onChange={(e) => setChartType(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              >
+                <option value="line">Line Chart</option>
+                <option value="bar">Bar Chart</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Manager & Admin Filters */}
+          {(user?.role === "manager" || user?.role === "admin") && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+              {/* Incharge Filter */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <User className="w-4 h-4 inline mr-1" />
+                  Shift Incharge
+                </label>
+                <select
+                  value={inchargeFilter}
+                  onChange={(e) => setInchargeFilter(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  {uniqueIncharges.map((incharge) => (
+                    <option key={incharge} value={incharge}>
+                      {incharge === "all" ? "All Incharges" : incharge}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Station Filter */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <Building className="w-4 h-4 inline mr-1" />
+                  Nursing Station
+                </label>
+                <select
+                  value={stationFilter}
+                  onChange={(e) => setStationFilter(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  {uniqueStations.map((station) => (
+                    <option key={station} value={station}>
+                      {station === "all" ? "All Stations" : station}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
+          {/* Export Buttons */}
+          <div className="flex justify-end gap-2 mt-4">
+            <button
+              onClick={exportToPDF}
+              disabled={isExporting || chartData.length === 0}
+              className="flex items-center gap-2 bg-blue-500 hover:bg-blue-600 disabled:bg-gray-400 text-white px-4 py-2 rounded-lg text-sm transition-colors cursor-pointer disabled:cursor-not-allowed"
+            >
+              <Download className="w-4 h-4" />
+              {isExporting ? "Exporting..." : "PDF"}
+            </button>
+
+            {user?.role === "admin" && (
+              <button
+                onClick={exportToExcel}
+                disabled={isExporting || chartData.length === 0}
+                className="flex items-center gap-2 bg-green-500 hover:bg-green-600 disabled:bg-gray-400 text-white px-4 py-2 rounded-lg text-sm transition-colors cursor-pointer disabled:cursor-not-allowed"
+              >
+                <Download className="w-4 h-4" />
+                {isExporting ? "Exporting..." : "Excel"}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Statistics Legend */}
+        <div className="bg-gray-50 rounded-lg p-4 mb-6">
+          <h4 className="text-lg font-semibold text-gray-800 mb-3">
+            Response Time Statistics
+          </h4>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="text-center">
+              <div className="text-2xl font-bold text-blue-600">
+                {statistics.avgResponseTime}m
+              </div>
+              <div className="text-sm text-gray-600">Overall Average</div>
+            </div>
+            <div className="text-center">
+              <div className="text-2xl font-bold text-red-600">
+                {statistics.minResponse}m
+              </div>
+              <div className="text-sm text-gray-600">Minimum</div>
+            </div>
+            <div className="text-center">
+              <div className="text-2xl font-bold text-yellow-600">
+                {statistics.maxResponse}m
+              </div>
+              <div className="text-sm text-gray-600">Maximum</div>
+            </div>
+            <div className="text-center">
+              <div className="text-2xl font-bold text-purple-600">
+                {statistics.totalResponses}
+              </div>
+              <div className="text-sm text-gray-600">Total Responses</div>
             </div>
           </div>
         </div>
 
-        {/* Bar Chart */}
+        {/* Chart */}
         <div className="mt-8">
           {chartData.length > 0 ? (
             <div className="space-y-4">
-              <div className="text-sm text-gray-500 text-center">
-                Showing Daily Data • Each bar represents 1 day
-              </div>
-              
-              {/* Bar Chart Container */}
-              <div className="h-96 border-l-2 border-b-2 border-gray-200 pb-4 pl-4 relative">
-                {/* Average Lines */}
-                <div className="absolute inset-0">
-                  {/* Overall Average Line */}
-                  {/* <div 
-                    className="absolute w-full border-t-2 border-dashed border-blue-400 opacity-60"
-                    style={{ bottom: `${(avgResponseTime / maxResponseTime) * 100}%` }}
-                  >
-                    <div className="absolute -left-16 -top-2 text-xs text-blue-600 font-semibold">
-                      Overall Avg: {avgResponseTime}m
-                    </div>
-                  </div> */}
-                  
-                  {/* Shift A Average Line */}
-                  {/* <div 
-                    className="absolute w-full border-t-2 border-dashed border-green-400 opacity-60"
-                    style={{ bottom: `${(avgShiftA / maxResponseTime) * 100}%` }}
-                  >
-                    <div className="absolute -left-16 -top-2 text-xs text-green-600 font-semibold">
-                      Shift A Avg: {avgShiftA}m
-                    </div>
-                  </div> */}
-                  
-                  {/* Shift B Average Line */}
-                  {/* <div 
-                    className="absolute w-full border-t-2 border-dashed border-purple-400 opacity-60"
-                    style={{ bottom: `${(avgShiftB / maxResponseTime) * 100}%` }}
-                  >
-                    <div className="absolute -left-16 -top-2 text-xs text-purple-600 font-semibold">
-                      Shift B Avg: {avgShiftB}m
-                    </div>
-                  </div> */}
-                </div>
+              <ResponsiveContainer width="100%" height={400}>
+                {chartType === "line" ? (
+                  <LineChart data={chartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                    <XAxis dataKey="label" tick={{ fill: "#6b7280" }} />
+                    <YAxis
+                      tick={{ fill: "#6b7280" }}
+                      label={{
+                        value: "Response Time (minutes)",
+                        angle: -90,
+                        position: "insideLeft",
+                      }}
+                    />
+                    <Tooltip formatter={formatTooltip} />
+                    <Legend />
+                    <Line
+                      type="monotone"
+                      dataKey="avgResponse"
+                      stroke="#3b82f6"
+                      strokeWidth={2}
+                      name="Overall Average"
+                      dot={{ fill: "#3b82f6", strokeWidth: 2 }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="avgShiftA"
+                      stroke="#10b981"
+                      strokeWidth={2}
+                      name="Shift A"
+                      dot={{ fill: "#10b981", strokeWidth: 2 }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="avgShiftB"
+                      stroke="#4388BC"
+                      strokeWidth={2}
+                      name="Shift B"
+                      dot={{ fill: "#4388BC", strokeWidth: 2 }}
+                    />
+                    <ReferenceLine
+                      y={statistics.avgResponseTime}
+                      stroke="#3b82f6"
+                      strokeDasharray="3 3"
+                      label="Overall Avg"
+                    />
+                  </LineChart>
+                ) : (
+                  <BarChart data={chartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                    <XAxis dataKey="label" tick={{ fill: "#6b7280" }} />
+                    <YAxis
+                      tick={{ fill: "#6b7280" }}
+                      label={{
+                        value: "Response Time (minutes)",
+                        angle: -90,
+                        position: "insideLeft",
+                      }}
+                    />
+                    <Tooltip formatter={formatTooltip} />
+                    <Legend />
+                    <Bar
+                      dataKey="avgResponse"
+                      fill="#3b82f6"
+                      name="Overall Average"
+                    />
+                    <Bar dataKey="avgShiftA" fill="#10b981" name="Shift A" />
+                    <Bar dataKey="avgShiftB" fill="#4388BC" name="Shift B" />
+                  </BarChart>
+                )}
+              </ResponsiveContainer>
 
-                {/* Bars */}
-                <div className="flex items-end justify-between h-full relative z-10 gap-2 px-4">
-                  {chartData.map((item, index) => (
-                    <div key={index} className="flex flex-col items-center flex-1 h-full relative group">
-                      {/* Bar Group */}
-                      <div className="flex items-end justify-center gap-1 w-full h-full">
-                        {/* Overall Response Bar */}
-                        {item.avgResponse > 0 && (
-                          <div 
-                            className="w-1/3 bg-blue-500 rounded-t hover:bg-blue-600 transition-colors relative group/overall min-h-2"
-                            style={{ height: `${(item.avgResponse / maxResponseTime) * 95}%` }}
-                          >
-                            <div className="absolute -top-8 left-1/2 transform -translate-x-1/2 bg-black text-white text-xs rounded py-1 px-2 opacity-0 group-hover/overall:opacity-100 transition-opacity whitespace-nowrap">
-                              Overall: {item.avgResponse}m
-                            </div>
-                          </div>
-                        )}
-                        
-                        {/* Shift A Bar */}
-                        {item.avgShiftA > 0 && (
-                          <div 
-                            className="w-1/3 bg-green-500 rounded-t hover:bg-green-600 transition-colors relative group/shifta min-h-2"
-                            style={{ height: `${(item.avgShiftA / maxResponseTime) * 95}%` }}
-                          >
-                            <div className="absolute -top-8 left-1/2 transform -translate-x-1/2 bg-black text-white text-xs rounded py-1 px-2 opacity-0 group-hover/shifta:opacity-100 transition-opacity whitespace-nowrap">
-                              Shift A: {item.avgShiftA}m
-                            </div>
-                          </div>
-                        )}
-                        
-                        {/* Shift B Bar */}
-                        {item.avgShiftB > 0 && (
-                          <div 
-                            className="w-1/3 bg-purple-500 rounded-t hover:bg-purple-600 transition-colors relative group/shiftb min-h-2"
-                            style={{ height: `${(item.avgShiftB / maxResponseTime) * 95}%` }}
-                          >
-                            <div className="absolute -top-8 left-1/2 transform -translate-x-1/2 bg-black text-white text-xs rounded py-1 px-2 opacity-0 group-hover/shiftb:opacity-100 transition-opacity whitespace-nowrap">
-                              Shift B: {item.avgShiftB}m
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                      
-                      {/* X-axis Label */}
-                      <div className="text-xs text-gray-600 mt-2 text-center whitespace-nowrap absolute -bottom-8 w-full">
-                        {item.label}
-                      </div>
-                      
-                      {/* Response Count */}
-                      {/* <div className="text-xs font-semibold text-gray-800 mt-1 absolute -bottom-16 text-center w-full">
-                        {item.responseCount} resp
-                        {item.shiftAResponses > 0 || item.shiftBResponses > 0 ? (
-                          <div className="text-xs text-gray-600">
-                            (A:{item.shiftAResponses} B:{item.shiftBResponses})
-                          </div>
-                        ) : null}
-                      </div> */}
-                    </div>
-                  ))}
-                </div>
-              </div>
-              
-              {/* Y-axis Labels */}
-              {/* <div className="flex justify-between text-xs text-gray-500 px-4">
-                <span>0m</span>
-                <span>{Math.round(maxResponseTime * 0.25)}m</span>
-                <span>{Math.round(maxResponseTime * 0.5)}m</span>
-                <span>{Math.round(maxResponseTime * 0.75)}m</span>
-                <span>{maxResponseTime}m</span>
-              </div> */}
-              
-              {/* Legend */}
-              <div className="flex justify-center gap-6 mt-6 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 bg-blue-500 rounded"></div>
-                  <span className="text-sm text-gray-700">Overall Average</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 bg-green-500 rounded"></div>
-                  <span className="text-sm text-gray-700">Shift A</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 bg-purple-500 rounded"></div>
-                  <span className="text-sm text-gray-700">Shift B</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  {/* <div className="w-4 h-0 border-t-2 border-dashed border-blue-400"></div> */}
-                  {/* <span className="text-sm text-gray-700">Overall Avg Line</span> */}
-                </div>
-                <div className="flex items-center gap-2">
-                  {/* <div className="w-4 h-0 border-t-2 border-dashed border-green-400"></div> */}
-                  {/* <span className="text-sm text-gray-700">Shift A Avg Line</span> */}
-                </div>
-                <div className="flex items-center gap-2">
-                  {/* <div className="w-4 h-0 border-t-2 border-dashed border-purple-400"></div> */}
-                  {/* <span className="text-sm text-gray-700">Shift B Avg Line</span> */}
-                </div>
+              <div className="text-center text-sm text-gray-500">
+                Showing {statistics.totalResponses} response
+                {statistics.totalResponses !== 1 ? "s" : ""} across{" "}
+                {chartData.length} day{chartData.length !== 1 ? "s" : ""}
+                {roomFilter !== "all" && ` • Room: ${roomFilter}`}
+                {responseTimeFilter !== "all" &&
+                  ` • ${
+                    responseTimeFilters.find(
+                      (f) => f.value === responseTimeFilter
+                    )?.label
+                  }`}
+                {inchargeFilter !== "all" && ` • Incharge: ${inchargeFilter}`}
+                {stationFilter !== "all" && ` • Station: ${stationFilter}`}
               </div>
             </div>
           ) : (
             <div className="text-center py-12">
               <BarChart3 className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-              <div className="text-gray-500 text-lg mb-2">No response time data available</div>
+              <div className="text-gray-500 text-lg mb-2">
+                No response time data available
+              </div>
               <div className="text-gray-400 text-sm">
-                Select a different date range or check your data source
+                {statistics.totalResponses === 0
+                  ? "No reset events with response times found for the selected filters. Try adjusting your date range or filters."
+                  : "Select a different date range or check your data source"}
               </div>
             </div>
           )}

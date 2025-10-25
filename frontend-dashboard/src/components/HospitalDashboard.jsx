@@ -22,12 +22,14 @@ import {
   Bed,
   Building,
   Home,
+  LogOut,
 } from "lucide-react";
 import OverviewDashboard from "./OverviewDashboard";
 import CallsFrequencyDashboard from "./CallsFrequencyDashboard";
 import ResponseTimeDashboard from "./CallsResponseTimeDashboard";
 import LEDDashboard from "./LEDDashboard";
 import asaniLogo from "../assets/asani-logo.jpg";
+import { useAuth } from "./AuthContext";
 
 const HospitalDashboard = () => {
   const [activeTab, setActiveTab] = useState("overview");
@@ -37,21 +39,18 @@ const HospitalDashboard = () => {
   const reconnectTimeoutRef = useRef(null);
   const reconnectAttempts = useRef(0);
   const maxReconnectAttempts = 5;
+  const { user, logout } = useAuth();
 
-  // WebSocket connection with improved error handling
+  // WebSocket connection
   useEffect(() => {
     const connectWebSocket = () => {
-      // Clear any existing reconnection timeout
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
         reconnectTimeoutRef.current = null;
       }
 
-      // Don't attempt to connect if we've exceeded max attempts
       if (reconnectAttempts.current >= maxReconnectAttempts) {
-        console.log(
-          "❌ Max WebSocket reconnection attempts reached. Stopping reconnection attempts."
-        );
+        console.log("❌ Max WebSocket reconnection attempts reached.");
         return;
       }
 
@@ -62,7 +61,7 @@ const HospitalDashboard = () => {
         wsRef.current.onopen = () => {
           console.log("✅ WebSocket connected");
           setWsConnected(true);
-          reconnectAttempts.current = 0; // Reset attempts on successful connection
+          reconnectAttempts.current = 0;
         };
 
         wsRef.current.onmessage = (event) => {
@@ -76,8 +75,6 @@ const HospitalDashboard = () => {
 
         wsRef.current.onclose = (event) => {
           setWsConnected(false);
-
-          // Only attempt to reconnect if it wasn't a manual close and we haven't exceeded attempts
           if (
             event.code !== 1000 &&
             reconnectAttempts.current < maxReconnectAttempts
@@ -86,21 +83,18 @@ const HospitalDashboard = () => {
             console.log(
               `⚠️ WebSocket disconnected (attempt ${reconnectAttempts.current}/${maxReconnectAttempts}). Reconnecting in 5s...`
             );
-
             reconnectTimeoutRef.current = setTimeout(() => {
               connectWebSocket();
             }, 5000);
           } else if (reconnectAttempts.current >= maxReconnectAttempts) {
             console.log(
-              "❌ WebSocket connection failed after maximum attempts. Please check if the WebSocket server is running on localhost:8765"
+              "❌ WebSocket connection failed after maximum attempts."
             );
           }
         };
 
         wsRef.current.onerror = (err) => {
-          console.error(
-            "WebSocket connection error. Make sure the WebSocket server is running on localhost:8765"
-          );
+          console.error("WebSocket connection error.");
           setWsConnected(false);
         };
       } catch (error) {
@@ -112,23 +106,25 @@ const HospitalDashboard = () => {
     connectWebSocket();
 
     return () => {
-      // Clear reconnection timeout on cleanup
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
       }
-
-      // Close WebSocket connection
       if (wsRef.current) {
-        wsRef.current.onclose = null; // Prevent reconnection attempt
-        wsRef.current.close(1000); // Normal closure
+        wsRef.current.onclose = null;
+        wsRef.current.close(1000);
       }
     };
   }, []);
 
+  const handleLogout = () => {
+    // FIXED: Only remove user info, keep data in localStorage
+    logout();
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 flex">
-      {/* Left Sidebar */}
-      <aside className="w-64 bg-white shadow-lg border-r border-gray-200 flex flex-col">
+      {/* FIXED: Sticky Sidebar */}
+      <aside className="w-64 bg-white shadow-lg border-r border-gray-200 flex flex-col sticky top-0 h-screen">
         <div className="p-4 flex items-center gap-2 border-b border-gray-200">
           <img
             src={asaniLogo}
@@ -136,6 +132,24 @@ const HospitalDashboard = () => {
             className="ml-5 w-40 h-15 rounded"
           />
         </div>
+
+        {/* User Info */}
+        <div className="p-4 border-b border-gray-200 bg-blue-50">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center">
+              <User className="w-5 h-5 text-white" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-gray-900 truncate">
+                {user.name}
+              </p>
+              <p className="text-xs text-gray-500 capitalize">
+                {user.role} {user.nursingStation && `• ${user.nursingStation}`}
+              </p>
+            </div>
+          </div>
+        </div>
+
         <nav className="flex-1 overflow-y-auto">
           <ul className="space-y-1 p-4">
             <li>
@@ -193,49 +207,61 @@ const HospitalDashboard = () => {
           </ul>
         </nav>
 
-        {/* Connection Status at Bottom */}
-        <div className="p-4 border-t border-gray-200">
-          <div className="text-sm text-gray-500 mb-2">MQTT Connection</div>
-          <div
-            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm ${
-              wsConnected
-                ? "bg-green-50 text-green-700"
-                : reconnectAttempts.current >= maxReconnectAttempts
-                ? "bg-red-50 text-red-700"
-                : "bg-yellow-50 text-yellow-700"
-            }`}
-          >
+        {/* FIXED: Sticky bottom section */}
+        <div className="mt-auto p-4 border-t border-gray-200 space-y-4 bg-white">
+          <div>
+            <div className="text-sm text-gray-500 mb-2">MQTT Connection</div>
             <div
-              className={`w-2 h-2 rounded-full ${
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm ${
                 wsConnected
-                  ? "bg-green-500"
+                  ? "bg-green-50 text-green-700"
                   : reconnectAttempts.current >= maxReconnectAttempts
-                  ? "bg-red-500"
-                  : "bg-yellow-500"
-              } ${
-                !wsConnected && reconnectAttempts.current < maxReconnectAttempts
-                  ? "animate-pulse"
-                  : ""
+                  ? "bg-red-50 text-red-700"
+                  : "bg-yellow-50 text-yellow-700"
               }`}
-            ></div>
-            {wsConnected
-              ? "Connected"
-              : reconnectAttempts.current >= maxReconnectAttempts
-              ? "Connection Failed"
-              : "Connecting..."}
-          </div>
-          {reconnectAttempts.current >= maxReconnectAttempts && (
-            <div className="text-xs text-gray-500 mt-1">
-              Check WebSocket server on port 8765
+            >
+              <div
+                className={`w-2 h-2 rounded-full ${
+                  wsConnected
+                    ? "bg-green-500"
+                    : reconnectAttempts.current >= maxReconnectAttempts
+                    ? "bg-red-500"
+                    : "bg-yellow-500"
+                } ${
+                  !wsConnected &&
+                  reconnectAttempts.current < maxReconnectAttempts
+                    ? "animate-pulse"
+                    : ""
+                }`}
+              ></div>
+              {wsConnected
+                ? "Connected"
+                : reconnectAttempts.current >= maxReconnectAttempts
+                ? "Connection Failed"
+                : "Connecting..."}
             </div>
-          )}
+            {reconnectAttempts.current >= maxReconnectAttempts && (
+              <div className="text-xs text-gray-500 mt-1">
+                Check WebSocket server on port 8765
+              </div>
+            )}
+          </div>
+
+          {/* Logout Button - Always visible */}
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg transition-colors border border-gray-200"
+          >
+            <LogOut className="w-4 h-4" />
+            Sign Out
+          </button>
         </div>
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col">
+      <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
-        <header className="bg-white shadow-sm border-b border-gray-200">
+        <header className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-10">
           <div className="px-6 py-4 flex justify-between items-center">
             <div>
               <h2 className="text-xl font-semibold text-gray-800 capitalize">
@@ -251,6 +277,16 @@ const HospitalDashboard = () => {
                   day: "numeric",
                 })}
               </p>
+            </div>
+            <div className="flex items-center gap-4">
+              <div className="text-right">
+                <div className="text-sm font-medium text-gray-900">
+                  {user.name}
+                </div>
+                <div className="text-xs text-gray-500 capitalize">
+                  {user.role}
+                </div>
+              </div>
             </div>
           </div>
         </header>
