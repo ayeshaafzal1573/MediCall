@@ -8,7 +8,7 @@ const users = {
     password: "asani.io",
     role: "incharge",
     name: "Shift Incharge",
-    nursingStation: "NS",
+    nursingStation: "Ward-3",
   },
   "manager@imamclinic": {
     password: "asani.io",

@@ -1,74 +1,279 @@
-//  Generate and store hospital call data
+// Generate and store hospital call data with updated nomenclature
 export const generateHospitalData = () => {
   const data = [];
 
-  // Hospital configuration matching your requirements exactly
+  // Hospital configuration matching Python backend EXACTLY
   const hospitalConfig = {
-    "1": {
-      "NS1": {
-        rooms: Array.from({ length: 18 }, (_, i) => ({
-          roomId: String(i + 1).padStart(2, "0"), // "01", "02", ..., "18"
-          beds: 1, // 18 beds total across 18 rooms = 1 bed per room
-          toilets: 1,
-        })),
+    1: {
+      "Ward-1": {
+        rooms: {
+          201: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-201" }],
+            toilets: [{ id: "T-201" }],
+          },
+          202: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-202" }],
+            toilets: [{ id: "T-202" }],
+          },
+          203: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-203" }],
+            toilets: [{ id: "T-203" }],
+          },
+          204: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-204" }],
+            toilets: [{ id: "T-204" }],
+          },
+          205: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-205" }],
+            toilets: [{ id: "T-205" }],
+          },
+          206: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-206" }],
+            toilets: [{ id: "T-206" }],
+          },
+          207: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-207" }],
+            toilets: [{ id: "T-207" }],
+          },
+          208: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-208" }],
+            toilets: [{ id: "T-208" }],
+          },
+          209: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-209" }],
+            toilets: [{ id: "T-209" }],
+          },
+          212: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-212" }],
+            toilets: [{ id: "T-212" }],
+          },
+          213: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-213" }],
+            toilets: [{ id: "T-213" }],
+          },
+          214: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-214" }],
+            toilets: [{ id: "T-214" }],
+          },
+          215: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-215" }],
+            toilets: [{ id: "T-215" }],
+          },
+          216: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-216" }],
+            toilets: [{ id: "T-216" }],
+          },
+          217: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-217" }],
+            toilets: [{ id: "T-217" }],
+          },
+          218: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-218" }],
+            toilets: [{ id: "T-218" }],
+          },
+          219: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-219" }],
+            toilets: [{ id: "T-219" }],
+          },
+          220: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-220" }],
+            toilets: [{ id: "T-220" }],
+          },
+        },
         nurses: ["Nurse A", "Nurse B"],
       },
-      "NS2": {
-        rooms: [
-          // Total: 4+4+4+3+3+3+3+3=27 beds across 8 rooms
-          { roomId: "01", beds: 4, toilets: 1 },
-          { roomId: "02", beds: 4, toilets: 1 },
-          { roomId: "03", beds: 4, toilets: 1 },
-          { roomId: "04", beds: 3, toilets: 1 },
-          { roomId: "05", beds: 3, toilets: 1 },
-          { roomId: "06", beds: 3, toilets: 1 },
-          { roomId: "07", beds: 3, toilets: 1 },
-          { roomId: "08", beds: 3, toilets: 1 },
-        ],
+      "Ward-2": {
+        rooms: {
+          252: {
+            type: "S-Pvt Bed-M",
+            beds: [{ id: "B-252" }],
+            toilets: [{ id: "T-252" }],
+          },
+          253: { type: "S-Pvt Bed-M", beds: [{ id: "B-253" }], toilets: [] },
+          254: { type: "S-Pvt Bed-M", beds: [{ id: "B-254" }], toilets: [] },
+          255: {
+            type: "S-Pvt Bed-F",
+            beds: [{ id: "B-255" }],
+            toilets: [{ id: "T-255" }],
+          },
+          256: { type: "S-Pvt Bed-F", beds: [{ id: "B-256" }], toilets: [] },
+          257: { type: "S-Pvt Bed-F", beds: [{ id: "B-257" }], toilets: [] },
+          258: {
+            type: "GW-F",
+            beds: [{ id: "B-258" }],
+            toilets: [{ id: "T-258" }],
+          },
+          259: { type: "GW-F", beds: [{ id: "B-259" }], toilets: [] },
+          260: { type: "GW-F", beds: [{ id: "B-260" }], toilets: [] },
+          261: { type: "GW-F", beds: [{ id: "B-261" }], toilets: [] },
+          262: {
+            type: "GW-M",
+            beds: [{ id: "B-262" }],
+            toilets: [{ id: "T-262" }],
+          },
+          263: { type: "GW-M", beds: [{ id: "B-263" }], toilets: [] },
+          264: { type: "GW-M", beds: [{ id: "B-264" }], toilets: [] },
+          265: { type: "GW-M", beds: [{ id: "B-265" }], toilets: [] },
+          270: {
+            type: "GW-F",
+            beds: [{ id: "B-270" }],
+            toilets: [{ id: "T-270" }],
+          },
+          271: { type: "GW-F", beds: [{ id: "B-271" }], toilets: [] },
+          272: { type: "GW-F", beds: [{ id: "B-272" }], toilets: [] },
+          273: { type: "GW-F", beds: [{ id: "B-273" }], toilets: [] },
+          274: {
+            type: "S-Pvt Bed-F",
+            beds: [{ id: "B-274" }],
+            toilets: [{ id: "T-274" }],
+          },
+          275: { type: "S-Pvt Bed-F", beds: [{ id: "B-275" }], toilets: [] },
+          276: { type: "S-Pvt Bed-F", beds: [{ id: "B-276" }], toilets: [] },
+          277: {
+            type: "S-Pvt Bed-F",
+            beds: [{ id: "B-277" }],
+            toilets: [{ id: "T-277" }],
+          },
+          278: { type: "S-Pvt Bed-F", beds: [{ id: "B-278" }], toilets: [] },
+          279: { type: "S-Pvt Bed-F", beds: [{ id: "B-279" }], toilets: [] },
+          280: {
+            type: "S-Pvt Bed-M",
+            beds: [{ id: "B-280" }],
+            toilets: [{ id: "T-280" }],
+          },
+          281: { type: "S-Pvt Bed-M", beds: [{ id: "B-281" }], toilets: [] },
+          282: { type: "S-Pvt Bed-M", beds: [{ id: "B-282" }], toilets: [] },
+        },
         nurses: ["Nurse C", "Nurse D"],
       },
     },
-    "2": {
-      "NS1": {
-        rooms: [
-          // 22 beds across 15 rooms - distributed as per original spec
-          { roomId: "01", beds: 2, toilets: 1 },
-          { roomId: "02", beds: 2, toilets: 1 },
-          { roomId: "03", beds: 2, toilets: 1 },
-          { roomId: "04", beds: 2, toilets: 1 },
-          { roomId: "05", beds: 2, toilets: 1 },
-          { roomId: "06", beds: 2, toilets: 1 },
-          { roomId: "07", beds: 2, toilets: 1 },
-          { roomId: "08", beds: 1, toilets: 1 },
-          { roomId: "09", beds: 1, toilets: 1 },
-          { roomId: "10", beds: 1, toilets: 1 },
-          { roomId: "11", beds: 1, toilets: 1 },
-          { roomId: "12", beds: 1, toilets: 1 },
-          { roomId: "13", beds: 1, toilets: 1 },
-          { roomId: "14", beds: 1, toilets: 1 },
-          { roomId: "15", beds: 1, toilets: 2 }, // Last room has 2 toilets to make 16 total
-        ],
+    2: {
+      "Ward-3": {
+        rooms: {
+          301: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-301" }],
+            toilets: [{ id: "T-301" }],
+          },
+          302: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-302" }],
+            toilets: [{ id: "T-302" }],
+          },
+          303: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-303" }],
+            toilets: [{ id: "T-303" }],
+          },
+          304: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-304" }],
+            toilets: [{ id: "T-304" }],
+          },
+          305: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-305" }],
+            toilets: [{ id: "T-305" }],
+          },
+          306: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-306" }],
+            toilets: [{ id: "T-306" }],
+          },
+          307: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-307" }],
+            toilets: [{ id: "T-307" }],
+          },
+          308: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-308" }],
+            toilets: [{ id: "T-308" }],
+          },
+          309: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-309" }],
+            toilets: [{ id: "T-309" }],
+          },
+          310: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-310" }],
+            toilets: [{ id: "T-310" }],
+          },
+          311: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-311" }],
+            toilets: [{ id: "T-311" }],
+          },
+          312: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-312" }],
+            toilets: [{ id: "T-312" }],
+          },
+          313: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-313" }],
+            toilets: [{ id: "T-313" }],
+          },
+          314: {
+            type: "Pvt. Room",
+            beds: [{ id: "B-314" }],
+            toilets: [{ id: "T-314" }],
+          },
+          351: { type: "General Ward", beds: [{ id: "B-351" }], toilets: [] },
+          352: {
+            type: "General Ward",
+            beds: [{ id: "B-352" }],
+            toilets: [{ id: "T-001" }],
+          },
+          353: { type: "General Ward", beds: [{ id: "B-353" }], toilets: [] },
+          354: { type: "General Ward", beds: [{ id: "B-354" }], toilets: [] },
+          355: { type: "General Ward", beds: [{ id: "B-355" }], toilets: [] },
+          356: {
+            type: "General Ward",
+            beds: [{ id: "B-356" }],
+            toilets: [{ id: "T-002" }],
+          },
+          357: { type: "General Ward", beds: [{ id: "B-357" }], toilets: [] },
+          358: { type: "General Ward", beds: [{ id: "B-358" }], toilets: [] },
+        },
         nurses: ["Nurse E", "Nurse F"],
       },
     },
   };
 
-  const deviceTypes = ["bed", "toilet"];
-  const priorities = ["normal", "high"];
+  const priorities = ["normal"];
 
-  // Generate data for the last year
+  // Generate data for the last 90 days (more realistic dataset)
   const startDate = new Date();
-  startDate.setFullYear(startDate.getFullYear() - 1);
+  startDate.setDate(startDate.getDate() - 90);
 
-  // *** change: stop at yesterday ***
   const endDate = new Date();
-  endDate.setDate(endDate.getDate() - 1); // restrict to 25-Sep-2025 if now is 26-Sep-2025
+  endDate.setDate(endDate.getDate() - 1);
 
   let idCounter = 1;
 
-  // Generate approximately 5-10 calls per day for the past year
+  // Generate approximately 8-15 calls per day
   for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
-    const callsPerDay = Math.floor(Math.random() * 6) + 5; // 5-10 calls per day
+    const callsPerDay = Math.floor(Math.random() * 8) + 8; // 8-15 calls per day
 
     for (let i = 0; i < callsPerDay; i++) {
       // Random time during the day
@@ -77,30 +282,50 @@ export const generateHospitalData = () => {
       callTime.setMinutes(Math.floor(Math.random() * 60));
       callTime.setSeconds(Math.floor(Math.random() * 60));
 
-      // Select random floor and station
+      // Select random floor and ward
       const floors = Object.keys(hospitalConfig);
       const floor = floors[Math.floor(Math.random() * floors.length)];
-      const stations = Object.keys(hospitalConfig[floor]);
-      const station = stations[Math.floor(Math.random() * stations.length)];
+      const wards = Object.keys(hospitalConfig[floor]);
+      const station = wards[Math.floor(Math.random() * wards.length)];
 
-      // Select random room from the station
-      const rooms = hospitalConfig[floor][station].rooms;
-      const room = rooms[Math.floor(Math.random() * rooms.length)];
+      // Select random room from the ward
+      const rooms = Object.keys(hospitalConfig[floor][station].rooms);
+      const roomId = rooms[Math.floor(Math.random() * rooms.length)];
+      const roomData = hospitalConfig[floor][station].rooms[roomId];
 
-      const roomId = room.roomId;
+      // Select device type and get device ID
+      const deviceType = Math.random() < 0.7 ? "bed" : "toilet"; // 70% beds, 30% toilets
+      const devices = deviceType === "bed" ? roomData.beds : roomData.toilets;
 
-      // Select device type and number
-      const deviceType = deviceTypes[Math.floor(Math.random() * deviceTypes.length)];
-      const maxDevices = deviceType === "bed" ? room.beds : room.toilets;
-      const deviceNumber = Math.floor(Math.random() * maxDevices) + 1;
+      if (devices.length === 0) continue; // Skip if no devices of this type
+
+      const device = devices[Math.floor(Math.random() * devices.length)];
+      const deviceId = device.id;
 
       // Select nurse
       const nurses = hospitalConfig[floor][station].nurses;
       const assignedNurse = nurses[Math.floor(Math.random() * nurses.length)];
 
-      // Determine shift based on time
+      // Determine shift based on hospital timing (Morning, Evening, Night)
       const hour = callTime.getHours();
-      const shift = hour >= 7 && hour < 19 ? "A" : "B";
+      const minute = callTime.getMinutes();
+      const currentMinutes = hour * 60 + minute;
+
+      const morningStart = 8 * 60 + 30; // 08:30
+      const eveningStart = 14 * 60 + 30; // 14:30
+      const nightStart = 20 * 60 + 30; // 20:30
+
+      let shift;
+      if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
+        shift = "Morning";
+      } else if (
+        currentMinutes >= eveningStart &&
+        currentMinutes < nightStart
+      ) {
+        shift = "Evening";
+      } else {
+        shift = "Night";
+      }
 
       // Create call event
       const callEvent = {
@@ -110,9 +335,9 @@ export const generateHospitalData = () => {
         floor: floor,
         station: station,
         room_id: roomId,
+        room_type: roomData.type,
         device_type: deviceType,
-        device_number: deviceNumber,
-        device_id: `${roomId}_${deviceType}_${deviceNumber}`,
+        device_id: deviceId,
         event: "call",
         priority: priorities[Math.floor(Math.random() * priorities.length)],
         assigned_nurse: assignedNurse,
@@ -121,9 +346,19 @@ export const generateHospitalData = () => {
 
       data.push(callEvent);
 
-      // 80% of calls get resolved
-      if (Math.random() < 0.8) {
-        const responseTime = Math.floor(Math.random() * 1800) + 30; // 30 seconds to 30 minutes
+      // 85% of calls get resolved
+      if (Math.random() < 0.85) {
+        // Response time varies by shift and priority
+        let baseResponseTime;
+        if (shift === "Morning") {
+          baseResponseTime = Math.floor(Math.random() * 300) + 120; // 2-7 mins
+        } else if (shift === "Evening") {
+          baseResponseTime = Math.floor(Math.random() * 400) + 150; // 2.5-9 mins
+        } else {
+          baseResponseTime = Math.floor(Math.random() * 500) + 180; // 3-11 mins
+        }
+
+        const responseTime = baseResponseTime;
         const resetTime = new Date(callTime.getTime() + responseTime * 1000);
 
         const resetEvent = {
@@ -133,13 +368,14 @@ export const generateHospitalData = () => {
           floor: floor,
           station: station,
           room_id: roomId,
+          room_type: roomData.type,
           device_type: deviceType,
-          device_number: deviceNumber,
-          device_id: `${roomId}_${deviceType}_${deviceNumber}`,
+          device_id: deviceId,
           event: "reset",
           reset_by: assignedNurse,
           response_time_seconds: responseTime,
           status: "resolved",
+          assigned_nurse: assignedNurse,
         };
 
         data.push(resetEvent);
@@ -152,54 +388,5 @@ export const generateHospitalData = () => {
 
 // Export the data
 export const hospitalData = generateHospitalData();
-
-// Helper function to get room configuration
-export const getHospitalConfig = () => ({
-  "1": {
-    "NS1": {
-      rooms: Array.from({ length: 18 }, (_, i) => ({
-        roomId: String(i + 1).padStart(2, "0"),
-        beds: 1,
-        toilets: 1,
-      })),
-      nurses: ["Nurse A", "Nurse B"],
-    },
-    "NS2": {
-      rooms: [
-        { roomId: "01", beds: 4, toilets: 1 },
-        { roomId: "02", beds: 4, toilets: 1 },
-        { roomId: "03", beds: 4, toilets: 1 },
-        { roomId: "04", beds: 3, toilets: 1 },
-        { roomId: "05", beds: 3, toilets: 1 },
-        { roomId: "06", beds: 3, toilets: 1 },
-        { roomId: "07", beds: 3, toilets: 1 },
-        { roomId: "08", beds: 3, toilets: 1 },
-      ],
-      nurses: ["Nurse C", "Nurse D"],
-    },
-  },
-  "2": {
-    "NS1": {
-      rooms: [
-        { roomId: "01", beds: 2, toilets: 1 },
-        { roomId: "02", beds: 2, toilets: 1 },
-        { roomId: "03", beds: 2, toilets: 1 },
-        { roomId: "04", beds: 2, toilets: 1 },
-        { roomId: "05", beds: 2, toilets: 1 },
-        { roomId: "06", beds: 2, toilets: 1 },
-        { roomId: "07", beds: 2, toilets: 1 },
-        { roomId: "08", beds: 1, toilets: 1 },
-        { roomId: "09", beds: 1, toilets: 1 },
-        { roomId: "10", beds: 1, toilets: 1 },
-        { roomId: "11", beds: 1, toilets: 1 },
-        { roomId: "12", beds: 1, toilets: 1 },
-        { roomId: "13", beds: 1, toilets: 1 },
-        { roomId: "14", beds: 1, toilets: 1 },
-        { roomId: "15", beds: 1, toilets: 2 },
-      ],
-      nurses: ["Nurse E", "Nurse F"],
-    },
-  },
-});
 
 export default hospitalData;

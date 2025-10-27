@@ -1,135 +1,145 @@
 import React, { useState, useEffect } from "react";
-import { RefreshCw, Maximize2, Bell, Clock, Calendar } from "lucide-react";
+import { Maximize2, X, Clock } from "lucide-react";
 
 const LEDDashboard = ({ realTimeData = [] }) => {
-  const [activeTab, setActiveTab] = useState("floor1-ns1");
-  const [isAutoRefresh, setIsAutoRefresh] = useState(true);
-  const [lastUpdate, setLastUpdate] = useState(new Date());
+  const [activeTab, setActiveTab] = useState("floor2-ward3");
   const [activeCalls, setActiveCalls] = useState([]);
+  const [isFullScreen, setIsFullScreen] = useState(false);
+  const [currentTime, setCurrentTime] = useState(new Date());
 
-  // Nursing station configurations
-  const nursingStations = {
-    "floor1-ns1": { floor: 1, station: "NS1", name: "1st Floor - NS1" },
-    "floor1-ns2": { floor: 1, station: "NS2", name: "1st Floor - NS2" },
-    "floor2-ns1": { floor: 2, station: "NS1", name: "2nd Floor - NS1" },
+  // Ward configurations matching the backend structure
+  const wards = {
+    "floor1-ward1": { floor: "1", station: "Ward-1", name: "Ward 1" },
+    "floor1-ward2": { floor: "1", station: "Ward-2", name: "Ward 2" },
+    "floor2-ward3": { floor: "2", station: "Ward-3", name: "Ward 3" },
   };
 
-  // Get current shift (A: 8 AM - 7:59 PM, B: 8 PM - 7:59 AM)
+  // Update current time every second
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentTime(new Date());
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  // Get current shift based on hospital timing
   const getCurrentShift = () => {
-    const currentHour = new Date().getHours();
-    return currentHour >= 8 && currentHour < 20 ? "A" : "B";
+    const now = new Date();
+    const hour = now.getHours();
+    const minute = now.getMinutes();
+
+    const currentMinutes = hour * 60 + minute;
+
+    const morningStart = 8 * 60 + 30; // 08:30
+    const eveningStart = 14 * 60 + 30; // 14:30
+    const nightStart = 20 * 60 + 30; // 20:30
+
+    if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
+      return "Morning";
+    } else if (currentMinutes >= eveningStart && currentMinutes < nightStart) {
+      return "Evening";
+    } else {
+      return "Night";
+    }
   };
 
   // Get shift start time
   const getShiftStartTime = () => {
     const now = new Date();
-    const currentHour = now.getHours();
+    const currentShift = getCurrentShift();
     const shiftStart = new Date(now);
 
-    if (currentHour >= 8 && currentHour < 19) {
-      shiftStart.setHours(7, 0, 0, 0);
-    } else {
-      if (currentHour >= 20) {
-        shiftStart.setHours(20, 0, 0, 0);
-      } else {
-        shiftStart.setDate(shiftStart.getDate() - 1);
-        shiftStart.setHours(20, 0, 0, 0);
-      }
+    switch (currentShift) {
+      case "Morning":
+        shiftStart.setHours(8, 30, 0, 0);
+        break;
+      case "Evening":
+        shiftStart.setHours(14, 30, 0, 0);
+        break;
+      case "Night":
+        if (
+          now.getHours() < 8 ||
+          (now.getHours() === 8 && now.getMinutes() < 30)
+        ) {
+          shiftStart.setDate(shiftStart.getDate() - 1);
+        }
+        shiftStart.setHours(20, 30, 0, 0);
+        break;
+      default:
+        break;
     }
     return shiftStart;
   };
 
-  // Filter active calls for current nursing station
+  // Filter active calls for current ward
   useEffect(() => {
-    const currentStation = nursingStations[activeTab];
+    const currentWard = wards[activeTab];
     const currentShift = getCurrentShift();
     const shiftStartTime = getShiftStartTime();
 
-    // Filter only active (call) events for the current station and shift
+    // Filter only active (call) events for the current ward and shift
     const filteredCalls = realTimeData.filter((call) => {
       const callTime = new Date(call.timestamp);
       const isCurrentShiftCall =
         call.shift === currentShift && callTime >= shiftStartTime;
-      const isForCurrentStation =
-        call.floor == currentStation.floor &&
-        call.station === currentStation.station;
+      const isForCurrentWard =
+        call.floor === currentWard.floor &&
+        call.station === currentWard.station;
 
-      return call.event === "call" && isForCurrentStation && isCurrentShiftCall;
+      return call.event === "call" && isForCurrentWard && isCurrentShiftCall;
     });
 
     setActiveCalls(filteredCalls);
-    setLastUpdate(new Date());
-  }, [realTimeData, activeTab]);
+  }, [realTimeData, activeTab, currentTime]);
 
-  // Auto-refresh effect
-  useEffect(() => {
-    if (!isAutoRefresh) return;
-
-    const interval = setInterval(() => {
-      setLastUpdate(new Date());
-      // Force re-filter by updating state
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, [isAutoRefresh, realTimeData]);
-
+  // Format device display like Overview Dashboard
   const formatDeviceDisplay = (call) => {
-    const deviceType = call.device_type === "bed" ? "B" : "T";
-    const deviceNumber = call.device_number.toString().padStart(2, "0");
-    const roomNumber = call.room_id.toString().padStart(2, "0");
+    const deviceId = call.device_id; // This will be like "B-201", "T-201", etc.
 
     return {
-      fullDisplay: `${deviceType}${deviceNumber}-${roomNumber}`,
-      devicePart: `${deviceType}${deviceNumber}`,
-      roomPart: roomNumber,
+      fullDisplay: `${deviceId}-${call.room_id}`,
+      devicePart: deviceId,
+      roomPart: call.room_id,
     };
   };
 
-  const formatDateTime = (timestamp) => {
-    const date = new Date(timestamp);
-    return {
-      date: date.toLocaleDateString("en-US"),
-      time: date.toLocaleTimeString("en-US", { hour12: false }),
-      full: date.toLocaleString("en-US"),
-    };
+  const formatTime = (seconds) => {
+    if (!seconds) return "0:00";
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
   };
 
-  const handleManualRefresh = () => {
-    setLastUpdate(new Date());
+  const handleFullScreen = () => {
+    setIsFullScreen(true);
   };
 
-  const getPriorityColor = (priority) => {
-    switch (priority) {
-      case "high":
-        return "bg-red-500";
-      case "medium":
-        return "bg-orange-500";
-      default:
-        return "bg-yellow-500";
-    }
+  const handleExitFullScreen = () => {
+    setIsFullScreen(false);
   };
 
-  // Calculate stats for the current nursing station
-  const calculateStationStats = () => {
-    const currentStation = nursingStations[activeTab];
+  // Calculate stats for the current ward
+  const calculateWardStats = () => {
+    const currentWard = wards[activeTab];
     const currentShift = getCurrentShift();
     const shiftStartTime = getShiftStartTime();
 
-    const stationCalls = realTimeData.filter(
+    const wardCalls = realTimeData.filter(
       (call) =>
-        call.floor == currentStation.floor &&
-        call.station === currentStation.station &&
+        call.floor === currentWard.floor &&
+        call.station === currentWard.station &&
         call.shift === currentShift &&
         new Date(call.timestamp) >= shiftStartTime
     );
 
-    const activeCount = stationCalls.filter(
+    const activeCount = wardCalls.filter(
       (call) => call.event === "call"
     ).length;
-    const resolvedCount = stationCalls.filter(
+    const resolvedCount = wardCalls.filter(
       (call) => call.event === "reset"
     ).length;
-    const totalCount = stationCalls.length;
+    const totalCount = wardCalls.length;
 
     return {
       activeCount,
@@ -141,87 +151,184 @@ const LEDDashboard = ({ realTimeData = [] }) => {
     };
   };
 
-  const stationStats = calculateStationStats();
+  const wardStats = calculateWardStats();
 
+ // Main LED Display Component
+const LEDDisplay = () => (
+  <div
+    className={`bg-white border-4 border-[#0D5A96] rounded-lg p-4 ${
+      isFullScreen
+        ? ""
+        : "min-h-[500px]"
+    }`}
+  >
+    {/* Full Screen Header */}
+    {isFullScreen && (
+      <div className="sticky top-0 z-10 flex justify-between items-center mb-4 p-4 bg-[#0D5A96] text-white rounded-lg">
+        <h1 className="text-3xl font-bold">
+          Nurse Call Monitor - {wards[activeTab].name}
+        </h1>
+        <button
+          onClick={handleExitFullScreen}
+          className="flex items-center gap-2 bg-[#EB9606] hover:bg-[#d48805] text-white px-4 py-2 rounded-lg transition-colors cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+          Exit Full Screen
+        </button>
+      </div>
+    )}
+    
+
+      {/* Ward Header */}
+      <div className="text-center mb-4">
+        <h2 className="text-2xl font-bold text-gray-800 mb-1">
+          {wards[activeTab].name}
+        </h2>
+        <div className="text-gray-600 text-sm">
+          <span className="text-red-600 font-bold">{activeCalls.length}</span>{" "}
+          Active Calls •{" "}
+          <span className="text-green-600 font-bold">
+            {wardStats.completionRate}%
+          </span>{" "}
+          Completion Rate
+        </div>
+      </div>
+
+      {/* Calls Grid */}
+      {activeCalls.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
+          {activeCalls.map((call, index) => {
+            const display = formatDeviceDisplay(call);
+            const callDuration = Math.floor(
+              (currentTime - new Date(call.timestamp)) / 1000
+            );
+
+            return (
+              <div
+                key={`${call.device_id}-${call.timestamp}-${index}`}
+                className="relative border-2 border-red-500 rounded-lg p-3 shadow-lg bg-red-50 transition-colors"
+              >
+                {/* Main Call Display */}
+                <div className="text-center">
+                  <div className="text-xl font-bold mb-1 text-gray-800">
+                    <span className="text-[#0D5A96]">{display.devicePart}</span>
+                    <span className="text-gray-600">-</span>
+                    <span className="text-green-600">{display.roomPart}</span>
+                  </div>
+                  <div className="text-sm text-gray-700 font-semibold mb-2">
+                    {call.device_type === "bed" ? "Bed" : "Toilet"} •{" "}
+                    {call.room_type || "Room"}
+                  </div>
+
+                  {/* Timer Display - Better color for visibility */}
+                  <div className="text-sm font-bold mb-2 font-mono bg-[#EB9600] text-white px-3 py-1 rounded-lg shadow-md">
+                    {formatTime(callDuration)}
+                  </div>
+                </div>
+
+                {/* Additional Information */}
+                <div className="text-center text-xs text-gray-600 space-y-1">
+                  <div className="flex items-center justify-center gap-1">
+                    <Clock className="w-3 h-3" />
+                    <span>
+                      {new Date(call.timestamp).toLocaleTimeString("en-US", {
+                        hour12: false,
+                      })}
+                    </span>
+                  </div>
+                  <div className="bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full text-xs font-semibold">
+                    PENDING
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        /* No Active Calls State */
+        <div className="flex flex-col items-center justify-center h-64 text-green-600">
+          <div className="text-6xl mb-4">✓</div>
+          <div className="text-2xl font-bold mb-2 text-gray-800">ALL CLEAR</div>
+          <div className="text-gray-600">
+            No active calls in {wards[activeTab].name}
+          </div>
+          <div className="text-gray-500 text-sm mt-2">
+            {wardStats.currentShift} Shift
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  if (isFullScreen) {
   return (
-    <div className="w-full h-full bg-gray-900 p-4 rounded-xl">
+    <div className="fixed inset-0 bg-white z-40 overflow-y-auto">
+      <div className="min-h-screen">
+        <LEDDisplay />
+      </div>
+    </div>
+  );
+}
+  return (
+    <div className="w-full h-full bg-gray-50 p-3 rounded-xl">
       {/* Header Section */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 p-4 bg-gray-800 rounded-lg">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 p-6 bg-white rounded-lg shadow-lg">
         <div className="mb-4 lg:mb-0">
-          <h1 className="text-3xl font-bold text-green-400 mb-2">
-            NURSE CALL MONITOR
+          <h1 className="text-2xl font-bold text-[#0D5A96] mb-2">
+            Nurse Call Monitor
           </h1>
-          <div className="flex items-center gap-4 text-green-300">
+          <div className="flex items-center gap-4 text-gray-600">
             <span className="text-sm">
-              Last update: {lastUpdate.toLocaleTimeString()}
+              Current Time:{" "}
+              {currentTime.toLocaleTimeString("en-US", { hour12: false })}
             </span>
-            <span
-              className={`w-2 h-2 rounded-full ${
-                isAutoRefresh ? "bg-green-500" : "bg-red-500"
-              }`}
-            ></span>
-            <span className="text-sm">
-              {isAutoRefresh ? "Auto Refresh ON" : "Auto Refresh OFF"}
-            </span>
-            <span className="text-sm">Shift: {stationStats.currentShift}</span>
+            <span className="text-sm">Shift: {wardStats.currentShift}</span>
           </div>
         </div>
 
-        {/* Station Stats */}
-        <div className="flex gap-4 text-green-300">
+        {/* Ward Stats */}
+        <div className="flex gap-6 text-gray-700">
           <div className="text-center">
-            <div className="text-2xl font-bold text-yellow-400">
-              {stationStats.activeCount}
+            <div className="text-2xl font-bold text-red-600">
+              {wardStats.activeCount}
             </div>
-            <div className="text-xs">Active Calls</div>
+            <div className="text-sm">Active Calls</div>
           </div>
           <div className="text-center">
-            <div className="text-2xl font-bold text-green-400">
-              {stationStats.resolvedCount}
+            <div className="text-2xl font-bold text-green-600">
+              {wardStats.resolvedCount}
             </div>
-            <div className="text-xs">Resolved</div>
+            <div className="text-sm">Resolved</div>
           </div>
           <div className="text-center">
-            <div className="text-2xl font-bold text-blue-400">
-              {stationStats.completionRate}%
+            <div className="text-2xl font-bold text-[#0D5A96]">
+              {wardStats.completionRate}%
             </div>
-            <div className="text-xs">Completion</div>
+            <div className="text-sm">Completion</div>
           </div>
         </div>
 
         {/* Controls */}
         <div className="flex gap-3 mt-4 lg:mt-0">
           <button
-            onClick={handleManualRefresh}
-            className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition-colors"
-          >
-            <RefreshCw className="w-4 h-4" />
-            Refresh
-          </button>
-
-          <button
-            onClick={() => setIsAutoRefresh(!isAutoRefresh)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors ${
-              isAutoRefresh
-                ? "bg-blue-600 hover:bg-blue-700 text-white"
-                : "bg-gray-700 hover:bg-gray-600 text-gray-300"
-            }`}
+            onClick={handleFullScreen}
+            className="flex items-center gap-2 bg-[#EB9606] hover:bg-[#d48805] text-white px-4 py-2 rounded-lg transition-colors cursor-pointer"
           >
             <Maximize2 className="w-4 h-4" />
-            Auto {isAutoRefresh ? "ON" : "OFF"}
+            Full Screen
           </button>
         </div>
       </div>
 
-      {/* Tabs for Nursing Stations */}
-      <div className="flex gap-2 mb-6 border-b border-gray-700 pb-2">
-        {Object.entries(nursingStations).map(([key, station]) => {
+      {/* Tabs for Wards */}
+      <div className="flex gap-2 mb-6">
+        {Object.entries(wards).map(([key, ward]) => {
           const currentShift = getCurrentShift();
           const shiftStartTime = getShiftStartTime();
-          const stationCallCount = realTimeData.filter(
+          const wardCallCount = realTimeData.filter(
             (call) =>
-              call.floor == station.floor &&
-              call.station === station.station &&
+              call.floor === ward.floor &&
+              call.station === ward.station &&
               call.event === "call" &&
               call.shift === currentShift &&
               new Date(call.timestamp) >= shiftStartTime
@@ -231,15 +338,21 @@ const LEDDashboard = ({ realTimeData = [] }) => {
             <button
               key={key}
               onClick={() => setActiveTab(key)}
-              className={`px-6 py-3 rounded-t-lg font-semibold transition-all ${
+              className={`px-6 py-3 rounded-lg font-semibold transition-all cursor-pointer ${
                 activeTab === key
-                  ? "bg-green-500 text-white shadow-lg"
-                  : "bg-gray-700 text-gray-300 hover:bg-gray-600"
+                  ? "bg-[#0D5A96] text-white shadow-lg"
+                  : "bg-gray-200 text-gray-700 hover:bg-gray-300"
               }`}
             >
-              {station.name}
-              <span className="ml-2 bg-black bg-opacity-30 px-2 py-1 rounded text-xs">
-                {stationCallCount}
+              {ward.name}
+              <span
+                className={`ml-2 px-2 py-1 rounded text-xs ${
+                  activeTab === key
+                    ? "bg-[#0a4a7a] text-white"
+                    : "bg-gray-300 text-gray-700"
+                }`}
+              >
+                {wardCallCount}
               </span>
             </button>
           );
@@ -247,170 +360,22 @@ const LEDDashboard = ({ realTimeData = [] }) => {
       </div>
 
       {/* LED Display Area */}
-      <div className="bg-black border-4 border-green-400 rounded-lg p-6 min-h-[500px]">
-        {/* Station Header */}
-        <div className="text-center mb-6">
-          <h2 className="text-2xl font-bold text-green-400 mb-2">
-            {nursingStations[activeTab].name}
-          </h2>
-          <div className="text-green-300">
-            <span className="text-yellow-400 font-bold">
-              {activeCalls.length}
-            </span>{" "}
-            Active Calls •
-            <span className="text-green-400 font-bold ml-2">
-              {stationStats.completionRate}%
-            </span>{" "}
-            Completion Rate •
-            <span className="text-blue-400 font-bold ml-2">
-              Shift {stationStats.currentShift}
-            </span>
-          </div>
-          <div className="text-green-200 text-sm mt-1">
-            Current Shift: {getShiftStartTime().toLocaleDateString()}{" "}
-            {getShiftStartTime().toLocaleTimeString()} - Now
-          </div>
-        </div>
-
-        {/* Data Info */}
-        <div className="text-center mb-4">
-          <div className="text-xs text-gray-500">
-            Monitoring:{" "}
-            {
-              realTimeData.filter(
-                (call) =>
-                  call.floor == nursingStations[activeTab].floor &&
-                  call.station === nursingStations[activeTab].station &&
-                  call.shift === getCurrentShift() &&
-                  new Date(call.timestamp) >= getShiftStartTime()
-              ).length
-            }{" "}
-            calls this shift • Total Records: {realTimeData.length}
-          </div>
-        </div>
-
-        {/* Calls Grid */}
-        {activeCalls.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {activeCalls.map((call, index) => {
-              const display = formatDeviceDisplay(call);
-              const callDuration = Math.floor(
-                (new Date() - new Date(call.timestamp)) / 1000
-              );
-              const dateTime = formatDateTime(call.timestamp);
-
-              return (
-                <div
-                  key={`${call.device_id}-${call.timestamp}-${index}`}
-                  className={`relative border-2 rounded-lg p-4 shadow-lg ${
-                    call.priority === "high"
-                      ? "border-red-500 bg-red-900/20"
-                      : call.priority === "medium"
-                      ? "border-orange-500 bg-orange-900/20"
-                      : "border-yellow-500 bg-yellow-900/20"
-                  }`}
-                >
-                  {/* Priority Indicator */}
-                  <div
-                    className={`absolute -top-2 -left-2 w-4 h-4 rounded-full ${getPriorityColor(
-                      call.priority
-                    )}`}
-                  ></div>
-
-                  {/* Call Duration */}
-                  <div className="absolute -top-2 -right-2 bg-black bg-opacity-70 px-2 py-1 rounded text-xs text-white">
-                    {Math.floor(callDuration / 60)}:
-                    {(callDuration % 60).toString().padStart(2, "0")}
-                  </div>
-
-                  {/* Main Call Display */}
-                  <div className="text-center">
-                    <div className="text-3xl font-bold mb-2">
-                      <span className="text-green-400">
-                        {display.devicePart}
-                      </span>
-                      <span className="text-yellow-400">-</span>
-                      <span className="text-cyan-400">{display.roomPart}</span>
-                    </div>
-                    <div className="text-lg text-gray-300 font-semibold">
-                      {call.station}
-                    </div>
-                  </div>
-
-                  {/* Timestamp Information */}
-                  <div className="mt-3 text-center text-xs text-gray-400 space-y-1">
-                    <div className="flex items-center justify-center gap-1">
-                      <Calendar className="w-3 h-3" />
-                      <span>{dateTime.date}</span>
-                    </div>
-                    <div className="flex items-center justify-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      <span>{dateTime.time}</span>
-                    </div>
-                    <div>Floor {call.floor}</div>
-                    {call.priority && (
-                      <div
-                        className={`mt-1 px-2 py-1 rounded-full text-white ${
-                          call.priority === "high"
-                            ? "bg-red-500"
-                            : call.priority === "medium"
-                            ? "bg-orange-500"
-                            : "bg-yellow-500"
-                        }`}
-                      >
-                        {call.priority.toUpperCase()} PRIORITY
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          /* No Active Calls State */
-          <div className="flex flex-col items-center justify-center h-64 text-green-400">
-            <div className="text-6xl mb-4">✓</div>
-            <div className="text-2xl font-bold mb-2">ALL CLEAR</div>
-            <div className="text-green-300">
-              No active calls in {nursingStations[activeTab].name}
-            </div>
-            <div className="text-green-200 text-sm mt-2">
-              Shift {getCurrentShift()} • Last call activity:{" "}
-              {realTimeData.filter(
-                (call) =>
-                  call.floor == nursingStations[activeTab].floor &&
-                  call.station === nursingStations[activeTab].station
-              ).length > 0
-                ? formatDateTime(
-                    realTimeData
-                      .filter(
-                        (call) =>
-                          call.floor == nursingStations[activeTab].floor &&
-                          call.station === nursingStations[activeTab].station
-                      )
-                      .sort(
-                        (a, b) => new Date(b.timestamp) - new Date(a.timestamp)
-                      )[0]?.timestamp
-                  ).full
-                : "No calls recorded"}
-            </div>
-          </div>
-        )}
-      </div>
+      <LEDDisplay />
 
       {/* Status Bar */}
-      <div className="mt-4 p-3 bg-gray-800 rounded-lg flex flex-col sm:flex-row justify-between items-center text-sm gap-2">
-        <div className="text-green-400">
-          System Status: <span className="text-white">OPERATIONAL</span>
+      <div className="mt-4 p-4 bg-white rounded-lg shadow flex flex-col sm:flex-row justify-between items-center text-sm gap-2">
+        <div className="text-gray-700">
+          System Status:{" "}
+          <span className="text-[#0D5A96] font-semibold">Operational</span>
         </div>
-        <div className="text-gray-400">
+        <div className="text-gray-600">
           Displaying: {activeCalls.length} active call
-          {activeCalls.length !== 1 ? "s" : ""} in{" "}
-          {nursingStations[activeTab].name}
+          {activeCalls.length !== 1 ? "s" : ""} in {wards[activeTab].name}
         </div>
-        <div className="text-gray-400 flex items-center gap-1">
+        <div className="text-gray-500 flex items-center gap-1">
           <Clock className="w-3 h-3" />
-          Last refresh: {lastUpdate.toLocaleTimeString()}
+          Last update:{" "}
+          {currentTime.toLocaleTimeString("en-US", { hour12: false })}
         </div>
       </div>
     </div>
