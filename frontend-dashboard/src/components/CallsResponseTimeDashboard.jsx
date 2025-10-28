@@ -737,11 +737,11 @@ const ResponseTimeDashboard = ({ realTimeData = [] }) => {
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-6">
           {/* Date Range */}
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-3">
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Date Range
             </label>
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex flex-col xl:flex-row gap-2">
               <select
                 value={presetRange}
                 onChange={(e) => handlePresetChange(e.target.value)}
@@ -754,7 +754,7 @@ const ResponseTimeDashboard = ({ realTimeData = [] }) => {
                 ))}
               </select>
 
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2 flex-1">
                 <input
                   type="datetime-local"
                   value={dateRange.startDate}
@@ -856,7 +856,7 @@ const ResponseTimeDashboard = ({ realTimeData = [] }) => {
             <select
               value={stationFilter}
               onChange={(e) => setStationFilter(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer"
+              className="w-67 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer"
             >
               {uniqueStations.map((station) => (
                 <option key={station} value={station}>

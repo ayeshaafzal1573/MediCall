@@ -568,11 +568,11 @@ const CallsFrequencyDashboard = ({ realTimeData = [] }) => {
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-6">
           {/* Date Range */}
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-3">
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Date Range
             </label>
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex flex-col xl:flex-row gap-2">
               <select
                 value={presetRange}
                 onChange={(e) => handlePresetChange(e.target.value)}
@@ -585,7 +585,7 @@ const CallsFrequencyDashboard = ({ realTimeData = [] }) => {
                 ))}
               </select>
 
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2 flex-1">
                 <input
                   type="datetime-local"
                   value={dateRange.startDate}

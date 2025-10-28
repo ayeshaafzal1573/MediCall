@@ -260,11 +260,11 @@ const HospitalDashboard = () => {
               )}
           </div>
 
-          {/* Sidebar Toggle Button - Moved below Connection Status */}
+          {/* Sidebar Toggle Button - Icon Only */}
           <button
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            className={`w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg transition-colors border border-gray-200 cursor-pointer ${
-              sidebarCollapsed ? "justify-center" : ""
+            className={`w-full flex items-left p-2 rounded-xl border border-gray-200 bg-white shadow-sm hover:shadow-md hover:bg-gray-50 transition-all duration-200 cursor-pointer ${
+              sidebarCollapsed ? "rotate-0" : "rotate-180"
             }`}
             title={
               sidebarCollapsed
@@ -272,17 +272,7 @@ const HospitalDashboard = () => {
                 : "Collapse Sidebar (Ctrl+B)"
             }
           >
-            {sidebarCollapsed ? (
-              <ChevronRight className="w-4 h-4 flex-shrink-0" />
-            ) : (
-              <ChevronLeft className="w-4 h-4 flex-shrink-0" />
-            )}
-            {!sidebarCollapsed && (
-              <span className="flex-1 text-left">
-                Collapse Sidebar{" "}
-                <span className="text-xs text-gray-400">(Ctrl+B)</span>
-              </span>
-            )}
+            <ChevronRight className="w-4 h-4 text-gray-600 transition-transform duration-300" />
           </button>
 
           {/* Logout Button */}
