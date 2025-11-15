@@ -376,7 +376,7 @@ def main():
     if threading.current_thread() is threading.main_thread():
         signal.signal(signal.SIGINT, signal_handler)
 
-    # Default configuration
+    # Default configuration or broker.hivemq.com
     broker_host = "test.mosquitto.org"
     broker_port = 1883
     websocket_port = 8765
