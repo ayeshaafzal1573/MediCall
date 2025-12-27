@@ -1,0 +1,196 @@
+// User Types
+export enum UserRole {
+  ADMIN = 'ADMIN',
+  MANAGER = 'MANAGER',
+  SHIFT_INCHARGE = 'SHIFT_INCHARGE',
+}
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  isActive: boolean;
+  stationAssignments?: UserStationAssignment[];
+}
+
+export interface UserStationAssignment {
+  id: string;
+  stationId: string;
+  station?: Station;
+  isActive: boolean;
+}
+
+// Auth Types
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  token: string;
+  user: User;
+}
+
+// Station Types
+export interface Station {
+  id: string;
+  floorId: string;
+  name: string;
+  description?: string;
+  screenName?: string;
+  isActive: boolean;
+  floor?: Floor;
+}
+
+export interface Floor {
+  id: string;
+  floorNumber: string;
+  name?: string;
+  isActive: boolean;
+}
+
+// Room Types
+export interface Room {
+  id: string;
+  stationId: string;
+  roomNumber: string;
+  roomType: string;
+  displayName?: string;
+  isActive: boolean;
+  station?: Station;
+}
+
+// Device Types
+export enum DeviceStatus {
+  ACTIVE = 'ACTIVE',
+  INACTIVE = 'INACTIVE',
+  MAINTENANCE = 'MAINTENANCE',
+  RETIRED = 'RETIRED',
+}
+
+export enum ConnectionStatus {
+  ONLINE = 'ONLINE',
+  OFFLINE = 'OFFLINE',
+  AP_MODE = 'AP_MODE',
+  CONNECTING = 'CONNECTING',
+}
+
+export interface Device {
+  id: string;
+  deviceId: string;
+  roomId: string;
+  displayName?: string;
+  totalPorts: number;
+  status: DeviceStatus;
+  connectionStatus: ConnectionStatus;
+  lastSeenAt?: string;
+  room?: Room;
+  ports?: DevicePort[];
+}
+
+export enum PortType {
+  BED = 'BED',
+  TOILET = 'TOILET',
+}
+
+export interface DevicePort {
+  id: string;
+  deviceId: string;
+  portNumber: number;
+  portId: string;
+  portType: PortType;
+  displayName?: string;
+  isCallActive: boolean;
+  device?: Device;
+}
+
+// Event Types
+export enum Shift {
+  MORNING = 'MORNING',
+  EVENING = 'EVENING',
+  NIGHT = 'NIGHT',
+}
+
+export enum EventType {
+  CALL = 'CALL',
+  RESET = 'RESET',
+}
+
+export enum Priority {
+  LOW = 'LOW',
+  NORMAL = 'NORMAL',
+  HIGH = 'HIGH',
+  CRITICAL = 'CRITICAL',
+}
+
+export enum CallStatus {
+  PENDING = 'PENDING',
+  IN_PROGRESS = 'IN_PROGRESS',
+  RESOLVED = 'RESOLVED',
+  CANCELLED = 'CANCELLED',
+}
+
+export interface CallEvent {
+  id: string;
+  eventType: EventType;
+  portId: string;
+  deviceId: string;
+  roomId: string;
+  stationId: string;
+  shift: Shift;
+  priority: Priority;
+  status: CallStatus;
+  timestamp: string;
+  responseTimeSeconds?: number;
+  resetBy?: string;
+  resetAt?: string;
+  loggedBy?: string;
+  loggedByUserId?: string;
+  assignedNurseName?: string;
+  port?: DevicePort;
+  device?: Device;
+  room?: Room;
+  station?: Station;
+}
+
+// Dashboard Types
+export interface OverviewStats {
+  activeCalls: number;
+  totalCallsToday: number;
+  avgResponseTime: number;
+  completionRate: number;
+}
+
+export interface DashboardFilters {
+  dateRange?: {
+    start: string;
+    end: string;
+  };
+  roomId?: string;
+  stationId?: string;
+  shift?: Shift;
+  responseTimeFilter?: 'all' | 'less3' | '3to5' | '5to10' | 'more10';
+}
+
+// MQTT Types
+export enum BrokerType {
+  LOCAL = 'local',
+  CLOUD = 'cloud',
+}
+
+export interface BrokerStatus {
+  currentBroker: BrokerType;
+  isConnected: boolean;
+}
+
+// WebSocket Types
+export interface WebSocketMessage {
+  type: string;
+  data?: any;
+  topic?: string;
+  topicInfo?: any;
+  source?: BrokerType;
+  timestamp?: string;
+}
+

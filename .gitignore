@@ -1,6 +1,7 @@
 dashboard.jsx
 *.pdf
 *.txt
-script.py
 *Images 
-Asani NCS V1.0.1.docx
+Asani NCS V1.0.2.docx
+build/
+*.exe
