@@ -1,11 +1,15 @@
 /**
  * MQTT Topic Mapping Configuration
- * Based on Embedded Firmware V1.0.2
+ * Based on Embedded Firmware V1.4.1
  * 
  * Topic Structure:
- * - Status: ah/2/NCS/<DeviceID>/s
- * - Event: ah/2/NCS/<DeviceID>/<UnitNum>/t
+ * - Status: ah/2/NCS/<DeviceID>/s (heartbeat every 5s)
+ * - Event: ah/2/NCS/<DeviceID>/<UnitNum>/t (published on status changes)
  * - Control: ah/2/NCS/<DeviceID>/x (no unitNum - configures all units)
+ * 
+ * Status Payload: {ip, rs, ab, at, ntp}
+ * Event Payload: {lt, s, t}
+ * Control Payload: {lt, rb, tst, rst, ip}
  */
 
 export interface TopicInfo {

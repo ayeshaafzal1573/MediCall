@@ -99,13 +99,12 @@ class HTTPFallbackService {
 
       console.log(`🔄 Device ${deviceId} offline, fetching data via HTTP from ${device.ipAddress}`);
 
-      // Fetch data for all active ports (units 1-6)
-      for (const port of device.ports) {
-        if (port.portNumber >= 1 && port.portNumber <= 6) {
-          await this.fetchUnitData(deviceId, device.ipAddress, port.portNumber);
-          // Small delay between requests to avoid overwhelming the device
-          await new Promise((resolve) => setTimeout(resolve, 200));
-        }
+      // Fetch data for all units (1-6) as per firmware specification
+      // Device has 6 units regardless of port configuration
+      for (let unitNum = 1; unitNum <= 6; unitNum++) {
+        await this.fetchUnitData(deviceId, device.ipAddress, unitNum);
+        // Small delay between requests to avoid overwhelming the device
+        await new Promise((resolve) => setTimeout(resolve, 200));
       }
     } catch (error) {
       console.error(`❌ Error handling device offline for ${deviceId}:`, error);
