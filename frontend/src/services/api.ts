@@ -164,8 +164,23 @@ class ApiService {
 
   async sendDeviceControl(
     deviceId: string,
-    payload: { lt?: Record<string, 'b' | 't'> }
-  ): Promise<{ success: boolean; topic: string; payload: any }> {
+    payload: {
+      lt?: Record<string, 'b' | 't'>; // Location Type
+      rb?: number; // Remote Reset Bed (1-6)
+      tst?: number; // Test Mode (0=OFF, 1=ON)
+      rst?: number; // Restart (1)
+      ip?: string; // Update Local IP
+    }
+  ): Promise<{
+    success: boolean;
+    message: string;
+    topic: string;
+    payload: any;
+    broker: string;
+    deviceId: string;
+    timestamp: string;
+    error?: string;
+  }> {
     return this.request(`/api/devices/${deviceId}/control`, {
       method: 'POST',
       body: JSON.stringify(payload),

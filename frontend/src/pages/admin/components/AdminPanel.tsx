@@ -11,12 +11,14 @@ import {
   Cloud,
   Wifi,
   WifiOff,
+  Cpu,
 } from 'lucide-react';
 import { apiService } from '../../../services/api';
 import { useAuth } from '../../auth/hooks/useAuth';
 import type { User, UserRole } from '../../../types';
+import DeviceControlPanel from './DeviceControlPanel';
 
-type AdminTab = 'users' | 'broker' | 'settings';
+type AdminTab = 'users' | 'broker' | 'devices' | 'settings';
 
 const AdminPanel: React.FC = () => {
   const { user } = useAuth();
@@ -142,6 +144,7 @@ const AdminPanel: React.FC = () => {
   const tabs = [
     { key: 'users' as AdminTab, label: 'User Management', icon: Users },
     { key: 'broker' as AdminTab, label: 'MQTT Broker', icon: Server },
+    { key: 'devices' as AdminTab, label: 'Device Control', icon: Cpu },
     { key: 'settings' as AdminTab, label: 'Settings', icon: Settings },
   ];
 
@@ -344,6 +347,9 @@ const AdminPanel: React.FC = () => {
           )}
         </div>
       )}
+
+      {/* Device Control Tab */}
+      {activeTab === 'devices' && <DeviceControlPanel />}
 
       {/* Settings Tab */}
       {activeTab === 'settings' && (

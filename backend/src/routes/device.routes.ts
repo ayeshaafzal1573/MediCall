@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import { validate } from '../middleware/validation.middleware';
-import { requireManager } from '../middleware/rbac.middleware';
+import { requireAdmin } from '../middleware/rbac.middleware';
 import { deviceListSchema, deviceGetSchema, deviceControlSchema } from '../validations/device.validation';
 import { DeviceController } from '../controllers/device.controller';
 
@@ -32,13 +32,13 @@ export default async function deviceRoutes(fastify: FastifyInstance) {
     DeviceController.getOnline
   );
 
-  // Send control/configuration command to device
+  // Send control/configuration command to device (ADMIN only)
   fastify.post(
     '/:deviceId/control',
     {
       preHandler: [
         fastify.authenticate,
-        requireManager,
+        requireAdmin,
         validate(deviceControlSchema),
       ],
     },

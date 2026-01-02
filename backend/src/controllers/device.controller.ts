@@ -120,36 +120,122 @@ export class DeviceController {
 
   /**
    * Send control/configuration command to device
+   * Supports: lt (location type), rb (remote reset bed), tst (test mode), rst (restart), ip (update local IP)
    */
   static async control(request: FastifyRequest, reply: FastifyReply) {
     const { deviceId } = (request.params as any);
-    const { lt } = (request.body as any) || {};
+    const { lt, rb, tst, rst, ip } = (request.body as any) || {};
 
     const device = await prisma.device.findUnique({
       where: { deviceId },
     });
 
     if (!device) {
-      return reply.code(404).send({ error: 'Device not found' });
+      return reply.code(404).send({ 
+        success: false,
+        error: 'Device not found',
+        message: `Device ${deviceId} does not exist in the database`,
+      });
+    }
+
+    // Validate that at least one command is provided
+    if (!lt && rb === undefined && tst === undefined && rst === undefined && !ip) {
+      return reply.code(400).send({
+        success: false,
+        error: 'No command provided',
+        message: 'At least one control command (lt, rb, tst, rst, ip) must be provided',
+      });
     }
 
     // Build control topic
     const topic = mqttTopicMapping.buildControlTopic(deviceId);
 
-    // Build payload according to embedded firmware spec
+    // Build payload according to embedded firmware V1.4.1 spec
     const payload: any = {};
+    
     if (lt) {
+      // Location Type: { "lt": { "1": "b", "2": "t", ... } }
       payload.lt = lt;
+    }
+    
+    if (rb !== undefined) {
+      // Remote Reset Bed: { "rb": 2 } (unit number 1-6)
+      if (rb < 1 || rb > 6) {
+        return reply.code(400).send({
+          success: false,
+          error: 'Invalid unit number',
+          message: 'Unit number (rb) must be between 1 and 6',
+        });
+      }
+      payload.rb = rb;
+    }
+    
+    if (tst !== undefined) {
+      // Test Mode: { "tst": 1 } for ON, { "tst": 0 } for OFF
+      if (tst !== 0 && tst !== 1) {
+        return reply.code(400).send({
+          success: false,
+          error: 'Invalid test mode value',
+          message: 'Test mode (tst) must be 0 (OFF) or 1 (ON)',
+        });
+      }
+      payload.tst = tst;
+    }
+    
+    if (rst !== undefined) {
+      // Restart: { "rst": 1 } to restart device
+      if (rst !== 1) {
+        return reply.code(400).send({
+          success: false,
+          error: 'Invalid restart value',
+          message: 'Restart (rst) must be 1 to restart the device',
+        });
+      }
+      payload.rst = rst;
+    }
+    
+    if (ip) {
+      // Update Local IP: { "ip": "192.168.1.50" }
+      // Validate IP format (basic validation)
+      const ipRegex = /^(\d{1,3}\.){3}\d{1,3}$/;
+      if (!ipRegex.test(ip)) {
+        return reply.code(400).send({
+          success: false,
+          error: 'Invalid IP address format',
+          message: 'IP address must be in format xxx.xxx.xxx.xxx',
+        });
+      }
+      payload.ip = ip;
     }
 
     // Publish command to current broker
     const success = mqttService.publish(topic, payload);
 
     if (!success) {
-      return reply.code(503).send({ error: 'Failed to send command - broker not connected' });
+      return reply.code(503).send({
+        success: false,
+        error: 'Broker not connected',
+        message: `Failed to send command - ${mqttService.getCurrentBroker()} broker is not connected`,
+      });
     }
 
-    return { success: true, topic, payload, broker: mqttService.getCurrentBroker() };
+    // Build success message based on command type
+    let message = 'Command sent successfully';
+    if (lt) message += ' (Location Type updated)';
+    if (rb !== undefined) message += ` (Unit ${rb} reset)`;
+    if (tst !== undefined) message += ` (Test Mode ${tst === 1 ? 'ON' : 'OFF'})`;
+    if (rst !== undefined) message += ' (Device restart initiated)';
+    if (ip) message += ` (Local IP updated to ${ip})`;
+
+    return {
+      success: true,
+      message,
+      topic,
+      payload,
+      broker: mqttService.getCurrentBroker(),
+      deviceId,
+      timestamp: new Date().toISOString(),
+    };
   }
 }
 

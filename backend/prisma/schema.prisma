@@ -98,8 +98,8 @@ enum DeviceStatus {
 
 /// ConnectionStatus enum for device connectivity
 enum ConnectionStatus {
-  ONLINE      // Connected to WiFi and MQTT
-  OFFLINE     // Not connected to WiFi
+  ONLINE      // Connected to WiFi and MQTT, receiving status heartbeats
+  OFFLINE     // MQTT connection lost (status topic stopped for 10s+) - triggers HTTP fallback
   AP_MODE     // Access Point mode (WiFi credentials wrong/network down)
   CONNECTING  // Attempting to connect
 }
@@ -136,6 +136,7 @@ model Device {
   lastSeenAt       DateTime?        // Last heartbeat/status update
   lastConnectedAt  DateTime?        // Last successful WiFi/MQTT connection
   lastDisconnectedAt DateTime?      // Last disconnection time
+  ipAddress        String?          @db.VarChar(50) // Device IP address (from status topic)
   
   // MQTT Configuration
   mqttBrokerHost   String?   @db.VarChar(255) // MQTT broker address

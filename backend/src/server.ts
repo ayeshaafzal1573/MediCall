@@ -7,6 +7,8 @@ import dotenv from 'dotenv';
 import { mqttService } from './services/mqtt.service';
 import { websocketService } from './services/websocket.service';
 import { ingestionService } from './services/ingestion.service';
+import { heartbeatMonitorService } from './services/heartbeat-monitor.service';
+import { httpFallbackService } from './services/http-fallback.service';
 import authRoutes from './routes/auth.routes';
 import dashboardRoutes from './routes/dashboard.routes';
 import deviceRoutes from './routes/device.routes';
@@ -89,7 +91,13 @@ async function start() {
     // Initialize MQTT service
     await mqttService.initialize();
 
-    // Initialize ingestion service
+    // Initialize heartbeat monitor service
+    await heartbeatMonitorService.initialize();
+
+    // Initialize HTTP fallback service
+    await httpFallbackService.initialize();
+
+    // Initialize ingestion service (must be after heartbeat monitor)
     await ingestionService.initialize();
 
     console.log('✅ Backend services initialized');
@@ -102,6 +110,8 @@ async function start() {
 // Graceful shutdown
 process.on('SIGINT', async () => {
   console.log('🛑 Shutting down gracefully...');
+  await httpFallbackService.shutdown();
+  await heartbeatMonitorService.shutdown();
   await mqttService.disconnect();
   await prisma.$disconnect();
   await fastify.close();
@@ -110,6 +120,8 @@ process.on('SIGINT', async () => {
 
 process.on('SIGTERM', async () => {
   console.log('🛑 Shutting down gracefully...');
+  await httpFallbackService.shutdown();
+  await heartbeatMonitorService.shutdown();
   await mqttService.disconnect();
   await prisma.$disconnect();
   await fastify.close();

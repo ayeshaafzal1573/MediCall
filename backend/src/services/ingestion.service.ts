@@ -2,6 +2,7 @@ import { mqttService } from './mqtt.service';
 import { prisma } from '../server';
 import { mqttTopicMapping } from '../config/mqtt.mapping';
 import { websocketService } from './websocket.service';
+import { heartbeatMonitorService } from './heartbeat-monitor.service';
 
 interface MQTTMessage {
   topic: string;
@@ -86,6 +87,9 @@ class IngestionService {
         timeSyncedAt: ntpSynced ? timestamp : device.timeSyncedAt,
       },
     });
+
+    // Update heartbeat monitor
+    heartbeatMonitorService.updateHeartbeat(deviceId);
 
     // Create heartbeat record
     await prisma.deviceHeartbeat.create({
