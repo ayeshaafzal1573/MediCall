@@ -12,41 +12,42 @@ class WebSocketService extends EventEmitter {
   private connections: Map<string, WebSocketConnection> = new Map();
   private connectionCounter = 0;
 
-  handleConnection(connection: WebSocket, req: any) {
+  handleConnection(connection: { socket: WebSocket }, req: any) {
     const connectionId = `conn_${++this.connectionCounter}_${Date.now()}`;
+    const socket = connection.socket;
     
     console.log(`🔌 New WebSocket connection: ${connectionId}`);
 
     this.connections.set(connectionId, {
-      socket: connection,
+      socket: socket,
     });
 
     // Send welcome message
-    connection.send(JSON.stringify({
+    socket.send(JSON.stringify({
       type: 'CONNECTED',
       connectionId,
       timestamp: new Date().toISOString(),
     }));
 
-    connection.on('message', (message: Buffer) => {
+    socket.on('message', (message: Buffer) => {
       try {
         const data = JSON.parse(message.toString());
         this.handleMessage(connectionId, data);
       } catch (error) {
         console.error('❌ Error parsing WebSocket message:', error);
-        connection.send(JSON.stringify({
+        socket.send(JSON.stringify({
           type: 'ERROR',
           message: 'Invalid message format',
         }));
       }
     });
 
-    connection.on('close', () => {
+    socket.on('close', () => {
       console.log(`🔌 WebSocket connection closed: ${connectionId}`);
       this.connections.delete(connectionId);
     });
 
-    connection.on('error', (error) => {
+    socket.on('error', (error) => {
       console.error(`❌ WebSocket error for ${connectionId}:`, error);
       this.connections.delete(connectionId);
     });

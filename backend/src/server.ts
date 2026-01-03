@@ -6,7 +6,6 @@ import { PrismaClient } from '@prisma/client';
 import dotenv from 'dotenv';
 import { mqttService } from './services/mqtt.service';
 import { websocketService } from './services/websocket.service';
-import { ingestionService } from './services/ingestion.service';
 import { heartbeatMonitorService } from './services/heartbeat-monitor.service';
 import { httpFallbackService } from './services/http-fallback.service';
 import authRoutes from './routes/auth.routes';
@@ -96,9 +95,6 @@ async function start() {
 
     // Initialize HTTP fallback service
     await httpFallbackService.initialize();
-
-    // Initialize ingestion service (must be after heartbeat monitor)
-    await ingestionService.initialize();
 
     console.log('✅ Backend services initialized');
   } catch (err) {

@@ -388,7 +388,7 @@ const LEDDashboard: React.FC = () => {
         <div className="flex gap-2 mb-6">
           {stations.map((station) => {
             const callCount = getStationCallCount(station.id);
-            return (
+  return (
               <button
                 key={station.id}
                 onClick={() => setActiveTab(station.id)}

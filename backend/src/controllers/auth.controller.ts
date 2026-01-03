@@ -8,7 +8,7 @@ export class AuthController {
    * Login user
    */
   static async login(request: FastifyRequest, reply: FastifyReply) {
-    const { email, password } = (request.body as any).body;
+    const { email, password } = request.body as { email: string; password: string };
 
     // Find user
     const user = await prisma.user.findUnique({
@@ -68,7 +68,7 @@ export class AuthController {
    * Register new user (ADMIN only)
    */
   static async register(request: FastifyRequest, reply: FastifyReply) {
-    const { email, password, name, role } = (request.body as any).body;
+    const { email, password, name, role } = request.body as { email: string; password: string; name: string; role: string };
 
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({

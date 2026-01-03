@@ -41,7 +41,10 @@ class ApiService {
       const error = await response.json().catch(() => ({
         error: 'An error occurred',
       }));
-      throw new Error(error.error || `HTTP error! status: ${response.status}`);
+      const errorMessage = error.error || `HTTP error! status: ${response.status}`;
+      const errorWithStatus = new Error(errorMessage);
+      (errorWithStatus as any).status = response.status;
+      throw errorWithStatus;
     }
 
     return response.json();

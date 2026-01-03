@@ -189,18 +189,18 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
           </div>
         </div>
 
-        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-blue-500">
+        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-asani-accent">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-gray-600">Total Calls Today</p>
-              <p className="text-3xl font-bold text-blue-600 mt-2">
+              <p className="text-3xl font-bold text-asani-accent mt-2">
                 {stats.totalCallsToday}
               </p>
               <p className="text-xs text-gray-500 mt-1">
                 {currentShift} shift ({getShiftTiming(currentShift)})
               </p>
             </div>
-            <Activity className="w-12 h-12 text-blue-500" />
+            <Activity className="w-12 h-12 text-asani-accent" />
           </div>
         </div>
 

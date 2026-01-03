@@ -66,11 +66,12 @@ async function main() {
 
   // Create Rooms (72 rooms total - example with first 10)
   console.log('🚪 Creating rooms...');
-  const rooms = [];
+  const rooms: Array<{ id: string; roomNumber: string; stationId: string }> = [];
   const roomTypes = ['Pvt. Room', 'S-Pvt Bed-M', 'S-Pvt Bed-F', 'GW-F', 'GW-M', 'General Ward'];
 
   for (let i = 1; i <= 10; i++) {
-    const roomNumber = `20${i}`;
+    // Generate room numbers: 201, 202, ..., 209, 210
+    const roomNumber = i < 10 ? `20${i}` : `2${i}`;
     const station = i <= 5 ? station1 : station2;
     const roomType = roomTypes[i % roomTypes.length];
 
@@ -92,60 +93,8 @@ async function main() {
     rooms.push(room);
   }
 
-  // Create Devices for rooms
-  console.log('🔌 Creating devices...');
-  const devices = [];
-  for (let i = 0; i < rooms.length; i++) {
-    const room = rooms[i];
-    const deviceId = `D-${room.roomNumber}`;
-
-    const device = await prisma.device.upsert({
-      where: { deviceId },
-      update: {},
-      create: {
-        deviceId: deviceId,
-        roomId: room.id,
-        totalPorts: 6,
-        status: 'ACTIVE',
-        connectionStatus: 'OFFLINE',
-        mqttTopicPrefix: 'ah/2/NCS',
-        firmwareVersion: '1.0.2',
-      },
-    });
-    devices.push(device);
-
-    // Create DevicePorts for each device (6 ports)
-    console.log(`  Creating ports for device ${deviceId}...`);
-    for (let portNum = 1; portNum <= 6; portNum++) {
-      // Port 1 = Bed, Port 2 = Toilet, Ports 3-6 = Bed (default)
-      const portType = portNum === 2 ? 'TOILET' : 'BED';
-      const portId = portType === 'BED' 
-        ? `B-${room.roomNumber}-${portNum}` 
-        : `T-${room.roomNumber}-${portNum}`;
-
-      await prisma.devicePort.upsert({
-        where: {
-          deviceId_portNumber: {
-            deviceId: device.id,
-            portNumber: portNum,
-          },
-        },
-        update: {
-          portId: portId,
-          portType: portType,
-          mqttTopic: `ah/2/NCS/${deviceId}/${portNum}/t`,
-        },
-        create: {
-          deviceId: device.id,
-          portNumber: portNum,
-          portId: portId,
-          portType: portType,
-          mqttTopic: `ah/2/NCS/${deviceId}/${portNum}/t`,
-          isActive: true,
-        },
-      });
-    }
-  }
+  // Devices are created independently when they connect via MQTT
+  // No devices created in seed - they will be auto-created by ingestion script
 
   // Create Users
   console.log('👤 Creating users...');
@@ -294,6 +243,7 @@ async function main() {
 main()
   .catch((e) => {
     console.error('❌ Seed error:', e);
+    // @ts-ignore - process is available in Node.js runtime
     process.exit(1);
   })
   .finally(async () => {

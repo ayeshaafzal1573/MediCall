@@ -12,6 +12,7 @@ export default {
         'asani-highlight': '#02B6E0',
         'asani-dark': '#0A8AB4',
         'asani-deep': '#16477F',
+        'asani-accent': '#EB9606',
       },
     },
   },

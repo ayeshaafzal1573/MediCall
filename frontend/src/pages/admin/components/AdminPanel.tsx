@@ -7,10 +7,6 @@ import {
   Shield,
   Settings,
   Download,
-  Server,
-  Cloud,
-  Wifi,
-  WifiOff,
   Cpu,
 } from 'lucide-react';
 import { apiService } from '../../../services/api';
@@ -18,17 +14,13 @@ import { useAuth } from '../../auth/hooks/useAuth';
 import type { User, UserRole } from '../../../types';
 import DeviceControlPanel from './DeviceControlPanel';
 
-type AdminTab = 'users' | 'broker' | 'devices' | 'settings';
+type AdminTab = 'users' | 'devices' | 'settings';
 
 const AdminPanel: React.FC = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>('users');
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
-  const [brokerStatus, setBrokerStatus] = useState<{
-    currentBroker: 'local' | 'cloud';
-    isConnected: boolean;
-  } | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -47,15 +39,6 @@ const AdminPanel: React.FC = () => {
     }
   }, [activeTab]);
 
-  // Fetch broker status
-  useEffect(() => {
-    if (activeTab === 'broker') {
-      fetchBrokerStatus();
-      const interval = setInterval(fetchBrokerStatus, 5000);
-      return () => clearInterval(interval);
-    }
-  }, [activeTab]);
-
   const fetchUsers = async (): Promise<void> => {
     try {
       setLoading(true);
@@ -65,15 +48,6 @@ const AdminPanel: React.FC = () => {
       console.error('Error fetching users:', error);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const fetchBrokerStatus = async (): Promise<void> => {
-    try {
-      const status = await apiService.getBrokerStatus();
-      setBrokerStatus(status);
-    } catch (error) {
-      console.error('Error fetching broker status:', error);
     }
   };
 
@@ -120,15 +94,6 @@ const AdminPanel: React.FC = () => {
     }
   };
 
-  const handleSwitchBroker = async (brokerType: 'local' | 'cloud'): Promise<void> => {
-    try {
-      await apiService.switchBroker(brokerType);
-      fetchBrokerStatus();
-    } catch (error: any) {
-      alert(error.message || 'Failed to switch broker');
-    }
-  };
-
   const openEditModal = (userToEdit: User): void => {
     setSelectedUser(userToEdit);
     setFormData({
@@ -143,7 +108,6 @@ const AdminPanel: React.FC = () => {
 
   const tabs = [
     { key: 'users' as AdminTab, label: 'User Management', icon: Users },
-    { key: 'broker' as AdminTab, label: 'MQTT Broker', icon: Server },
     { key: 'devices' as AdminTab, label: 'Device Control', icon: Cpu },
     { key: 'settings' as AdminTab, label: 'Settings', icon: Settings },
   ];
@@ -287,62 +251,6 @@ const AdminPanel: React.FC = () => {
                   ))}
                 </tbody>
               </table>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* MQTT Broker Tab */}
-      {activeTab === 'broker' && (
-        <div className="bg-white rounded-lg shadow p-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">MQTT Broker Configuration</h2>
-          {brokerStatus && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                <div className="flex items-center gap-3">
-                  {brokerStatus.isConnected ? (
-                    <Wifi className="w-6 h-6 text-green-500" />
-                  ) : (
-                    <WifiOff className="w-6 h-6 text-red-500" />
-                  )}
-                  <div>
-                    <p className="font-medium text-gray-900">
-                      Current Broker: {brokerStatus.currentBroker.toUpperCase()}
-                    </p>
-                    <p className="text-sm text-gray-500">
-                      Status: {brokerStatus.isConnected ? 'Connected' : 'Disconnected'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <button
-                  onClick={() => handleSwitchBroker('local')}
-                  className={`p-4 border-2 rounded-lg transition-colors ${
-                    brokerStatus.currentBroker === 'local'
-                      ? 'border-blue-500 bg-blue-50'
-                      : 'border-gray-200 hover:border-gray-300'
-                  }`}
-                >
-                  <Server className="w-8 h-8 mx-auto mb-2 text-gray-600" />
-                  <p className="font-medium text-gray-900">Local Broker</p>
-                  <p className="text-xs text-gray-500">localhost:1883</p>
-                </button>
-
-                <button
-                  onClick={() => handleSwitchBroker('cloud')}
-                  className={`p-4 border-2 rounded-lg transition-colors ${
-                    brokerStatus.currentBroker === 'cloud'
-                      ? 'border-blue-500 bg-blue-50'
-                      : 'border-gray-200 hover:border-gray-300'
-                  }`}
-                >
-                  <Cloud className="w-8 h-8 mx-auto mb-2 text-gray-600" />
-                  <p className="font-medium text-gray-900">Cloud Broker</p>
-                  <p className="text-xs text-gray-500">TLS/SSL Enabled</p>
-                </button>
-              </div>
             </div>
           )}
         </div>

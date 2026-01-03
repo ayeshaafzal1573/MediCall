@@ -9,7 +9,16 @@ export default async function eventRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/',
     {
-      preHandler: [fastify.authenticate, validate(eventListSchema)],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        validate(eventListSchema),
+      ],
     },
     EventController.getAll
   );
@@ -18,7 +27,16 @@ export default async function eventRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/:eventId/assign',
     {
-      preHandler: [fastify.authenticate, validate(eventAssignSchema)],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        validate(eventAssignSchema),
+      ],
     },
     EventController.assign
   );
@@ -27,7 +45,16 @@ export default async function eventRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/:eventId/reset',
     {
-      preHandler: [fastify.authenticate, validate(eventResetSchema)],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        validate(eventResetSchema),
+      ],
     },
     EventController.reset
   );
@@ -37,7 +64,13 @@ export default async function eventRoutes(fastify: FastifyInstance) {
     '/:eventId/log',
     {
       preHandler: [
-        fastify.authenticate,
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
         requireRole('SHIFT_INCHARGE'),
         validate(eventLogSchema),
       ],

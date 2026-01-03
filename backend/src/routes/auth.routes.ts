@@ -17,7 +17,13 @@ export default async function authRoutes(fastify: FastifyInstance) {
     '/register',
     {
       preHandler: [
-        fastify.authenticate,
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
         requireAdmin,
         validate(registerSchema),
       ],
@@ -29,7 +35,15 @@ export default async function authRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/verify',
     {
-      preHandler: [fastify.authenticate],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+      ],
     },
     AuthController.verify
   );

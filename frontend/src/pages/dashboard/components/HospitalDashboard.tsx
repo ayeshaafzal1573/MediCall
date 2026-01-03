@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Bell,
   Clock,
@@ -6,8 +6,10 @@ import {
   Home,
   LogOut,
   User,
+  ChevronLeft,
   ChevronRight,
   Shield,
+  Menu,
 } from 'lucide-react';
 import OverviewDashboard from './OverviewDashboard';
 import CallsFrequencyDashboard from './CallsFrequencyDashboard';
@@ -33,13 +35,29 @@ const HospitalDashboard: React.FC = () => {
   const [wsConnected, setWsConnected] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const { user, logout } = useAuth();
+  const sidebarRef = useRef<HTMLDivElement>(null);
 
-  // Keyboard shortcut for sidebar toggle
+  // Toggle sidebar function
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((prev) => !prev);
+  }, []);
+
+  // Keyboard shortcut for sidebar toggle (Ctrl+B or Cmd+B)
   useEffect(() => {
     const handleKeyPress = (event: KeyboardEvent): void => {
-      if ((event.ctrlKey || event.metaKey) && event.key === 'b') {
+      // Check if input/textarea is focused to avoid conflicts
+      const target = event.target as HTMLElement;
+      if (
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.isContentEditable
+      ) {
+        return;
+      }
+
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b') {
         event.preventDefault();
-        setSidebarCollapsed(!sidebarCollapsed);
+        toggleSidebar();
       }
     };
 
@@ -47,7 +65,7 @@ const HospitalDashboard: React.FC = () => {
     return () => {
       document.removeEventListener('keydown', handleKeyPress);
     };
-  }, [sidebarCollapsed]);
+  }, [toggleSidebar]);
 
   // WebSocket connection
   useEffect(() => {
@@ -103,50 +121,65 @@ const HospitalDashboard: React.FC = () => {
     <div className="min-h-screen bg-gray-50 flex">
       {/* Collapsible Sidebar */}
       <aside
-        className={`bg-white shadow-lg border-r border-gray-200 flex flex-col sticky top-0 h-screen transition-all duration-300 ${
+        ref={sidebarRef}
+        className={`bg-white shadow-xl border-r border-gray-200 flex flex-col sticky top-0 h-screen transition-all duration-300 ease-in-out z-50 ${
           sidebarCollapsed ? 'w-20' : 'w-64'
         }`}
       >
-        <div className="p-4 flex items-center justify-between border-b border-gray-200">
-          {!sidebarCollapsed && (
-            <img
-              src={asaniLogo}
-              alt="Asani Logo"
-              className="w-40 h-15 ml-5 rounded cursor-pointer"
-              onClick={() => setSidebarCollapsed(true)}
-            />
-          )}
-          {sidebarCollapsed && (
-            <div className="w-8 h-8 flex items-center items-between">
-              <Bell className="w-5 h-5 text-gray-600" />
+        {/* Logo Section */}
+        <div className="p-4 flex items-center justify-between border-b border-gray-200 min-h-[80px]">
+          {!sidebarCollapsed ? (
+            <div className="flex items-center gap-3 w-full">
+              <img
+                src={asaniLogo}
+                alt="Asani Logo"
+                className="h-10 w-auto object-contain cursor-pointer hover:opacity-80 transition-opacity"
+                onClick={toggleSidebar}
+              />
+            </div>
+          ) : (
+            <div className="w-full flex items-center justify-center">
+              <div className="w-10 h-10 bg-gradient-to-br from-[#0D5A96] to-blue-600 rounded-lg flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity shadow-md">
+                <Menu className="w-5 h-5 text-white" />
+              </div>
             </div>
           )}
         </div>
 
-        {/* User Info - Only show when expanded */}
-        {!sidebarCollapsed && user && (
-          <div className="p-4 border-b border-gray-200 bg-blue-50">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center cursor-pointer">
+        {/* User Info */}
+        {user && (
+          <div
+            className={`p-4 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-cyan-50 transition-all duration-300 ${
+              sidebarCollapsed ? 'px-2' : ''
+            }`}
+          >
+            <div
+              className={`flex items-center gap-3 ${
+                sidebarCollapsed ? 'justify-center' : ''
+              }`}
+            >
+              <div className="w-10 h-10 bg-gradient-to-br from-[#0D5A96] to-blue-600 rounded-full flex items-center justify-center flex-shrink-0 shadow-md">
                 <User className="w-5 h-5 text-white" />
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-900 truncate">
-                  {user.name}
-                </p>
-                <p className="text-xs text-gray-500 capitalize">
-                  {user.role}
-                  {user.stationAssignments &&
-                    user.stationAssignments.length > 0 &&
-                    ` • ${user.stationAssignments[0]?.station?.name || ''}`}
-                </p>
-              </div>
+              {!sidebarCollapsed && (
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-gray-900 truncate">
+                    {user.name}
+                  </p>
+                  <p className="text-xs text-gray-600 capitalize">
+                    {user.role}
+                    {user.stationAssignments &&
+                      user.stationAssignments.length > 0 &&
+                      ` • ${user.stationAssignments[0]?.station?.name || ''}`}
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         )}
 
-        <nav className="flex-1 overflow-y-auto">
-          <ul className="space-y-1 p-4">
+        <nav className="flex-1 overflow-y-auto py-2">
+          <ul className="space-y-1 px-2">
             {navItems
               .filter((item) => {
                 // Role-based navigation filtering
@@ -162,21 +195,31 @@ const HospitalDashboard: React.FC = () => {
               })
               .map((item) => {
                 const Icon = item.icon;
+                const isActive = activeTab === item.key;
                 return (
                   <li key={item.key}>
                     <button
                       onClick={() => setActiveTab(item.key)}
-                      className={`w-full text-left py-3 rounded-lg font-medium text-sm transition-colors flex items-center gap-3 cursor-pointer ${
-                        sidebarCollapsed ? 'justify-center px-3' : 'px-4'
+                      className={`group relative w-full text-left py-3 rounded-lg font-medium text-sm transition-all duration-200 flex items-center gap-3 cursor-pointer ${
+                        sidebarCollapsed ? 'justify-center px-2' : 'px-4'
                       } ${
-                        activeTab === item.key
-                          ? 'bg-blue-50 text-[#0D5A96] border-r-2 border-blue-700'
-                          : 'text-gray-600 hover:bg-gray-50'
+                        isActive
+                          ? 'bg-gradient-to-r from-blue-50 to-cyan-50 text-[#0D5A96] border-r-4 border-[#0D5A96] shadow-sm'
+                          : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
                       }`}
                       title={sidebarCollapsed ? item.label : ''}
                     >
-                      <Icon className="w-5 h-5 flex-shrink-0" />
-                      {!sidebarCollapsed && item.label}
+                      <Icon
+                        className={`w-5 h-5 flex-shrink-0 transition-transform duration-200 ${
+                          isActive ? 'scale-110' : 'group-hover:scale-105'
+                        }`}
+                      />
+                      {!sidebarCollapsed && (
+                        <span className="flex-1 truncate">{item.label}</span>
+                      )}
+                      {sidebarCollapsed && isActive && (
+                        <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-[#0D5A96] rounded-r-full"></div>
+                      )}
                     </button>
                   </li>
                 );
@@ -185,66 +228,79 @@ const HospitalDashboard: React.FC = () => {
         </nav>
 
         {/* Bottom section */}
-        <div className="mt-auto p-4 border-t border-gray-200 space-y-4 bg-white">
+        <div className="mt-auto p-3 border-t border-gray-200 space-y-3 bg-white">
           {/* Connection Status */}
           <div>
             {!sidebarCollapsed && (
-              <div className="text-sm text-gray-500 mb-2">WebSocket Connection</div>
+              <div className="text-xs font-medium text-gray-500 mb-2 px-2">
+                WebSocket Connection
+              </div>
             )}
             <div
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm cursor-default ${
-                sidebarCollapsed ? 'justify-center' : ''
+              className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm cursor-default transition-colors ${
+                sidebarCollapsed ? 'justify-center px-2' : ''
               } ${
                 wsConnected
-                  ? 'bg-green-50 text-green-700'
-                  : 'bg-yellow-50 text-yellow-700'
+                  ? 'bg-green-50 text-green-700 border border-green-200'
+                  : 'bg-yellow-50 text-yellow-700 border border-yellow-200'
               }`}
               title={
                 sidebarCollapsed
                   ? wsConnected
-                    ? 'Connected'
-                    : 'Disconnected'
+                    ? 'WebSocket Connected'
+                    : 'WebSocket Disconnected'
                   : ''
               }
             >
               <div
-                className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                  wsConnected ? 'bg-green-500' : 'bg-yellow-500'
+                className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
+                  wsConnected ? 'bg-green-500 shadow-sm' : 'bg-yellow-500'
                 } ${
                   !wsConnected ? 'animate-pulse' : ''
                 }`}
               ></div>
               {!sidebarCollapsed && (
-                <>{wsConnected ? 'Connected' : 'Connecting...'}</>
+                <span className="font-medium">
+                  {wsConnected ? 'Connected' : 'Connecting...'}
+                </span>
               )}
             </div>
           </div>
 
           {/* Sidebar Toggle Button */}
           <button
-            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            className={`w-full flex items-left p-2 rounded-xl border border-gray-200 bg-white shadow-sm hover:shadow-md hover:bg-gray-50 transition-all duration-200 cursor-pointer ${
-              sidebarCollapsed ? 'rotate-0' : 'rotate-180'
+            onClick={toggleSidebar}
+            className={`group w-full flex items-center gap-2 p-2.5 rounded-lg border border-gray-200 bg-white shadow-sm hover:shadow-md hover:bg-gray-50 transition-all duration-200 cursor-pointer ${
+              sidebarCollapsed ? 'justify-center' : 'justify-between'
             }`}
             title={
               sidebarCollapsed
-                ? 'Expand Sidebar (Ctrl+B)'
-                : 'Collapse Sidebar (Ctrl+B)'
+                ? 'Expand Sidebar (Ctrl+B or Cmd+B)'
+                : 'Collapse Sidebar (Ctrl+B or Cmd+B)'
             }
           >
-            <ChevronRight className="w-4 h-4 text-gray-600 transition-transform duration-300" />
+            {sidebarCollapsed ? (
+              <ChevronRight className="w-4 h-4 text-gray-600 group-hover:text-gray-900 transition-colors" />
+            ) : (
+              <>
+                <span className="text-xs font-medium text-gray-600 group-hover:text-gray-900">
+                  Collapse
+                </span>
+                <ChevronLeft className="w-4 h-4 text-gray-600 group-hover:text-gray-900 transition-colors" />
+              </>
+            )}
           </button>
 
           {/* Logout Button */}
           <button
             onClick={handleLogout}
-            className={`w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg transition-colors border border-gray-200 cursor-pointer ${
+            className={`group w-full flex items-center gap-2 px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-red-50 hover:text-red-700 hover:border-red-200 rounded-lg transition-all duration-200 border border-gray-200 cursor-pointer ${
               sidebarCollapsed ? 'justify-center' : ''
             }`}
             title={sidebarCollapsed ? 'Sign Out' : ''}
           >
-            <LogOut className="w-4 h-4 flex-shrink-0" />
-            {!sidebarCollapsed && 'Sign Out'}
+            <LogOut className="w-4 h-4 flex-shrink-0 group-hover:scale-110 transition-transform" />
+            {!sidebarCollapsed && <span>Sign Out</span>}
           </button>
         </div>
       </aside>

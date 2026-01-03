@@ -2,6 +2,7 @@ import mqtt, { MqttClient, IClientOptions } from 'mqtt';
 import { EventEmitter } from 'events';
 import { mqttTopicMapping } from '../config/mqtt.mapping';
 import { websocketService } from './websocket.service';
+import { heartbeatMonitorService } from './heartbeat-monitor.service';
 
 type BrokerType = 'local' | 'cloud';
 
@@ -216,16 +217,13 @@ class MQTTService extends EventEmitter {
         return;
       }
 
-      // Emit event for ingestion service
-      this.emit('message', {
-        topic,
-        topicInfo,
-        data,
-        timestamp: new Date(),
-        source: this.currentBroker,
-      });
+      // Update heartbeat monitor for status messages (for HTTP fallback detection)
+      // Note: Database updates (including IP address) are handled by the Python ingestion script
+      if (topicInfo.type === 'status' && topicInfo.deviceId) {
+        heartbeatMonitorService.updateHeartbeat(topicInfo.deviceId);
+      }
 
-      // Broadcast via WebSocket
+      // Broadcast via WebSocket for real-time frontend updates
       websocketService.broadcast({
         type: 'MQTT_MESSAGE',
         topic,

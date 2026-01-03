@@ -9,7 +9,17 @@ export default async function userRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/',
     {
-      preHandler: [fastify.authenticate, requireManager, validate(userListSchema)],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        requireManager,
+        validate(userListSchema),
+      ],
     },
     UserController.getAll
   );
@@ -18,7 +28,17 @@ export default async function userRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/:userId',
     {
-      preHandler: [fastify.authenticate, requireManager, validate(userGetSchema)],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        requireManager,
+        validate(userGetSchema),
+      ],
     },
     UserController.getById
   );
@@ -27,7 +47,17 @@ export default async function userRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/',
     {
-      preHandler: [fastify.authenticate, requireManager, validate(userCreateSchema)],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        requireManager,
+        validate(userCreateSchema),
+      ],
     },
     UserController.create
   );
@@ -36,7 +66,17 @@ export default async function userRoutes(fastify: FastifyInstance) {
   fastify.put(
     '/:userId',
     {
-      preHandler: [fastify.authenticate, requireManager, validate(userUpdateSchema)],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        requireManager,
+        validate(userUpdateSchema),
+      ],
     },
     UserController.update
   );
@@ -45,7 +85,17 @@ export default async function userRoutes(fastify: FastifyInstance) {
   fastify.delete(
     '/:userId',
     {
-      preHandler: [fastify.authenticate, requireManager, validate(userDeleteSchema)],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        requireManager,
+        validate(userDeleteSchema),
+      ],
     },
     UserController.delete
   );

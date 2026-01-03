@@ -9,7 +9,16 @@ export default async function mqttRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/broker/status',
     {
-      preHandler: [fastify.authenticate, validate(brokerStatusSchema)],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        validate(brokerStatusSchema),
+      ],
     },
     MqttController.getBrokerStatus
   );
@@ -18,7 +27,16 @@ export default async function mqttRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/broker/switch/local',
     {
-      preHandler: [fastify.authenticate, requireAdmin],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        requireAdmin,
+      ],
     },
     MqttController.switchToLocal
   );
@@ -27,7 +45,16 @@ export default async function mqttRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/broker/switch/cloud',
     {
-      preHandler: [fastify.authenticate, requireAdmin],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        requireAdmin,
+      ],
     },
     MqttController.switchToCloud
   );

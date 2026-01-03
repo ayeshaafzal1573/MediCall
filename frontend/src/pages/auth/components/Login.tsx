@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
-import { Eye, EyeOff, User, Lock } from 'lucide-react';
+import { Eye, EyeOff, User, Lock, AlertCircle } from 'lucide-react';
 import asaniLogo from '../../../assets/asani-logo.jpg';
 
 const Login: React.FC = () => {
@@ -25,102 +25,91 @@ const Login: React.FC = () => {
     }
   };
 
-  const demoCredentials = [
-    {
-      email: 'admin@ncs.com',
-      password: 'admin123',
-      role: 'Admin',
-    },
-    {
-      email: 'manager@ncs.com',
-      password: 'manager123',
-      role: 'Manager',
-    },
-    {
-      email: 'shift@ncs.com',
-      password: 'shift123',
-      role: 'Shift In-charge',
-    },
-  ];
-
-  const fillDemoCredentials = (demoEmail: string, demoPassword: string): void => {
-    setEmail(demoEmail);
-    setPassword(demoPassword);
-  };
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-cyan-100 flex items-center justify-center p-4">
-      <div className="max-w-md w-full space-y-8">
+    <div className="min-h-screen bg-gradient-to-br from-[#0D5A96] via-blue-600 to-cyan-500 flex items-center justify-center p-4">
+      <div className="max-w-md w-full space-y-8 animate-fade-in">
         {/* Header */}
         <div className="text-center">
-          <div className="flex justify-center mb-6">
-            <img
-              src={asaniLogo}
-              alt="Asani Logo"
-              className="w-48 h-auto rounded-lg shadow-lg"
-            />
+          <div className="flex justify-center mb-6 animate-bounce-in">
+            <div className="bg-white p-4 rounded-2xl shadow-2xl transform hover:scale-105 transition-transform duration-300">
+              <img
+                src={asaniLogo}
+                alt="Asani Logo"
+                className="w-32 h-auto rounded-lg"
+              />
+            </div>
           </div>
-          <h2 className="text-3xl font-bold text-gray-900 mb-2">
+          <h2 className="text-4xl font-bold text-white mb-2 drop-shadow-lg">
             Nurse Calling System
           </h2>
-          <p className="text-gray-600">Sign in to your account</p>
+          <p className="text-blue-100 text-lg font-medium">Login to your account</p>
         </div>
 
         {/* Login Form */}
-        <div className="bg-white rounded-2xl shadow-xl p-8 space-y-6">
+        <div className="bg-white rounded-2xl shadow-2xl p-8 space-y-6 transform hover:shadow-3xl transition-shadow duration-300">
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                {error}
+              <div className="bg-red-50 border-l-4 border-red-500 text-red-700 px-4 py-3 rounded-lg text-sm flex items-start gap-3 animate-shake">
+                <AlertCircle className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
+                <span className="flex-1">{error}</span>
               </div>
             )}
 
             {/* Email Input */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+            <div className="space-y-2">
+              <label className="block text-sm font-semibold text-gray-700">
                 Email Address
               </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <User className="h-5 w-5 text-gray-400" />
+              <div className="relative group">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <User className="h-5 w-5 text-gray-400 group-focus-within:text-[#0D5A96] transition-colors" />
                 </div>
                 <input
                   type="email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                  placeholder="Enter your email"
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setError('');
+                  }}
+                  className="block w-full pl-12 pr-4 py-3.5 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-[#0D5A96] focus:border-[#0D5A96] transition-all duration-200 bg-gray-50 focus:bg-white placeholder-gray-400"
+                  placeholder="Enter your email address"
+                  autoComplete="email"
                 />
               </div>
             </div>
 
             {/* Password Input */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+            <div className="space-y-2">
+              <label className="block text-sm font-semibold text-gray-700">
                 Password
               </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-gray-400" />
+              <div className="relative group">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <Lock className="h-5 w-5 text-gray-400 group-focus-within:text-[#0D5A96] transition-colors" />
                 </div>
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="block w-full pl-10 pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setError('');
+                  }}
+                  className="block w-full pl-12 pr-12 py-3.5 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-[#0D5A96] focus:border-[#0D5A96] transition-all duration-200 bg-gray-50 focus:bg-white placeholder-gray-400"
                   placeholder="Enter your password"
+                  autoComplete="current-password"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                  className="absolute inset-y-0 right-0 pr-4 flex items-center hover:opacity-70 transition-opacity"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? (
-                    <EyeOff className="h-5 w-5 text-gray-400" />
+                    <EyeOff className="h-5 w-5 text-gray-400 hover:text-[#0D5A96] transition-colors" />
                   ) : (
-                    <Eye className="h-5 w-5 text-gray-400" />
+                    <Eye className="h-5 w-5 text-gray-400 hover:text-[#0D5A96] transition-colors" />
                   )}
                 </button>
               </div>
@@ -129,61 +118,76 @@ const Login: React.FC = () => {
             {/* Submit Button */}
             <button
               type="submit"
-              disabled={loading}
-              className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white py-3 px-4 rounded-lg font-medium transition-colors focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+              disabled={loading || !email || !password}
+              className="w-full bg-gradient-to-r from-[#0D5A96] to-blue-600 hover:from-[#0a4a7a] hover:to-blue-700 disabled:from-gray-400 disabled:to-gray-500 text-white py-3.5 px-4 rounded-xl font-semibold transition-all duration-200 focus:ring-2 focus:ring-[#0D5A96] focus:ring-offset-2 transform hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:transform-none shadow-lg hover:shadow-xl"
             >
               {loading ? (
                 <div className="flex items-center justify-center">
-                  <div className="w-5 h-5 border-t-2 border-white border-solid rounded-full animate-spin mr-2"></div>
-                  Signing in...
+                  <div className="w-5 h-5 border-t-2 border-white border-solid rounded-full animate-spin mr-3"></div>
+                  Logging in...
                 </div>
               ) : (
-                'Sign In'
+                'Login'
               )}
             </button>
           </form>
-
-          {/* Demo Credentials */}
-          <div className="border-t border-gray-200 pt-6">
-            <h3 className="text-sm font-medium text-gray-700 mb-4 text-center">
-              Demo Credentials
-            </h3>
-            <div className="space-y-3">
-              {demoCredentials.map((cred, index) => (
-                <button
-                  key={index}
-                  type="button"
-                  onClick={() => fillDemoCredentials(cred.email, cred.password)}
-                  className="w-full text-left p-3 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors"
-                >
-                  <div className="text-sm font-medium text-gray-900">
-                    {cred.role}
-                  </div>
-                  <div className="text-xs text-gray-500 mt-1">
-                    Email: {cred.email} | Password:{' '}
-                    {'*'.repeat(cred.password.length)}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
 
         {/* Footer */}
-        <div className="text-center text-md text-gray-500">
-          <p>
+        <div className="text-center">
+          <p className="text-white/90 text-sm">
             Nurse Calling System • Powered by{' '}
             <a
               href="https://asani.io"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-blue-600 hover:text-blue-800 hover:underline transition-colors"
+              className="text-white font-semibold hover:text-cyan-200 hover:underline transition-colors"
             >
               Asani.io
             </a>
           </p>
         </div>
       </div>
+
+      <style>{`
+        @keyframes fade-in {
+          from {
+            opacity: 0;
+            transform: translateY(-10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        @keyframes bounce-in {
+          0% {
+            opacity: 0;
+            transform: scale(0.8);
+          }
+          50% {
+            transform: scale(1.05);
+          }
+          100% {
+            opacity: 1;
+            transform: scale(1);
+          }
+        }
+        @keyframes shake {
+          0%, 100% { transform: translateX(0); }
+          10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+          20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+        .animate-fade-in {
+          animation: fade-in 0.5s ease-out;
+        }
+        .animate-bounce-in {
+          animation: bounce-in 0.6s ease-out;
+        }
+        .animate-shake {
+          animation: shake 0.5s ease-in-out;
+        }
+      `}</style>
     </div>
   );
 };

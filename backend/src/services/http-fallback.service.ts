@@ -1,6 +1,5 @@
 import { prisma } from '../server';
 import { heartbeatMonitorService } from './heartbeat-monitor.service';
-import { ingestionService } from './ingestion.service';
 
 interface HTTPFallbackResult {
   success: boolean;

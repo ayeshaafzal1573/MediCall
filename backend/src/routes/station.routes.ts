@@ -6,7 +6,15 @@ export default async function stationRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/',
     {
-      preHandler: [fastify.authenticate],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+      ],
     },
     StationController.getAll
   );
@@ -15,7 +23,15 @@ export default async function stationRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/:stationId',
     {
-      preHandler: [fastify.authenticate],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+      ],
     },
     StationController.getById
   );

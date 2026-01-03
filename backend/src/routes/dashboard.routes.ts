@@ -8,7 +8,16 @@ export default async function dashboardRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/overview',
     {
-      preHandler: [fastify.authenticate, validate(overviewSchema)],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        validate(overviewSchema),
+      ],
     },
     DashboardController.getOverview
   );
@@ -17,7 +26,16 @@ export default async function dashboardRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/call-frequency',
     {
-      preHandler: [fastify.authenticate, validate(callFrequencySchema)],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        validate(callFrequencySchema),
+      ],
     },
     DashboardController.getCallFrequency
   );
@@ -26,7 +44,16 @@ export default async function dashboardRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/response-time',
     {
-      preHandler: [fastify.authenticate, validate(responseTimeSchema)],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        validate(responseTimeSchema),
+      ],
     },
     DashboardController.getResponseTime
   );

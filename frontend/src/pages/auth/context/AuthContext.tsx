@@ -28,12 +28,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       try {
         const userData = JSON.parse(savedUser);
         setUser(userData);
-        // Verify token is still valid
-        apiService.verify().catch(() => {
-          // Token invalid, clear storage
-          localStorage.removeItem('user');
-          localStorage.removeItem('token');
-          setUser(null);
+        // Verify token is still valid (silently, don't clear on network errors)
+        apiService.verify().catch((error: any) => {
+          // Only clear if it's an authentication error (401), not network errors
+          if (error.status === 401 || (error.message && error.message.includes('401'))) {
+            localStorage.removeItem('user');
+            localStorage.removeItem('token');
+            setUser(null);
+          }
         });
       } catch (error) {
         console.error('Error parsing saved user:', error);

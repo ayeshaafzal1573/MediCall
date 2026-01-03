@@ -9,7 +9,16 @@ export default async function deviceRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/',
     {
-      preHandler: [fastify.authenticate, validate(deviceListSchema)],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        validate(deviceListSchema),
+      ],
     },
     DeviceController.getAll
   );
@@ -18,7 +27,16 @@ export default async function deviceRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/:deviceId',
     {
-      preHandler: [fastify.authenticate, validate(deviceGetSchema)],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        validate(deviceGetSchema),
+      ],
     },
     DeviceController.getById
   );
@@ -27,7 +45,15 @@ export default async function deviceRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/online',
     {
-      preHandler: [fastify.authenticate],
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+      ],
     },
     DeviceController.getOnline
   );
@@ -37,7 +63,13 @@ export default async function deviceRoutes(fastify: FastifyInstance) {
     '/:deviceId/control',
     {
       preHandler: [
-        fastify.authenticate,
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
         requireAdmin,
         validate(deviceControlSchema),
       ],
