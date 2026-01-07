@@ -467,8 +467,9 @@ class ApiService {
 
   async createBed(bedData: {
     deviceId: string;
-    portNumber: number;
-    portId: string;
+    roomId: string;
+    portNumber?: number;
+    portId?: string;
     portType: "BED" | "TOILET";
     displayName?: string;
     mqttTopic?: string;
@@ -484,6 +485,9 @@ class ApiService {
   async updateBed(
     bedId: string,
     bedData: {
+      deviceId?: string;
+      roomId?: string;
+      portNumber?: number;
       portType?: "BED" | "TOILET";
       displayName?: string;
       mqttTopic?: string;

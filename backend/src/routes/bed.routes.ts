@@ -64,6 +64,7 @@ const autoAssignPortNumber = async (
 // Validation schemas with optional auto-generated fields
 const createBedSchema = z.object({
   deviceId: z.string().uuid(),
+  roomId: z.string().uuid(), // Room ID for this port
   portNumber: z.number().int().min(1).max(20).optional(), // Now optional (auto-assigned), max 20
   portId: z.string().optional(), // Now optional (auto-generated)
   portType: z.enum(["BED", "TOILET"]),
@@ -74,6 +75,9 @@ const createBedSchema = z.object({
 });
 
 const updateBedSchema = z.object({
+  deviceId: z.string().uuid().optional(),
+  roomId: z.string().uuid().optional(), // Room ID can be updated
+  portNumber: z.number().int().min(1).max(20).optional(),
   portType: z.enum(["BED", "TOILET"]).optional(),
   displayName: z.string().optional(),
   mqttTopic: z.string().optional(),
@@ -96,6 +100,15 @@ const bedRoutes: FastifyPluginAsync = async (fastify) => {
                       floor: true,
                     },
                   },
+                },
+              },
+            },
+          },
+          room: {
+            include: {
+              station: {
+                include: {
+                  floor: true,
                 },
               },
             },
@@ -156,21 +169,22 @@ const bedRoutes: FastifyPluginAsync = async (fastify) => {
     try {
       const inputData = createBedSchema.parse(request.body);
 
-      // Get device to extract room number for auto-generation
+      // Get room to extract room number for port ID generation
+      const room = await prisma.room.findUnique({
+        where: { id: inputData.roomId },
+      });
+
+      if (!room) {
+        return reply.status(404).send({ error: "Room not found" });
+      }
+
+      // Verify device exists
       const device = await prisma.device.findUnique({
         where: { id: inputData.deviceId },
-        include: { room: true },
       });
 
       if (!device) {
         return reply.status(404).send({ error: "Device not found" });
-      }
-
-      if (!device.room) {
-        return reply.status(400).send({
-          error:
-            "Device is not assigned to a room. Please assign the device to a room first.",
-        });
       }
 
       // Auto-assign port number if not provided
@@ -178,10 +192,10 @@ const bedRoutes: FastifyPluginAsync = async (fastify) => {
         inputData.portNumber ??
         (await autoAssignPortNumber(inputData.deviceId, inputData.portType));
 
-      // Auto-generate portId if not provided
+      // Auto-generate portId based on SELECTED room (not device's room)
       const portId =
         inputData.portId ??
-        (await generatePortId(device.room.roomNumber, inputData.portType));
+        (await generatePortId(room.roomNumber, inputData.portType));
 
       // Auto-generate MQTT topic if not provided
       const mqttTopic =
@@ -191,6 +205,7 @@ const bedRoutes: FastifyPluginAsync = async (fastify) => {
       const bed = await prisma.devicePort.create({
         data: {
           deviceId: inputData.deviceId,
+          roomId: inputData.roomId, // Store the selected room
           portNumber: portNumber, // Guaranteed to be number
           portId: portId, // Guaranteed to be string
           portType: inputData.portType,
@@ -230,39 +245,86 @@ const bedRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = request.params as { id: string };
       const data = updateBedSchema.parse(request.body);
 
-      // If portType is being updated, regenerate portId
-      let updateData = { ...data };
-
-      if (data.portType) {
-        // Fetch existing bed to get device and room info
-        const existingBed = await prisma.devicePort.findUnique({
-          where: { id },
-          include: {
-            device: {
-              include: {
-                room: true,
-              },
+      // Fetch existing bed to get current values
+      const existingBed = await prisma.devicePort.findUnique({
+        where: { id },
+        include: {
+          device: {
+            include: {
+              room: true,
             },
           },
+          room: true,
+        },
+      });
+
+      if (!existingBed) {
+        return reply.status(404).send({ error: "Bed not found" });
+      }
+
+      let updateData: any = { ...data };
+
+      // Determine the device to use (new or existing)
+      const targetDeviceId = data.deviceId ?? existingBed.deviceId;
+
+      // If device is changing, get the new device info
+      let targetDevice = existingBed.device;
+      if (data.deviceId && data.deviceId !== existingBed.deviceId) {
+        const newDevice = await prisma.device.findUnique({
+          where: { id: data.deviceId },
+          include: { room: true },
         });
 
-        if (!existingBed) {
-          return reply.status(404).send({ error: "Bed not found" });
+        if (!newDevice) {
+          return reply.status(404).send({ error: "New device not found" });
         }
 
-        if (!existingBed.device?.room) {
-          return reply.status(400).send({
-            error: "Device is not assigned to a room",
-          });
+        targetDevice = newDevice;
+      }
+
+      const targetPortNumber = data.portNumber ?? existingBed.portNumber;
+      const targetPortType = data.portType ?? existingBed.portType;
+
+      // Get target room for port ID generation
+      let targetRoom = existingBed.room;
+      if (data.roomId && data.roomId !== existingBed.roomId) {
+        const newRoom = await prisma.room.findUnique({
+          where: { id: data.roomId },
+        });
+
+        if (!newRoom) {
+          return reply.status(404).send({ error: "Room not found" });
         }
 
-        // Generate new portId based on new portType
+        targetRoom = newRoom;
+      }
+
+      if (!targetRoom) {
+        return reply.status(400).send({
+          error: "Room is required for port assignment",
+        });
+      }
+
+      // Only regenerate portId if roomId or portType actually changed
+      const roomChanged = data.roomId && data.roomId !== existingBed.roomId;
+      const portTypeChanged =
+        data.portType && data.portType !== existingBed.portType;
+
+      if (roomChanged || portTypeChanged) {
         const newPortId = await generatePortId(
-          existingBed.device.room.roomNumber,
-          data.portType
+          targetRoom.roomNumber,
+          targetPortType
         );
+        updateData.portId = newPortId;
+      }
 
-        updateData = { ...updateData, portId: newPortId };
+      // Regenerate MQTT topic if device or port number changed
+      if (data.deviceId || data.portNumber) {
+        const newMqttTopic = generateMqttTopic(
+          targetDevice.deviceId,
+          targetPortNumber
+        );
+        updateData.mqttTopic = newMqttTopic;
       }
 
       const bed = await prisma.devicePort.update({

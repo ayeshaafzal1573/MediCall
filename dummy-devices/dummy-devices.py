@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Nurse Calling System - Dummy Device Simulator
-Simulates 10 devices publishing MQTT messages to local broker for testing ingestion script.
-Based on NCS_V1.4.1 firmware specification.
+Simulates seeded devices publishing MQTT messages to local broker for testing ingestion script.
+Based on NCS_V1.4.2 firmware specification.
 """
 
 import paho.mqtt.client as mqtt
@@ -17,10 +17,75 @@ from typing import Dict, List
 MQTT_BROKER = "localhost"
 MQTT_PORT = 1883
 MQTT_TOPIC_PREFIX = "ah/2/NCS"
-DEVICE_IDS = [f"ABCDEFG{i}" for i in range(1, 11)]  # ABCDEFG1 to ABCDEFG10
 
-# Device configuration
-NUM_UNITS_PER_DEVICE = 6
+# Build realistic device list aligned with Prisma seed data
+def build_device_configs():
+    """
+    Returns list of device configs with unit layouts that mirror the seed data.
+    Each config: {"device_id": "D-201", "ip": "192.168.1.101", "units": {port_num: type}}
+    """
+    configs = []
+    ip_octet = 100
+
+    def add_device(room_number: int, units: Dict[int, str]):
+        nonlocal ip_octet
+        ip_octet += 1
+        configs.append(
+            {
+                "device_id": f"D-{room_number}",
+                "ip": f"192.168.1.{ip_octet}",
+                "units": units,
+            }
+        )
+
+    # Ward-1: Rooms 201-220, each with Bed (1) and Toilet (2)
+    for room in range(201, 221):
+        add_device(room, {1: "b", 2: "t"})
+
+    # Ward-2:
+    # 252-254: Bed (1); only 252 has shared toilet (2)
+    for room in range(252, 255):
+        units = {1: "b"}
+        if room == 252:
+            units[2] = "t"
+        add_device(room, units)
+
+    # 255-257: Bed (1); only 255 has shared toilet (2)
+    for room in range(255, 258):
+        units = {1: "b"}
+        if room == 255:
+            units[2] = "t"
+        add_device(room, units)
+
+    # 258-282: Bed (1); every 3rd room gets Toilet (2)
+    for room in range(258, 283):
+        units = {1: "b"}
+        if room % 3 == 0:
+            units[2] = "t"
+        add_device(room, units)
+
+    # Ward-3:
+    # 301-350: Private rooms with Bed (1) and Toilet (2)
+    for room in range(301, 351):
+        add_device(room, {1: "b", 2: "t"})
+
+    # 351-354: General ward, Bed (1); only 351 has Toilet (2)
+    for room in range(351, 355):
+        units = {1: "b"}
+        if room == 351:
+            units[2] = "t"
+        add_device(room, units)
+
+    # 355-358: General ward, Bed (1); only 355 has Toilet (2)
+    for room in range(355, 359):
+        units = {1: "b"}
+        if room == 355:
+            units[2] = "t"
+        add_device(room, units)
+
+    return configs
+
+DEVICE_CONFIGS = build_device_configs()
 STATUS_INTERVAL = 5  # Publish status every 5 seconds (heartbeat)
 EVENT_INTERVAL_MIN = 30  # Minimum time between events (30 seconds)
 EVENT_INTERVAL_MAX = 60  # Maximum time between events (60 seconds)
@@ -29,7 +94,13 @@ EVENT_INTERVAL_MAX = 60  # Maximum time between events (60 seconds)
 class DummyDevice:
     """Simulates a single NCS device"""
     
-    def __init__(self, device_id: str, mqtt_client: mqtt.Client, ip_address: str):
+    def __init__(
+        self,
+        device_id: str,
+        mqtt_client: mqtt.Client,
+        ip_address: str,
+        units_config: Dict[int, str],
+    ):
         self.device_id = device_id
         self.client = mqtt_client
         self.ip_address = ip_address
@@ -39,21 +110,19 @@ class DummyDevice:
         self.active_beds = 0
         self.active_toilets = 0
         self.ntp_synced = 1  # 1 = synced, 0 = not synced
+        self.active_mode = True  # Active mode (m=1), Test mode when False (m=0)
         
-        # Unit states (1-6)
-        # Each unit: {type: 'b' or 't', is_active: bool, call_time: timestamp or None, next_event_time: float}
+        # Unit states keyed by port number, based on seed layout
+        # Each unit: {type: 'b'|'t', is_active: bool, call_time: timestamp or None, next_event_time: float}
         self.units = {}
-        for unit_num in range(1, 7):
-            # Units 1-4 are beds, Units 5-6 are toilets (default)
-            unit_type = 'b' if unit_num <= 4 else 't'
-            # Schedule first event randomly between 30-60 seconds
+        for unit_num, unit_type in units_config.items():
             next_event_delay = random.uniform(EVENT_INTERVAL_MIN, EVENT_INTERVAL_MAX)
             self.units[unit_num] = {
-                'type': unit_type,
-                'is_active': False,
-                'call_time': None,
-                'last_reset_time': None,
-                'next_event_time': time.time() + next_event_delay
+                "type": unit_type,
+                "is_active": False,
+                "call_time": None,
+                "last_reset_time": None,
+                "next_event_time": time.time() + next_event_delay,
             }
         
         # Threading
@@ -71,10 +140,12 @@ class DummyDevice:
     
     def update_active_counts(self):
         """Update active beds and toilets count"""
-        self.active_beds = sum(1 for u in self.units.values() 
-                              if u['is_active'] and u['type'] == 'b')
-        self.active_toilets = sum(1 for u in self.units.values() 
-                                 if u['is_active'] and u['type'] == 't')
+        self.active_beds = sum(
+            1 for u in self.units.values() if u["is_active"] and u["type"] == "b"
+        )
+        self.active_toilets = sum(
+            1 for u in self.units.values() if u["is_active"] and u["type"] == "t"
+        )
         self.relay_status = 1 if (self.active_beds + self.active_toilets) > 0 else 0
     
     def publish_status(self):
@@ -86,7 +157,8 @@ class DummyDevice:
             "rs": self.relay_status,  # Relay Status (1=ON, 0=OFF)
             "ab": self.active_beds,   # Active Beds Count
             "at": self.active_toilets, # Active Toilets Count
-            "ntp": self.ntp_synced     # NTP Sync Status (1=synced, 0=not synced)
+            "ntp": self.ntp_synced,    # NTP Sync Status (1=synced, 0=not synced)
+            "m": 1 if self.active_mode else 0,  # Mode: 1=Active, 0=Test
         }
         
         topic = self.get_status_topic()
@@ -97,22 +169,26 @@ class DummyDevice:
         unit = self.units[unit_num]
         unix_timestamp = int(time.time())
         
-        if event_type == 'CALL':
-            unit['is_active'] = True
-            unit['call_time'] = unix_timestamp
+        if event_type == "CALL":
+            unit["is_active"] = True
+            unit["call_time"] = unix_timestamp
             status = 1
         else:  # RESET
-            unit['is_active'] = False
-            unit['last_reset_time'] = unix_timestamp
-            unit['call_time'] = None
+            unit["is_active"] = False
+            unit["last_reset_time"] = unix_timestamp
+            unit["call_time"] = None
             status = 0
         
         payload = {
-            "lt": unit['type'],  # Location Type: "b" (Bed) or "t" (Toilet)
+            "lt": unit["type"],  # Location Type: "b" (Bed) or "t" (Toilet)
             "s": status,         # Status: 1 (Call Active), 0 (Reset)
             "t": unix_timestamp  # Unix Timestamp
         }
         
+        # Do not publish events while in Test Mode (m=0)
+        if not self.active_mode:
+            return
+
         topic = self.get_event_topic(unit_num)
         self.client.publish(topic, json.dumps(payload), qos=0)
     
@@ -122,21 +198,81 @@ class DummyDevice:
         
         for unit_num, unit in self.units.items():
             # Check if it's time for next event
-            if current_time >= unit['next_event_time']:
-                if unit['is_active']:
+            if not self.active_mode:
+                # Keep pushing next event window forward to avoid backlog
+                unit["next_event_time"] = current_time + random.uniform(
+                    EVENT_INTERVAL_MIN, EVENT_INTERVAL_MAX
+                )
+                continue
+
+            if current_time >= unit["next_event_time"]:
+                if unit["is_active"]:
                     # Reset active call
-                    self.publish_event(unit_num, 'RESET')
+                    self.publish_event(unit_num, "RESET")
                     self.update_active_counts()
                     # Schedule next call after 30-60 seconds
                     next_delay = random.uniform(EVENT_INTERVAL_MIN, EVENT_INTERVAL_MAX)
-                    unit['next_event_time'] = current_time + next_delay
+                    unit["next_event_time"] = current_time + next_delay
                 else:
                     # Trigger new call
-                    self.publish_event(unit_num, 'CALL')
+                    self.publish_event(unit_num, "CALL")
                     self.update_active_counts()
                     # Schedule reset after 30-60 seconds
                     next_delay = random.uniform(EVENT_INTERVAL_MIN, EVENT_INTERVAL_MAX)
-                    unit['next_event_time'] = current_time + next_delay
+                    unit["next_event_time"] = current_time + next_delay
+
+    def reset_all_units(self):
+        """Reset all unit states (used for restart or test exits)"""
+        now = time.time()
+        for unit in self.units.values():
+            unit["is_active"] = False
+            unit["call_time"] = None
+            unit["last_reset_time"] = None
+            unit["next_event_time"] = now + random.uniform(
+                EVENT_INTERVAL_MIN, EVENT_INTERVAL_MAX
+            )
+        self.update_active_counts()
+
+    def handle_command(self, payload: Dict):
+        """Handle control commands from /x topic"""
+        # Update unit types
+        if "lt" in payload and isinstance(payload["lt"], dict):
+            for port_str, port_type in payload["lt"].items():
+                try:
+                    port = int(port_str)
+                except ValueError:
+                    continue
+                if port in self.units:
+                    self.units[port]["type"] = "t" if port_type == "t" else "b"
+
+        # Remote reset bed
+        if "rb" in payload:
+            try:
+                port = int(payload["rb"])
+                if port in self.units:
+                    self.publish_event(port, "RESET")
+            except ValueError:
+                pass
+
+        # Restart device: clear states
+        if payload.get("rst"):
+            self.reset_all_units()
+
+        # Update IP
+        if "ip" in payload and isinstance(payload["ip"], str):
+            self.ip_address = payload["ip"]
+
+        # Test mode toggle via tst (1 enter test, 0 exit)
+        if "tst" in payload:
+            self.active_mode = False if payload["tst"] == 1 else True
+            if self.active_mode:
+                self.reset_all_units()
+
+        # Mode control via m (1 active, 0 test)
+        if "m" in payload:
+            self.active_mode = True if payload["m"] == 1 else False
+            if self.active_mode:
+                self.reset_all_units()
     
     def status_loop(self):
         """Continuously publish status messages"""
@@ -191,6 +327,7 @@ class DummyDeviceSimulator:
     def __init__(self):
         self.client = mqtt.Client(client_id=f"ncs-dummy-simulator-{int(time.time())}")
         self.devices: List[DummyDevice] = []
+        self.device_map: Dict[str, DummyDevice] = {}
         self.running = False
     
     def on_connect(self, client, userdata, flags, rc):
@@ -208,6 +345,7 @@ class DummyDeviceSimulator:
         """Connect to MQTT broker"""
         self.client.on_connect = self.on_connect
         self.client.on_disconnect = self.on_disconnect
+        self.client.on_message = self.on_message
         
         try:
             self.client.connect(MQTT_BROKER, MQTT_PORT, 60)
@@ -219,16 +357,41 @@ class DummyDeviceSimulator:
     
     def create_devices(self):
         """Create dummy devices"""
-        print(f"Creating {len(DEVICE_IDS)} dummy devices...")
-        
-        for i, device_id in enumerate(DEVICE_IDS):
-            # Generate IP address: 192.168.1.10X (where X is device number)
-            ip_address = f"192.168.1.{100 + i + 1}"
-            
-            device = DummyDevice(device_id, self.client, ip_address)
+        print(f"Creating {len(DEVICE_CONFIGS)} dummy devices...")
+
+        for cfg in DEVICE_CONFIGS:
+            device = DummyDevice(
+                cfg["device_id"],
+                self.client,
+                cfg["ip"],
+                cfg["units"],
+            )
             self.devices.append(device)
-        
+            self.device_map[cfg["device_id"]] = device
+
         print(f"[OK] Created {len(self.devices)} devices")
+
+        # Subscribe to control channel for all devices
+        self.client.subscribe(f"{MQTT_TOPIC_PREFIX}/+/x")
+
+    def on_message(self, client, userdata, msg):
+        """Handle control commands for devices"""
+        try:
+            payload = json.loads(msg.payload.decode("utf-8"))
+        except Exception:
+            print(f"[WARN] Invalid JSON on {msg.topic}")
+            return
+
+        parts = msg.topic.split("/")
+        if len(parts) < 4:
+            return
+
+        device_id = parts[-2]
+        device = self.device_map.get(device_id)
+        if not device:
+            return
+
+        device.handle_command(payload)
     
     def start_all(self):
         """Start all devices"""
@@ -293,7 +456,7 @@ def main():
     """Main entry point"""
     print("=" * 60)
     print("  NCS Dummy Device Simulator")
-    print("  Simulating 10 devices for testing ingestion script")
+    print(f"  Simulating {len(DEVICE_CONFIGS)} devices for testing ingestion script")
     print("=" * 60)
     print()
     

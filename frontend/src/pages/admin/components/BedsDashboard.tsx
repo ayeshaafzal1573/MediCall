@@ -22,15 +22,28 @@ interface BedPort {
   isActive: boolean;
   notes?: string;
   deviceId: string;
+  roomId?: string;
   device?: {
     deviceId: string;
+    roomId?: string;
     room?: {
       roomNumber: string;
       station?: {
+        id: string;
         name: string;
         floor?: {
           name: string;
         };
+      };
+    };
+  };
+  room?: {
+    roomNumber: string;
+    station?: {
+      id: string;
+      name: string;
+      floor?: {
+        name: string;
       };
     };
   };
@@ -150,6 +163,7 @@ const BedsDashboard: React.FC = () => {
       // Remove empty string fields so backend can auto-generate them
       const bedData: any = {
         deviceId: formData.deviceId,
+        roomId: selectedRoomId, // Send the selected room ID
         portType: formData.portType,
         isActive: formData.isActive,
       };
@@ -186,15 +200,41 @@ const BedsDashboard: React.FC = () => {
   const handleUpdateBed = async () => {
     if (!selectedBed) return;
     try {
-      const updateData = {
-        portType: formData.portType,
-        displayName: formData.displayName,
-        mqttTopic: formData.mqttTopic,
-        isActive: formData.isActive,
-        notes: formData.notes,
-      };
+      if (!selectedStationId) {
+        showError("Please select a station");
+        return;
+      }
+      if (!selectedRoomId) {
+        showError("Please select a room");
+        return;
+      }
+      if (!formData.deviceId || !formData.portType) {
+        showError("Please fill in all required fields");
+        return;
+      }
+      if (!formData.portNumber || formData.portNumber <= 0) {
+        showError("Please enter a valid port number");
+        return;
+      }
 
-      await apiService.updateBed(selectedBed.id, updateData);
+      // Check if port is already assigned to this device (excluding current bed)
+      const existingBed = beds.find(
+        (bed) =>
+          bed.id !== selectedBed.id &&
+          bed.deviceId === formData.deviceId &&
+          bed.portNumber === formData.portNumber
+      );
+      if (existingBed) {
+        showError(
+          `Port ${formData.portNumber} is already assigned to this device (${existingBed.portId})`
+        );
+        return;
+      }
+
+      await apiService.updateBed(selectedBed.id, {
+        ...formData,
+        roomId: selectedRoomId, // Send the selected room ID
+      });
       setShowEditModal(false);
       setSelectedBed(null);
       resetForm();
@@ -225,6 +265,18 @@ const BedsDashboard: React.FC = () => {
 
   const openEditModal = (bed: BedPort) => {
     setSelectedBed(bed);
+    // Set station and room based on bed's actual room assignment
+    if (bed.room) {
+      setSelectedStationId(bed.room.station?.id || "");
+      setSelectedRoomId(bed.roomId || "");
+    } else if (bed.roomId) {
+      // Fallback: if room object not loaded, find it from rooms list
+      const bedRoom = rooms.find((r) => r.id === bed.roomId);
+      if (bedRoom) {
+        setSelectedStationId(bedRoom.stationId || "");
+        setSelectedRoomId(bed.roomId);
+      }
+    }
     setFormData({
       deviceId: bed.deviceId,
       portNumber: bed.portNumber,
@@ -447,13 +499,29 @@ const BedsDashboard: React.FC = () => {
                       {bed.displayName || "-"}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {bed.device?.deviceId || "N/A"}
+                      <div className="flex items-center gap-2">
+                        <span>{bed.device?.deviceId || "N/A"}</span>
+                        {/* Show "Shared" indicator if bed's room differs from device's room */}
+                        {bed.roomId &&
+                          bed.device?.roomId &&
+                          bed.roomId !== bed.device.roomId && (
+                            <span
+                              className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 cursor-help"
+                              title="This bed uses a device from another room"
+                            >
+                              Shared
+                            </span>
+                          )}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {bed.device?.room?.roomNumber || "N/A"}
-                      {bed.device?.room?.station && (
+                      {bed.room?.roomNumber ||
+                        bed.device?.room?.roomNumber ||
+                        "N/A"}
+                      {(bed.room?.station || bed.device?.room?.station) && (
                         <div className="text-xs text-gray-400">
-                          {bed.device.room.station.name}
+                          {bed.room?.station?.name ||
+                            bed.device?.room?.station?.name}
                         </div>
                       )}
                     </td>
@@ -519,7 +587,7 @@ const BedsDashboard: React.FC = () => {
             </div>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Station *
                 </label>
                 <select
@@ -540,7 +608,7 @@ const BedsDashboard: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Room *
                 </label>
                 <select
@@ -563,7 +631,7 @@ const BedsDashboard: React.FC = () => {
                 </p>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Device *
                 </label>
                 <select
@@ -586,7 +654,7 @@ const BedsDashboard: React.FC = () => {
                 </p>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Port Number *
                 </label>
                 <input
@@ -608,7 +676,7 @@ const BedsDashboard: React.FC = () => {
                 </p>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Port Type *
                 </label>
                 <select
@@ -654,7 +722,7 @@ const BedsDashboard: React.FC = () => {
                 />
                 <label
                   htmlFor="isActive"
-                  className="ml-2 text-xs text-gray-700"
+                  className="ml-2 text-sm text-gray-700"
                 >
                   Active
                 </label>
@@ -700,18 +768,99 @@ const BedsDashboard: React.FC = () => {
               </button>
             </div>
             <div className="space-y-3">
-              <div className="bg-gray-50 p-3 rounded-lg">
-                <p className="text-xs text-gray-600">
-                  Port Number:{" "}
-                  <span className="font-medium">{selectedBed.portNumber}</span>
-                </p>
-                <p className="text-xs text-gray-600">
-                  Port ID:{" "}
-                  <span className="font-medium">{selectedBed.portId}</span>
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">
+                  Station *
+                </label>
+                <select
+                  value={selectedStationId}
+                  onChange={(e) => {
+                    setSelectedStationId(e.target.value);
+                    setSelectedRoomId(""); // Reset room when station changes
+                    setFormData({ ...formData, deviceId: "" }); // Reset device
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                >
+                  <option value="">Select Station</option>
+                  {stations.map((station) => (
+                    <option key={station.id} value={station.id}>
+                      {station.name} - Floor{" "}
+                      {station.floor?.floorNumber || "N/A"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Room *
+                </label>
+                <select
+                  value={selectedRoomId}
+                  onChange={(e) => {
+                    setSelectedRoomId(e.target.value);
+                    setFormData({ ...formData, deviceId: "" }); // Reset device when room changes
+                  }}
+                  disabled={!selectedStationId}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
+                >
+                  <option value="">Select Room</option>
+                  {rooms
+                    .filter((room) => room.stationId === selectedStationId)
+                    .map((room) => (
+                      <option key={room.id} value={room.id}>
+                        Room {room.roomNumber} - {room.roomType}
+                      </option>
+                    ))}
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  Select a station first to see available rooms
                 </p>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Device *
+                </label>
+                <select
+                  value={formData.deviceId}
+                  onChange={(e) =>
+                    setFormData({ ...formData, deviceId: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                >
+                  <option value="">Select Device</option>
+                  {devices.map((device) => (
+                    <option key={device.id} value={device.id}>
+                      {device.deviceId} - Room{" "}
+                      {device.room?.roomNumber || "N/A"}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  Select the device for this bed
+                </p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Port Number *
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  value={formData.portNumber}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      portNumber: parseInt(e.target.value) || 1,
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Port 1 for bed, Port 2+ for toilets
+                </p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Port Type *
                 </label>
                 <select
@@ -729,7 +878,7 @@ const BedsDashboard: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Display Name
                 </label>
                 <input
@@ -753,7 +902,7 @@ const BedsDashboard: React.FC = () => {
                 />
                 <label
                   htmlFor="isActiveEdit"
-                  className="ml-2 text-xs text-gray-700"
+                  className="ml-2 text-sm text-gray-700"
                 >
                   Active
                 </label>
