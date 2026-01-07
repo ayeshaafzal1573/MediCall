@@ -1,6 +1,6 @@
-import { FastifyRequest, FastifyReply } from 'fastify';
-import { prisma } from '../server';
-import bcrypt from 'bcryptjs';
+import { FastifyRequest, FastifyReply } from "fastify";
+import { prisma } from "../server";
+import bcrypt from "bcryptjs";
 
 export class UserController {
   /**
@@ -22,6 +22,7 @@ export class UserController {
         email: true,
         name: true,
         role: true,
+        shift: true,
         isActive: true,
         createdAt: true,
         stationAssignments: {
@@ -31,14 +32,16 @@ export class UserController {
           },
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
     });
 
     // Filter by station if provided
     let filteredUsers = users;
     if (stationId) {
       filteredUsers = users.filter((user) =>
-        user.stationAssignments.some((assignment) => assignment.stationId === stationId)
+        user.stationAssignments.some(
+          (assignment) => assignment.stationId === stationId
+        )
       );
     }
 
@@ -49,7 +52,7 @@ export class UserController {
    * Get user by ID
    */
   static async getById(request: FastifyRequest, reply: FastifyReply) {
-    const { userId } = (request.params as any);
+    const { userId } = request.params as any;
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -64,7 +67,7 @@ export class UserController {
     });
 
     if (!user) {
-      return reply.code(404).send({ error: 'User not found' });
+      return reply.code(404).send({ error: "User not found" });
     }
 
     return { user };
@@ -75,11 +78,14 @@ export class UserController {
    */
   static async create(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as any).user;
-    const { email, password, name, role, stationIds } = (request.body as any) || {};
+    const { email, password, name, role, stationIds, shift } =
+      (request.body as any) || {};
 
     // ADMIN can create MANAGER, MANAGER can create SHIFT_INCHARGE
-    if (user.role === 'MANAGER' && role !== 'SHIFT_INCHARGE') {
-      return reply.code(403).send({ error: 'MANAGER can only create SHIFT_INCHARGE users' });
+    if (user.role === "MANAGER" && role !== "SHIFT_INCHARGE") {
+      return reply
+        .code(403)
+        .send({ error: "MANAGER can only create SHIFT_INCHARGE users" });
     }
 
     // Check if user exists
@@ -88,7 +94,7 @@ export class UserController {
     });
 
     if (existingUser) {
-      return reply.code(409).send({ error: 'User already exists' });
+      return reply.code(409).send({ error: "User already exists" });
     }
 
     // Hash password
@@ -101,11 +107,16 @@ export class UserController {
         password: hashedPassword,
         name,
         role,
+        shift,
       },
     });
 
-    // Assign stations if provided and user is SHIFT_INCHARGE
-    if (role === 'SHIFT_INCHARGE' && stationIds && Array.isArray(stationIds)) {
+    // Assign stations if provided and user is SHIFT_INCHARGE or MANAGER
+    if (
+      (role === "SHIFT_INCHARGE" || role === "MANAGER") &&
+      stationIds &&
+      Array.isArray(stationIds)
+    ) {
       await Promise.all(
         stationIds.map((stationId: string) =>
           prisma.userStationAssignment.create({
@@ -128,13 +139,19 @@ export class UserController {
    */
   static async update(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as any).user;
-    const { userId } = (request.params as any);
-    const { name, role, isActive, stationIds } = (request.body as any) || {};
+    const { userId } = request.params as any;
+    const { name, role, isActive, stationIds, shift, email, password } =
+      (request.body as any) || {};
 
     const updateData: any = {};
     if (name) updateData.name = name;
+    if (email) updateData.email = email;
     if (role) updateData.role = role;
+    if (shift !== undefined) updateData.shift = shift;
     if (isActive !== undefined) updateData.isActive = isActive;
+    if (password) {
+      updateData.password = await bcrypt.hash(password, 10);
+    }
 
     const updatedUser = await prisma.user.update({
       where: { id: userId },
@@ -142,26 +159,31 @@ export class UserController {
     });
 
     // Update station assignments if provided
-    if (stationIds && Array.isArray(stationIds) && updatedUser.role === 'SHIFT_INCHARGE') {
-      // Deactivate all current assignments
-      await prisma.userStationAssignment.updateMany({
+    if (
+      stationIds &&
+      Array.isArray(stationIds) &&
+      (updatedUser.role === "SHIFT_INCHARGE" || updatedUser.role === "MANAGER")
+    ) {
+      // Delete all current assignments for this user
+      await prisma.userStationAssignment.deleteMany({
         where: { userId },
-        data: { isActive: false },
       });
 
       // Create new assignments
-      await Promise.all(
-        stationIds.map((stationId: string) =>
-          prisma.userStationAssignment.create({
-            data: {
-              userId,
-              stationId,
-              assignedBy: user.id,
-              isActive: true,
-            },
-          })
-        )
-      );
+      if (stationIds.length > 0) {
+        await Promise.all(
+          stationIds.map((stationId: string) =>
+            prisma.userStationAssignment.create({
+              data: {
+                userId,
+                stationId,
+                assignedBy: user.id,
+                isActive: true,
+              },
+            })
+          )
+        );
+      }
     }
 
     return { user: updatedUser };
@@ -172,11 +194,11 @@ export class UserController {
    */
   static async delete(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as any).user;
-    const { userId } = (request.params as any);
+    const { userId } = request.params as any;
 
     // Cannot delete yourself
     if (userId === user.id) {
-      return reply.code(400).send({ error: 'Cannot delete your own account' });
+      return reply.code(400).send({ error: "Cannot delete your own account" });
     }
 
     await prisma.user.delete({
@@ -186,4 +208,3 @@ export class UserController {
     return { success: true };
   }
 }
-

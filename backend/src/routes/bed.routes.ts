@@ -1,0 +1,370 @@
+import { FastifyPluginAsync } from "fastify";
+import { PrismaClient } from "@prisma/client";
+import { z } from "zod";
+
+const prisma = new PrismaClient();
+
+// Helper functions for auto-generation
+const generatePortId = async (
+  roomNumber: string,
+  portType: "BED" | "TOILET"
+): Promise<string> => {
+  const prefix = portType === "BED" ? "B" : "T";
+  const basePortId = `${prefix}-${roomNumber}`;
+
+  // Check if base portId already exists
+  const existing = await prisma.devicePort.findUnique({
+    where: { portId: basePortId },
+  });
+
+  if (!existing) {
+    return basePortId;
+  }
+
+  // If exists, find next available sequence number
+  let sequence = 1;
+  let portId = `${basePortId}-${sequence}`;
+
+  while (await prisma.devicePort.findUnique({ where: { portId } })) {
+    sequence++;
+    portId = `${basePortId}-${sequence}`;
+  }
+
+  return portId;
+};
+
+const generateMqttTopic = (deviceId: string, portNumber: number): string => {
+  return `ah/2/NCS/${deviceId}/${portNumber}/t`;
+};
+
+const autoAssignPortNumber = async (
+  deviceId: string,
+  portType: "BED" | "TOILET"
+): Promise<number> => {
+  // BED ports always use port 1
+  if (portType === "BED") {
+    return 1;
+  }
+
+  // For toilets, find next available port (2+)
+  const existingPorts = await prisma.devicePort.findMany({
+    where: { deviceId },
+    select: { portNumber: true },
+    orderBy: { portNumber: "desc" },
+  });
+
+  if (existingPorts.length === 0) {
+    return 2; // First toilet port
+  }
+
+  const maxPort = existingPorts[0].portNumber;
+  return maxPort + 1;
+};
+
+// Validation schemas with optional auto-generated fields
+const createBedSchema = z.object({
+  deviceId: z.string().uuid(),
+  portNumber: z.number().int().min(1).max(20).optional(), // Now optional (auto-assigned), max 20
+  portId: z.string().optional(), // Now optional (auto-generated)
+  portType: z.enum(["BED", "TOILET"]),
+  displayName: z.string().optional(),
+  mqttTopic: z.string().optional(), // Now optional (auto-generated)
+  isActive: z.boolean().default(true),
+  notes: z.string().optional(),
+});
+
+const updateBedSchema = z.object({
+  portType: z.enum(["BED", "TOILET"]).optional(),
+  displayName: z.string().optional(),
+  mqttTopic: z.string().optional(),
+  isActive: z.boolean().optional(),
+  notes: z.string().optional(),
+});
+
+const bedRoutes: FastifyPluginAsync = async (fastify) => {
+  // Get all beds/ports
+  fastify.get("/", async (request, reply) => {
+    try {
+      const beds = await prisma.devicePort.findMany({
+        include: {
+          device: {
+            include: {
+              room: {
+                include: {
+                  station: {
+                    include: {
+                      floor: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        orderBy: [
+          {
+            device: {
+              deviceId: "asc",
+            },
+          },
+          {
+            portNumber: "asc",
+          },
+        ],
+      });
+
+      return { beds };
+    } catch (error) {
+      fastify.log.error(error);
+      return reply.status(500).send({ error: "Failed to fetch beds" });
+    }
+  });
+
+  // Get bed by ID
+  fastify.get("/:id", async (request, reply) => {
+    try {
+      const { id } = request.params as { id: string };
+
+      const bed = await prisma.devicePort.findUnique({
+        where: { id },
+        include: {
+          device: {
+            include: {
+              room: {
+                include: {
+                  station: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!bed) {
+        return reply.status(404).send({ error: "Bed not found" });
+      }
+
+      return { bed };
+    } catch (error) {
+      fastify.log.error(error);
+      return reply.status(500).send({ error: "Failed to fetch bed" });
+    }
+  });
+
+  // Create bed/port with auto-generation
+  fastify.post("/", async (request, reply) => {
+    try {
+      const inputData = createBedSchema.parse(request.body);
+
+      // Get device to extract room number for auto-generation
+      const device = await prisma.device.findUnique({
+        where: { id: inputData.deviceId },
+        include: { room: true },
+      });
+
+      if (!device) {
+        return reply.status(404).send({ error: "Device not found" });
+      }
+
+      if (!device.room) {
+        return reply.status(400).send({
+          error:
+            "Device is not assigned to a room. Please assign the device to a room first.",
+        });
+      }
+
+      // Auto-assign port number if not provided
+      const portNumber =
+        inputData.portNumber ??
+        (await autoAssignPortNumber(inputData.deviceId, inputData.portType));
+
+      // Auto-generate portId if not provided
+      const portId =
+        inputData.portId ??
+        (await generatePortId(device.room.roomNumber, inputData.portType));
+
+      // Auto-generate MQTT topic if not provided
+      const mqttTopic =
+        inputData.mqttTopic ?? generateMqttTopic(device.deviceId, portNumber);
+
+      // Create the bed/port with all required fields properly assigned
+      const bed = await prisma.devicePort.create({
+        data: {
+          deviceId: inputData.deviceId,
+          portNumber: portNumber, // Guaranteed to be number
+          portId: portId, // Guaranteed to be string
+          portType: inputData.portType,
+          mqttTopic: mqttTopic, // Guaranteed to be string
+          displayName: inputData.displayName,
+          isActive: inputData.isActive,
+          notes: inputData.notes,
+        },
+        include: {
+          device: {
+            include: {
+              room: {
+                include: {
+                  station: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      return { bed };
+    } catch (error: any) {
+      fastify.log.error(error);
+      if (error.name === "ZodError") {
+        return reply
+          .status(400)
+          .send({ error: "Invalid input", details: error.errors });
+      }
+      return reply.status(500).send({ error: "Failed to create bed" });
+    }
+  });
+
+  // Update bed/port
+  fastify.put("/:id", async (request, reply) => {
+    try {
+      const { id } = request.params as { id: string };
+      const data = updateBedSchema.parse(request.body);
+
+      // If portType is being updated, regenerate portId
+      let updateData = { ...data };
+
+      if (data.portType) {
+        // Fetch existing bed to get device and room info
+        const existingBed = await prisma.devicePort.findUnique({
+          where: { id },
+          include: {
+            device: {
+              include: {
+                room: true,
+              },
+            },
+          },
+        });
+
+        if (!existingBed) {
+          return reply.status(404).send({ error: "Bed not found" });
+        }
+
+        if (!existingBed.device?.room) {
+          return reply.status(400).send({
+            error: "Device is not assigned to a room",
+          });
+        }
+
+        // Generate new portId based on new portType
+        const newPortId = await generatePortId(
+          existingBed.device.room.roomNumber,
+          data.portType
+        );
+
+        updateData = { ...updateData, portId: newPortId };
+      }
+
+      const bed = await prisma.devicePort.update({
+        where: { id },
+        data: updateData,
+        include: {
+          device: {
+            include: {
+              room: {
+                include: {
+                  station: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      return { bed };
+    } catch (error: any) {
+      fastify.log.error(error);
+      if (error.name === "ZodError") {
+        return reply
+          .status(400)
+          .send({ error: "Invalid input", details: error.errors });
+      }
+      return reply.status(500).send({ error: "Failed to update bed" });
+    }
+  });
+
+  // Delete bed/port
+  fastify.delete("/:id", async (request, reply) => {
+    try {
+      const { id } = request.params as { id: string };
+
+      await prisma.devicePort.delete({
+        where: { id },
+      });
+
+      return { success: true };
+    } catch (error) {
+      fastify.log.error(error);
+      return reply.status(500).send({ error: "Failed to delete bed" });
+    }
+  });
+
+  // Bulk create beds (for Excel import)
+  fastify.post("/bulk", async (request, reply) => {
+    try {
+      const { beds } = request.body as { beds: any[] };
+
+      const createdBeds = [];
+
+      for (const bedData of beds) {
+        const inputData = createBedSchema.parse(bedData);
+
+        // Get device for auto-generation
+        const device = await prisma.device.findUnique({
+          where: { id: inputData.deviceId },
+          include: { room: true },
+        });
+
+        if (!device) {
+          throw new Error(`Device not found: ${inputData.deviceId}`);
+        }
+
+        const portNumber =
+          inputData.portNumber ??
+          (await autoAssignPortNumber(inputData.deviceId, inputData.portType));
+        const portId =
+          inputData.portId ??
+          (await generatePortId(device.room.roomNumber, inputData.portType));
+        const mqttTopic =
+          inputData.mqttTopic ?? generateMqttTopic(device.deviceId, portNumber);
+
+        const bed = await prisma.devicePort.create({
+          data: {
+            deviceId: inputData.deviceId,
+            portNumber: portNumber,
+            portId: portId,
+            portType: inputData.portType,
+            mqttTopic: mqttTopic,
+            displayName: inputData.displayName,
+            isActive: inputData.isActive,
+            notes: inputData.notes,
+          },
+        });
+
+        createdBeds.push(bed);
+      }
+
+      return { beds: createdBeds, count: createdBeds.length };
+    } catch (error: any) {
+      fastify.log.error(error);
+      if (error.name === "ZodError") {
+        return reply
+          .status(400)
+          .send({ error: "Invalid input", details: error.errors });
+      }
+      return reply.status(500).send({ error: "Failed to bulk create beds" });
+    }
+  });
+};
+
+export default bedRoutes;

@@ -1,0 +1,636 @@
+import React, { useState, useEffect } from "react";
+import {
+  Building2,
+  Upload,
+  Search,
+  Plus,
+  Edit,
+  Trash2,
+  Download,
+} from "lucide-react";
+import { apiService } from "../../../services/api";
+import * as XLSX from "xlsx";
+
+interface Station {
+  id: string;
+  name: string;
+  screenName?: string;
+  description?: string;
+  floorId: string;
+  isActive: boolean;
+  floor?: {
+    id: string;
+    name: string;
+    floorNumber: number;
+  };
+  _count?: {
+    rooms: number;
+  };
+}
+
+const StationsDashboard: React.FC = () => {
+  const [stations, setStations] = useState<Station[]>([]);
+  const [floors, setFloors] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showErrorModal, setShowErrorModal] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [selectedStation, setSelectedStation] = useState<Station | null>(null);
+  const [stationToDelete, setStationToDelete] = useState<string | null>(null);
+  const [formData, setFormData] = useState({
+    name: "",
+    screenName: "",
+    description: "",
+    floorId: "",
+    isActive: true,
+  });
+
+  useEffect(() => {
+    fetchStations();
+    fetchFloors();
+  }, []);
+
+  const showError = (message: string) => {
+    setErrorMessage(message);
+    setShowErrorModal(true);
+  };
+
+  const fetchStations = async () => {
+    try {
+      setLoading(true);
+      const response = await apiService.getStations();
+      setStations(response.stations);
+    } catch (error) {
+      console.error("Error fetching stations:", error);
+      showError("Failed to fetch stations");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchFloors = async () => {
+    try {
+      const response = await apiService.getFloors();
+      console.log("Floors fetched:", response.floors);
+      setFloors(response.floors);
+    } catch (error) {
+      console.error("Error fetching floors:", error);
+    }
+  };
+
+  const handleCreateStation = async () => {
+    try {
+      if (!formData.name || !formData.floorId) {
+        alert("Please fill in all required fields");
+        return;
+      }
+
+      await apiService.createStation(formData);
+      setShowCreateModal(false);
+      resetForm();
+      fetchStations();
+    } catch (error: any) {
+      console.error("Error creating station:", error);
+      alert(error.message || "Failed to create station");
+    }
+  };
+
+  const handleUpdateStation = async () => {
+    if (!selectedStation) return;
+    try {
+      await apiService.updateStation(selectedStation.id, formData);
+      setShowEditModal(false);
+      setSelectedStation(null);
+      resetForm();
+      fetchStations();
+    } catch (error: any) {
+      console.error("Error updating station:", error);
+      alert(error.message || "Failed to update station");
+    }
+  };
+
+  const handleDeleteStation = async (stationId: string) => {
+    setStationToDelete(stationId);
+    setShowDeleteModal(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!stationToDelete) return;
+    try {
+      await apiService.deleteStation(stationToDelete);
+      setShowDeleteModal(false);
+      setStationToDelete(null);
+      fetchStations();
+    } catch (error: any) {
+      console.error("Error deleting station:", error);
+      alert(error.message || "Failed to delete station");
+    }
+  };
+
+  const openEditModal = (station: Station) => {
+    setSelectedStation(station);
+    setFormData({
+      name: station.name,
+      screenName: station.screenName || "",
+      description: station.description || "",
+      floorId: station.floorId,
+      isActive: station.isActive,
+    });
+    setShowEditModal(true);
+  };
+
+  const resetForm = () => {
+    setFormData({
+      name: "",
+      screenName: "",
+      description: "",
+      floorId: "",
+      isActive: true,
+    });
+  };
+
+  const handleImportExcel = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".xlsx,.xls";
+    input.onchange = async (e: any) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      try {
+        const data = await file.arrayBuffer();
+        const workbook = XLSX.read(data);
+        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+        // Map Excel data to station format
+        const stationsToImport = jsonData.map((row: any) => ({
+          name: row.Name || row.name,
+          screenName: row.ScreenName || row.screenName || "",
+          description: row.Description || row.description || "",
+          floorId: row.FloorId || row.floorId,
+          isActive: row.IsActive !== undefined ? row.IsActive : true,
+        }));
+
+        if (stationsToImport.length === 0) {
+          alert("No valid data found in Excel file");
+          return;
+        }
+
+        await apiService.bulkCreateStations(stationsToImport);
+        alert(`Successfully imported ${stationsToImport.length} station(s)`);
+        fetchStations();
+      } catch (error: any) {
+        console.error("Error importing Excel:", error);
+        alert("Failed to import Excel file. Please check the format.");
+      }
+    };
+    input.click();
+  };
+
+  const handleExportExcel = () => {
+    const dataToExport = stations.map((station) => ({
+      Name: station.name,
+      ScreenName: station.screenName || "",
+      Description: station.description || "",
+      FloorId: station.floorId,
+      FloorName: station.floor?.name || "",
+      FloorNumber: station.floor?.floorNumber || "",
+      RoomCount: station._count?.rooms || 0,
+      IsActive: station.isActive,
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Stations");
+    XLSX.writeFile(
+      workbook,
+      `stations_${new Date().toISOString().split("T")[0]}.xlsx`
+    );
+  };
+
+  const filteredStations = stations.filter(
+    (station) =>
+      station.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      station.screenName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      station.floor?.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white rounded-lg shadow">
+        <div className="p-6 border-b border-gray-200">
+          <div className="flex justify-between items-start mb-6">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">
+                Stations Management
+              </h2>
+              <p className="text-sm text-gray-600">
+                Manage nursing stations and their floor assignments
+              </p>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowCreateModal(true)}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Add New Station
+              </button>
+              <button
+                onClick={handleExportExcel}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                Export Excel
+              </button>
+              <button
+                onClick={handleImportExcel}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <Upload className="w-4 h-4" />
+                Import Excel
+              </button>
+            </div>
+          </div>
+
+          {/* Search Bar */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Search stations by name, screen name, or floor..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent"
+            />
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="p-12 text-center">
+            <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading stations...</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Station Name
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Screen Name
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Floor
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Rooms
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {filteredStations.map((station) => (
+                  <tr key={station.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-sm font-medium text-gray-900">
+                        {station.name}
+                      </div>
+                      {station.description && (
+                        <div className="text-xs text-gray-500">
+                          {station.description}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {station.screenName || "-"}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {station.floor?.name || "N/A"}
+                      {station.floor?.floorNumber && (
+                        <span className="text-xs text-gray-400 ml-1">
+                          (Floor {station.floor.floorNumber})
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {station._count?.rooms || 0}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span
+                        className={`px-2 py-1 text-xs font-medium rounded-full ${
+                          station.isActive
+                            ? "bg-green-100 text-green-800"
+                            : "bg-red-100 text-red-800"
+                        }`}
+                      >
+                        {station.isActive ? "Active" : "Inactive"}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => openEditModal(station)}
+                          className="text-blue-600 hover:text-blue-900 cursor-pointer"
+                          title="Edit"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteStation(station.id)}
+                          className="text-red-600 hover:text-red-900 cursor-pointer"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            {filteredStations.length === 0 && (
+              <div className="p-12 text-center text-gray-500">
+                No stations found matching your search.
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Create Station Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-xl font-semibold mb-4">Add New Station</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Station Name *
+                </label>
+                <input
+                  type="text"
+                  value={formData.name}
+                  onChange={(e) =>
+                    setFormData({ ...formData, name: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  placeholder="e.g., ICU Ward"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Screen Name
+                </label>
+                <input
+                  type="text"
+                  value={formData.screenName}
+                  onChange={(e) =>
+                    setFormData({ ...formData, screenName: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  placeholder="e.g., ICU"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Select Floor *
+                </label>
+                <select
+                  value={formData.floorId}
+                  onChange={(e) =>
+                    setFormData({ ...formData, floorId: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                >
+                  <option value="">-- Select a Floor --</option>
+                  {floors.map((floor) => (
+                    <option key={floor.id} value={floor.id}>
+                      Floor {floor.floorNumber} - {floor.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Description
+                </label>
+                <textarea
+                  value={formData.description}
+                  onChange={(e) =>
+                    setFormData({ ...formData, description: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  rows={3}
+                  placeholder="Optional description"
+                />
+              </div>
+              <div className="flex items-center">
+                <input
+                  type="checkbox"
+                  id="isActive"
+                  checked={formData.isActive}
+                  onChange={(e) =>
+                    setFormData({ ...formData, isActive: e.target.checked })
+                  }
+                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                />
+                <label
+                  htmlFor="isActive"
+                  className="ml-2 text-sm text-gray-700"
+                >
+                  Active
+                </label>
+              </div>
+              <div className="flex gap-3 pt-4">
+                <button
+                  onClick={handleCreateStation}
+                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                >
+                  Create
+                </button>
+                <button
+                  onClick={() => {
+                    setShowCreateModal(false);
+                    resetForm();
+                  }}
+                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Station Modal */}
+      {showEditModal && selectedStation && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-xl font-semibold mb-4">Edit Station</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Station Name *
+                </label>
+                <input
+                  type="text"
+                  value={formData.name}
+                  onChange={(e) =>
+                    setFormData({ ...formData, name: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Screen Name
+                </label>
+                <input
+                  type="text"
+                  value={formData.screenName}
+                  onChange={(e) =>
+                    setFormData({ ...formData, screenName: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Select Floor *
+                </label>
+                <select
+                  value={formData.floorId}
+                  onChange={(e) =>
+                    setFormData({ ...formData, floorId: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                >
+                  <option value="">-- Select a Floor --</option>
+                  {floors.map((floor) => (
+                    <option key={floor.id} value={floor.id}>
+                      Floor {floor.floorNumber} - {floor.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Description
+                </label>
+                <textarea
+                  value={formData.description}
+                  onChange={(e) =>
+                    setFormData({ ...formData, description: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  rows={3}
+                />
+              </div>
+              <div className="flex items-center">
+                <input
+                  type="checkbox"
+                  id="isActiveEdit"
+                  checked={formData.isActive}
+                  onChange={(e) =>
+                    setFormData({ ...formData, isActive: e.target.checked })
+                  }
+                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                />
+                <label
+                  htmlFor="isActiveEdit"
+                  className="ml-2 text-sm text-gray-700"
+                >
+                  Active
+                </label>
+              </div>
+              <div className="flex gap-3 pt-4">
+                <button
+                  onClick={handleUpdateStation}
+                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                >
+                  Update
+                </button>
+                <button
+                  onClick={() => {
+                    setShowEditModal(false);
+                    setSelectedStation(null);
+                    resetForm();
+                  }}
+                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-xl font-semibold mb-4 text-gray-900">
+              Delete Station?
+            </h3>
+            <p className="text-gray-600 mb-6">
+              Are you sure you want to delete this station? This action cannot
+              be undone.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={confirmDelete}
+                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+              >
+                Yes
+              </button>
+              <button
+                onClick={() => {
+                  setShowDeleteModal(false);
+                  setStationToDelete(null);
+                }}
+                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+              >
+                No
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Error Modal */}
+      {showErrorModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-xl font-semibold mb-4 text-gray-900">Error</h3>
+            <p className="text-gray-600 mb-6">{errorMessage}</p>
+            <div className="flex justify-end">
+              <button
+                onClick={() => setShowErrorModal(false)}
+                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default StationsDashboard;

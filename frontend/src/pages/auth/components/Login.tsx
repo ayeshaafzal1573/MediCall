@@ -1,25 +1,30 @@
-import React, { useState } from 'react';
-import { useAuth } from '../hooks/useAuth';
-import { Eye, EyeOff, User, Lock, AlertCircle } from 'lucide-react';
-import asaniLogo from '../../../assets/asani-logo.jpg';
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
+import { Eye, EyeOff, User, Lock, AlertCircle } from "lucide-react";
+import asaniLogo from "../../../assets/asani-logo.jpg";
 
 const Login: React.FC = () => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const { login } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
     setLoading(true);
-    setError('');
+    setError("");
 
     try {
-      await login({ email, password });
+      const user = await login({ email, password });
+      // Navigate to appropriate dashboard based on role
+      const defaultTab = user.role === "ADMIN" ? "beds" : "overview";
+      navigate(`/dashboard/${defaultTab}`, { replace: true });
     } catch (err: any) {
-      setError(err.message || 'Invalid email or password');
+      setError(err.message || "Invalid email or password");
     } finally {
       setLoading(false);
     }
@@ -42,7 +47,9 @@ const Login: React.FC = () => {
           <h2 className="text-4xl font-bold text-white mb-2 drop-shadow-lg">
             Nurse Calling System
           </h2>
-          <p className="text-blue-100 text-lg font-medium">Login to your account</p>
+          <p className="text-blue-100 text-lg font-medium">
+            Login to your account
+          </p>
         </div>
 
         {/* Login Form */}
@@ -70,7 +77,7 @@ const Login: React.FC = () => {
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
-                    setError('');
+                    setError("");
                   }}
                   className="block w-full pl-12 pr-4 py-3.5 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-[#0D5A96] focus:border-[#0D5A96] transition-all duration-200 bg-gray-50 focus:bg-white placeholder-gray-400"
                   placeholder="Enter your email address"
@@ -89,12 +96,12 @@ const Login: React.FC = () => {
                   <Lock className="h-5 w-5 text-gray-400 group-focus-within:text-[#0D5A96] transition-colors" />
                 </div>
                 <input
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPassword ? "text" : "password"}
                   required
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
-                    setError('');
+                    setError("");
                   }}
                   className="block w-full pl-12 pr-12 py-3.5 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-[#0D5A96] focus:border-[#0D5A96] transition-all duration-200 bg-gray-50 focus:bg-white placeholder-gray-400"
                   placeholder="Enter your password"
@@ -104,7 +111,7 @@ const Login: React.FC = () => {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute inset-y-0 right-0 pr-4 flex items-center hover:opacity-70 transition-opacity"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? (
                     <EyeOff className="h-5 w-5 text-gray-400 hover:text-[#0D5A96] transition-colors" />
@@ -119,7 +126,7 @@ const Login: React.FC = () => {
             <button
               type="submit"
               disabled={loading || !email || !password}
-              className="w-full bg-gradient-to-r from-[#0D5A96] to-blue-600 hover:from-[#0a4a7a] hover:to-blue-700 disabled:from-gray-400 disabled:to-gray-500 text-white py-3.5 px-4 rounded-xl font-semibold transition-all duration-200 focus:ring-2 focus:ring-[#0D5A96] focus:ring-offset-2 transform hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:transform-none shadow-lg hover:shadow-xl"
+              className="w-full bg-gradient-to-r from-[#0D5A96] to-blue-600 hover:from-[#0a4a7a] hover:to-blue-700 disabled:from-gray-400 disabled:to-gray-500 text-white py-3.5 px-4 rounded-xl font-semibold transition-all duration-200 focus:ring-2 focus:ring-[#0D5A96] focus:ring-offset-2 transform hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:transform-none shadow-lg hover:shadow-xl cursor-pointer"
             >
               {loading ? (
                 <div className="flex items-center justify-center">
@@ -127,7 +134,7 @@ const Login: React.FC = () => {
                   Logging in...
                 </div>
               ) : (
-                'Login'
+                "Login"
               )}
             </button>
           </form>
@@ -136,7 +143,7 @@ const Login: React.FC = () => {
         {/* Footer */}
         <div className="text-center">
           <p className="text-white/90 text-sm">
-            Nurse Calling System • Powered by{' '}
+            Nurse Calling System • Powered by{" "}
             <a
               href="https://asani.io"
               target="_blank"
@@ -193,4 +200,3 @@ const Login: React.FC = () => {
 };
 
 export default Login;
-

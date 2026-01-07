@@ -1,5 +1,5 @@
-import { prisma } from '../server';
-import { EventEmitter } from 'events';
+import { prisma } from "../server";
+import { EventEmitter } from "events";
 
 interface DeviceHeartbeat {
   deviceId: string;
@@ -14,12 +14,14 @@ class HeartbeatMonitorService extends EventEmitter {
   private readonly CHECK_INTERVAL_MS = 2000; // Check every 2 seconds
 
   async initialize() {
+    this.startMonitoring();
+  }
+
+  private startMonitoring() {
     // Start monitoring loop
     this.checkInterval = setInterval(() => {
       this.checkDeviceHeartbeats();
     }, this.CHECK_INTERVAL_MS);
-
-    console.log('✅ Heartbeat monitor service initialized');
   }
 
   /**
@@ -41,7 +43,7 @@ class HeartbeatMonitorService extends EventEmitter {
 
     // If device just came back online, emit event
     if (wasOffline) {
-      this.emit('device-online', { deviceId, timestamp: now });
+      this.emit("device-online", { deviceId, timestamp: now });
     }
   }
 
@@ -52,9 +54,13 @@ class HeartbeatMonitorService extends EventEmitter {
     const now = new Date();
 
     for (const [deviceId, heartbeat] of this.deviceHeartbeats.entries()) {
-      const timeSinceLastStatus = now.getTime() - heartbeat.lastStatusTime.getTime();
+      const timeSinceLastStatus =
+        now.getTime() - heartbeat.lastStatusTime.getTime();
 
-      if (timeSinceLastStatus > this.HEARTBEAT_TIMEOUT_MS && heartbeat.isOnline) {
+      if (
+        timeSinceLastStatus > this.HEARTBEAT_TIMEOUT_MS &&
+        heartbeat.isOnline
+      ) {
         // Device has stopped sending status messages
         heartbeat.isOnline = false;
         this.deviceHeartbeats.set(deviceId, heartbeat);
@@ -63,7 +69,7 @@ class HeartbeatMonitorService extends EventEmitter {
         await this.updateDeviceOffline(deviceId);
 
         // Emit event for HTTP fallback service
-        this.emit('device-offline', {
+        this.emit("device-offline", {
           deviceId,
           timestamp: now,
           lastStatusTime: heartbeat.lastStatusTime,
@@ -81,16 +87,18 @@ class HeartbeatMonitorService extends EventEmitter {
         where: { deviceId },
       });
 
-      if (device && device.connectionStatus === 'ONLINE') {
+      if (device && device.connectionStatus === "ONLINE") {
         await prisma.device.update({
           where: { id: device.id },
           data: {
-            connectionStatus: 'OFFLINE',
+            connectionStatus: "OFFLINE",
             lastDisconnectedAt: new Date(),
           },
         });
 
-        console.log(`⚠️  Device ${deviceId} marked as OFFLINE (no heartbeat for 10s)`);
+        console.log(
+          `⚠️  Device ${deviceId} marked as OFFLINE (no heartbeat for 10s)`
+        );
       }
     } catch (error) {
       console.error(`❌ Error updating device ${deviceId} to OFFLINE:`, error);
@@ -115,13 +123,15 @@ class HeartbeatMonitorService extends EventEmitter {
    * Cleanup
    */
   async shutdown() {
+    this.stopMonitoring();
+  }
+
+  private stopMonitoring() {
     if (this.checkInterval) {
       clearInterval(this.checkInterval);
       this.checkInterval = null;
     }
-    console.log('🔌 Heartbeat monitor service shut down');
   }
 }
 
 export const heartbeatMonitorService = new HeartbeatMonitorService();
-

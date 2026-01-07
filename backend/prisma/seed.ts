@@ -1,149 +1,610 @@
-import { PrismaClient } from '@prisma/client';
-import bcrypt from 'bcryptjs';
+import { PrismaClient, RoomType } from "@prisma/client";
+import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('🌱 Starting database seed...');
+  console.log("🌱 Starting comprehensive hospital database seed...\n");
 
-  // Create Floors
-  console.log('📊 Creating floors...');
+  // ============================================
+  // 1. CREATE FLOORS
+  // ============================================
+  console.log("📊 Creating floors...");
   const floor1 = await prisma.floor.upsert({
-    where: { floorNumber: '1' },
+    where: { floorNumber: "1" },
     update: {},
     create: {
-      floorNumber: '1',
-      name: 'First Floor',
+      floorNumber: "1",
+      name: "First Floor",
       isActive: true,
     },
   });
 
   const floor2 = await prisma.floor.upsert({
-    where: { floorNumber: '2' },
+    where: { floorNumber: "2" },
     update: {},
     create: {
-      floorNumber: '2',
-      name: 'Second Floor',
+      floorNumber: "2",
+      name: "Second Floor",
       isActive: true,
     },
   });
+  console.log("✅ Floors created: First Floor, Second Floor\n");
 
-  // Create Stations
-  console.log('🏥 Creating stations...');
-  const station1 = await prisma.station.upsert({
+  // ============================================
+  // 2. CREATE STATIONS (WARDS)
+  // ============================================
+  console.log("🏥 Creating stations (wards)...");
+  const ward1 = await prisma.station.upsert({
     where: {
       floorId_name: {
         floorId: floor1.id,
-        name: 'Ward-1',
+        name: "Ward-1",
       },
     },
     update: {},
     create: {
       floorId: floor1.id,
-      name: 'Ward-1',
-      description: 'First Ward',
-      screenName: 'Ward 1 Display',
+      name: "Ward-1",
+      description: "First Floor - Private Rooms",
+      screenName: "Ward 1 Display",
       isActive: true,
     },
   });
 
-  const station2 = await prisma.station.upsert({
+  const ward2 = await prisma.station.upsert({
     where: {
       floorId_name: {
         floorId: floor1.id,
-        name: 'Ward-2',
+        name: "Ward-2",
       },
     },
     update: {},
     create: {
       floorId: floor1.id,
-      name: 'Ward-2',
-      description: 'Second Ward',
-      screenName: 'Ward 2 Display',
+      name: "Ward-2",
+      description: "First Floor - Semi-Private & General Wards",
+      screenName: "Ward 2 Display",
       isActive: true,
     },
   });
 
-  // Create Rooms (72 rooms total - example with first 10)
-  console.log('🚪 Creating rooms...');
-  const rooms: Array<{ id: string; roomNumber: string; stationId: string }> = [];
-  const roomTypes = ['Pvt. Room', 'S-Pvt Bed-M', 'S-Pvt Bed-F', 'GW-F', 'GW-M', 'General Ward'];
+  const ward3 = await prisma.station.upsert({
+    where: {
+      floorId_name: {
+        floorId: floor2.id,
+        name: "Ward-3",
+      },
+    },
+    update: {},
+    create: {
+      floorId: floor2.id,
+      name: "Ward-3",
+      description: "Second Floor - Private & General Wards",
+      screenName: "Ward 3 Display",
+      isActive: true,
+    },
+  });
+  console.log("✅ Stations created: Ward-1, Ward-2, Ward-3\n");
 
-  for (let i = 1; i <= 10; i++) {
-    // Generate room numbers: 201, 202, ..., 209, 210
-    const roomNumber = i < 10 ? `20${i}` : `2${i}`;
-    const station = i <= 5 ? station1 : station2;
-    const roomType = roomTypes[i % roomTypes.length];
-
+  // ============================================
+  // 3. CREATE WARD-1 ROOMS (201-220) - PRIVATE ROOMS
+  // ============================================
+  console.log("🚪 Creating Ward-1 rooms (201-220)...");
+  for (let roomNum = 201; roomNum <= 220; roomNum++) {
     const room = await prisma.room.upsert({
       where: {
         stationId_roomNumber: {
-          stationId: station.id,
-          roomNumber: roomNumber,
+          stationId: ward1.id,
+          roomNumber: roomNum.toString(),
         },
       },
       update: {},
       create: {
-        stationId: station.id,
-        roomNumber: roomNumber,
-        roomType: roomType,
+        stationId: ward1.id,
+        roomNumber: roomNum.toString(),
+        roomType: RoomType.PRIVATE_ROOM,
+        displayName: `Private Room ${roomNum}`,
+        description: "Private room with bed and toilet",
         isActive: true,
       },
     });
-    rooms.push(room);
+
+    // Create Device for this room
+    const device = await prisma.device.upsert({
+      where: { deviceId: `D-${roomNum}` },
+      update: {},
+      create: {
+        deviceId: `D-${roomNum}`,
+        roomId: room.id,
+        displayName: `Device for Room ${roomNum}`,
+        totalPorts: 6,
+        status: "ACTIVE",
+        connectionStatus: "OFFLINE",
+        testMode: false,
+      },
+    });
+
+    // Create Bed Port (Port 1)
+    await prisma.devicePort.upsert({
+      where: { portId: `B-${roomNum}` },
+      update: {},
+      create: {
+        deviceId: device.id,
+        portNumber: 1,
+        portId: `B-${roomNum}`,
+        portType: "BED",
+        displayName: `Bed ${roomNum}`,
+        mqttTopic: `ah/2/NCS/D-${roomNum}/1/t`,
+        isActive: true,
+        isShared: false,
+      },
+    });
+
+    // Create Toilet Port (Port 2)
+    await prisma.devicePort.upsert({
+      where: { portId: `T-${roomNum}` },
+      update: {},
+      create: {
+        deviceId: device.id,
+        portNumber: 2,
+        portId: `T-${roomNum}`,
+        portType: "TOILET",
+        displayName: `Toilet ${roomNum}`,
+        mqttTopic: `ah/2/NCS/D-${roomNum}/2/t`,
+        isActive: true,
+        isShared: false,
+      },
+    });
+  }
+  console.log("✅ Ward-1: 20 private rooms created (201-220)\n");
+
+  // ============================================
+  // 4. CREATE WARD-2 ROOMS (252-282) - SEMI-PRIVATE & GENERAL WARDS
+  // ============================================
+  console.log("🚪 Creating Ward-2 rooms (252-282)...");
+
+  // Rooms 252-254: Semi-Private Male with shared toilet T-252
+  for (let roomNum = 252; roomNum <= 254; roomNum++) {
+    const room = await prisma.room.upsert({
+      where: {
+        stationId_roomNumber: {
+          stationId: ward2.id,
+          roomNumber: roomNum.toString(),
+        },
+      },
+      update: {},
+      create: {
+        stationId: ward2.id,
+        roomNumber: roomNum.toString(),
+        roomType: RoomType.SEMI_PRIVATE_M,
+        displayName: `Semi-Private Bed Male ${roomNum}`,
+        isActive: true,
+      },
+    });
+
+    const device = await prisma.device.upsert({
+      where: { deviceId: `D-${roomNum}` },
+      update: {},
+      create: {
+        deviceId: `D-${roomNum}`,
+        roomId: room.id,
+        displayName: `Device for Room ${roomNum}`,
+        totalPorts: 6,
+        status: "ACTIVE",
+        connectionStatus: "OFFLINE",
+      },
+    });
+
+    // Bed port
+    await prisma.devicePort.upsert({
+      where: { portId: `B-${roomNum}` },
+      update: {},
+      create: {
+        deviceId: device.id,
+        portNumber: 1,
+        portId: `B-${roomNum}`,
+        portType: "BED",
+        displayName: `Bed ${roomNum}`,
+        mqttTopic: `ah/2/NCS/D-${roomNum}/1/t`,
+        isActive: true,
+      },
+    });
+
+    // Only room 252 has the shared toilet port
+    if (roomNum === 252) {
+      await prisma.devicePort.upsert({
+        where: { portId: "T-252" },
+        update: {},
+        create: {
+          deviceId: device.id,
+          portNumber: 2,
+          portId: "T-252",
+          portType: "TOILET",
+          displayName: "Shared Toilet 252-254",
+          mqttTopic: `ah/2/NCS/D-252/2/t`,
+          isActive: true,
+          isShared: true,
+          sharedToiletId: "T-252",
+        },
+      });
+    }
   }
 
-  // Devices are created independently when they connect via MQTT
-  // No devices created in seed - they will be auto-created by ingestion script
+  // Rooms 255-257: Semi-Private Male with shared toilet T-255
+  for (let roomNum = 255; roomNum <= 257; roomNum++) {
+    const room = await prisma.room.upsert({
+      where: {
+        stationId_roomNumber: {
+          stationId: ward2.id,
+          roomNumber: roomNum.toString(),
+        },
+      },
+      update: {},
+      create: {
+        stationId: ward2.id,
+        roomNumber: roomNum.toString(),
+        roomType: RoomType.SEMI_PRIVATE_M,
+        displayName: `Semi-Private Bed Male ${roomNum}`,
+        isActive: true,
+      },
+    });
 
-  // Create Users
-  console.log('👤 Creating users...');
-  const adminPassword = await bcrypt.hash('admin123', 10);
-  const managerPassword = await bcrypt.hash('manager123', 10);
-  const shiftPassword = await bcrypt.hash('shift123', 10);
+    const device = await prisma.device.upsert({
+      where: { deviceId: `D-${roomNum}` },
+      update: {},
+      create: {
+        deviceId: `D-${roomNum}`,
+        roomId: room.id,
+        totalPorts: 6,
+        status: "ACTIVE",
+        connectionStatus: "OFFLINE",
+      },
+    });
+
+    await prisma.devicePort.upsert({
+      where: { portId: `B-${roomNum}` },
+      update: {},
+      create: {
+        deviceId: device.id,
+        portNumber: 1,
+        portId: `B-${roomNum}`,
+        portType: "BED",
+        displayName: `Bed ${roomNum}`,
+        mqttTopic: `ah/2/NCS/D-${roomNum}/1/t`,
+        isActive: true,
+      },
+    });
+
+    if (roomNum === 255) {
+      await prisma.devicePort.upsert({
+        where: { portId: "T-255" },
+        update: {},
+        create: {
+          deviceId: device.id,
+          portNumber: 2,
+          portId: "T-255",
+          portType: "TOILET",
+          displayName: "Shared Toilet 255-257",
+          mqttTopic: `ah/2/NCS/D-255/2/t`,
+          isActive: true,
+          isShared: true,
+        },
+      });
+    }
+  }
+
+  // Rooms 258-282: General Ward Female (simplified - every 3rd room has shared toilet)
+  for (let roomNum = 258; roomNum <= 282; roomNum++) {
+    const room = await prisma.room.upsert({
+      where: {
+        stationId_roomNumber: {
+          stationId: ward2.id,
+          roomNumber: roomNum.toString(),
+        },
+      },
+      update: {},
+      create: {
+        stationId: ward2.id,
+        roomNumber: roomNum.toString(),
+        roomType: RoomType.GENERAL_WARD_F,
+        displayName: `General Ward Female ${roomNum}`,
+        isActive: true,
+      },
+    });
+
+    const device = await prisma.device.upsert({
+      where: { deviceId: `D-${roomNum}` },
+      update: {},
+      create: {
+        deviceId: `D-${roomNum}`,
+        roomId: room.id,
+        totalPorts: 6,
+        status: "ACTIVE",
+        connectionStatus: "OFFLINE",
+      },
+    });
+
+    await prisma.devicePort.upsert({
+      where: { portId: `B-${roomNum}` },
+      update: {},
+      create: {
+        deviceId: device.id,
+        portNumber: 1,
+        portId: `B-${roomNum}`,
+        portType: "BED",
+        displayName: `Bed ${roomNum}`,
+        mqttTopic: `ah/2/NCS/D-${roomNum}/1/t`,
+        isActive: true,
+      },
+    });
+
+    // Every room divisible by 3 gets a shared toilet
+    if (roomNum % 3 === 0) {
+      await prisma.devicePort.upsert({
+        where: { portId: `T-${roomNum}` },
+        update: {},
+        create: {
+          deviceId: device.id,
+          portNumber: 2,
+          portId: `T-${roomNum}`,
+          portType: "TOILET",
+          displayName: `Shared Toilet ${roomNum}`,
+          mqttTopic: `ah/2/NCS/D-${roomNum}/2/t`,
+          isActive: true,
+          isShared: true,
+        },
+      });
+    }
+  }
+  console.log("✅ Ward-2: 31 rooms created (252-282)\n");
+
+  // ============================================
+  // 5. CREATE WARD-3 ROOMS (301-358) - SECOND FLOOR
+  // ============================================
+  console.log("🚪 Creating Ward-3 rooms (301-358)...");
+
+  // Rooms 301-350: Private Rooms (like Ward-1)
+  for (let roomNum = 301; roomNum <= 350; roomNum++) {
+    const room = await prisma.room.upsert({
+      where: {
+        stationId_roomNumber: {
+          stationId: ward3.id,
+          roomNumber: roomNum.toString(),
+        },
+      },
+      update: {},
+      create: {
+        stationId: ward3.id,
+        roomNumber: roomNum.toString(),
+        roomType: RoomType.PRIVATE_ROOM,
+        displayName: `Private Room ${roomNum}`,
+        isActive: true,
+      },
+    });
+
+    const device = await prisma.device.upsert({
+      where: { deviceId: `D-${roomNum}` },
+      update: {},
+      create: {
+        deviceId: `D-${roomNum}`,
+        roomId: room.id,
+        totalPorts: 6,
+        status: "ACTIVE",
+        connectionStatus: "OFFLINE",
+      },
+    });
+
+    await prisma.devicePort.upsert({
+      where: { portId: `B-${roomNum}` },
+      update: {},
+      create: {
+        deviceId: device.id,
+        portNumber: 1,
+        portId: `B-${roomNum}`,
+        portType: "BED",
+        displayName: `Bed ${roomNum}`,
+        mqttTopic: `ah/2/NCS/D-${roomNum}/1/t`,
+        isActive: true,
+      },
+    });
+
+    await prisma.devicePort.upsert({
+      where: { portId: `T-${roomNum}` },
+      update: {},
+      create: {
+        deviceId: device.id,
+        portNumber: 2,
+        portId: `T-${roomNum}`,
+        portType: "TOILET",
+        displayName: `Toilet ${roomNum}`,
+        mqttTopic: `ah/2/NCS/D-${roomNum}/2/t`,
+        isActive: true,
+      },
+    });
+  }
+
+  // Rooms 351-354: General Ward with shared toilet T-001
+  for (let roomNum = 351; roomNum <= 354; roomNum++) {
+    const room = await prisma.room.upsert({
+      where: {
+        stationId_roomNumber: {
+          stationId: ward3.id,
+          roomNumber: roomNum.toString(),
+        },
+      },
+      update: {},
+      create: {
+        stationId: ward3.id,
+        roomNumber: roomNum.toString(),
+        roomType: RoomType.GENERAL_WARD,
+        displayName: `General Ward ${roomNum}`,
+        isActive: true,
+      },
+    });
+
+    const device = await prisma.device.upsert({
+      where: { deviceId: `D-${roomNum}` },
+      update: {},
+      create: {
+        deviceId: `D-${roomNum}`,
+        roomId: room.id,
+        totalPorts: 6,
+        status: "ACTIVE",
+        connectionStatus: "OFFLINE",
+      },
+    });
+
+    await prisma.devicePort.upsert({
+      where: { portId: `B-${roomNum}` },
+      update: {},
+      create: {
+        deviceId: device.id,
+        portNumber: 1,
+        portId: `B-${roomNum}`,
+        portType: "BED",
+        displayName: `Bed ${roomNum}`,
+        mqttTopic: `ah/2/NCS/D-${roomNum}/1/t`,
+        isActive: true,
+      },
+    });
+
+    // Only room 351 gets T-001
+    if (roomNum === 351) {
+      await prisma.devicePort.upsert({
+        where: { portId: "T-001" },
+        update: {},
+        create: {
+          deviceId: device.id,
+          portNumber: 2,
+          portId: "T-001",
+          portType: "TOILET",
+          displayName: "Shared Toilet T-001",
+          mqttTopic: `ah/2/NCS/D-351/2/t`,
+          isActive: true,
+          isShared: true,
+        },
+      });
+    }
+  }
+
+  // Rooms 355-358: General Ward with shared toilet T-002
+  for (let roomNum = 355; roomNum <= 358; roomNum++) {
+    const room = await prisma.room.upsert({
+      where: {
+        stationId_roomNumber: {
+          stationId: ward3.id,
+          roomNumber: roomNum.toString(),
+        },
+      },
+      update: {},
+      create: {
+        stationId: ward3.id,
+        roomNumber: roomNum.toString(),
+        roomType: RoomType.GENERAL_WARD,
+        displayName: `General Ward ${roomNum}`,
+        isActive: true,
+      },
+    });
+
+    const device = await prisma.device.upsert({
+      where: { deviceId: `D-${roomNum}` },
+      update: {},
+      create: {
+        deviceId: `D-${roomNum}`,
+        roomId: room.id,
+        totalPorts: 6,
+        status: "ACTIVE",
+        connectionStatus: "OFFLINE",
+      },
+    });
+
+    await prisma.devicePort.upsert({
+      where: { portId: `B-${roomNum}` },
+      update: {},
+      create: {
+        deviceId: device.id,
+        portNumber: 1,
+        portId: `B-${roomNum}`,
+        portType: "BED",
+        displayName: `Bed ${roomNum}`,
+        mqttTopic: `ah/2/NCS/D-${roomNum}/1/t`,
+        isActive: true,
+      },
+    });
+
+    if (roomNum === 355) {
+      await prisma.devicePort.upsert({
+        where: { portId: "T-002" },
+        update: {},
+        create: {
+          deviceId: device.id,
+          portNumber: 2,
+          portId: "T-002",
+          portType: "TOILET",
+          displayName: "Shared Toilet T-002",
+          mqttTopic: `ah/2/NCS/D-355/2/t`,
+          isActive: true,
+          isShared: true,
+        },
+      });
+    }
+  }
+  console.log("✅ Ward-3: 58 rooms created (301-358)\n");
+
+  // ============================================
+  // 6. CREATE USERS
+  // ============================================
+  console.log("👤 Creating users...");
+  const adminPassword = await bcrypt.hash("admin123", 10);
+  const managerPassword = await bcrypt.hash("manager123", 10);
+  const shiftPassword = await bcrypt.hash("shift123", 10);
 
   const admin = await prisma.user.upsert({
-    where: { email: 'admin@ncs.com' },
+    where: { email: "admin@ncs.com" },
     update: {},
     create: {
-      email: 'admin@ncs.com',
+      email: "admin@ncs.com",
       password: adminPassword,
-      name: 'System Administrator',
-      role: 'ADMIN',
+      name: "System Administrator",
+      role: "ADMIN",
       isActive: true,
     },
   });
 
   const manager = await prisma.user.upsert({
-    where: { email: 'manager@ncs.com' },
+    where: { email: "manager@ncs.com" },
     update: {},
     create: {
-      email: 'manager@ncs.com',
+      email: "manager@ncs.com",
       password: managerPassword,
-      name: 'Hospital Manager',
-      role: 'MANAGER',
+      name: "Hospital Manager",
+      role: "MANAGER",
       isActive: true,
     },
   });
 
   const shiftIncharge = await prisma.user.upsert({
-    where: { email: 'shift@ncs.com' },
+    where: { email: "shift@ncs.com" },
     update: {},
     create: {
-      email: 'shift@ncs.com',
+      email: "shift@ncs.com",
       password: shiftPassword,
-      name: 'Shift In-charge',
-      role: 'SHIFT_INCHARGE',
+      name: "Shift In-charge Ward-1",
+      role: "SHIFT_INCHARGE",
       isActive: true,
     },
   });
+  console.log("✅ Users created\n");
 
-  // Assign Shift In-charge to Station
-  console.log('🔗 Assigning shift in-charge to stations...');
+  // ============================================
+  // 7. ASSIGN SHIFT IN-CHARGE TO WARD-1
+  // ============================================
+  console.log("🔗 Assigning shift in-charge to Ward-1...");
   const existingAssignment = await prisma.userStationAssignment.findFirst({
     where: {
       userId: shiftIncharge.id,
-      stationId: station1.id,
+      stationId: ward1.id,
       isActive: true,
     },
   });
@@ -152,98 +613,117 @@ async function main() {
     await prisma.userStationAssignment.create({
       data: {
         userId: shiftIncharge.id,
-        stationId: station1.id,
+        stationId: ward1.id,
         assignedBy: manager.id,
         isActive: true,
       },
     });
   }
+  console.log("✅ Shift in-charge assigned\n");
 
-  // Create System Config
-  console.log('⚙️  Creating system configuration...');
+  // ============================================
+  // 8. CREATE SYSTEM CONFIG
+  // ============================================
+  console.log("⚙️  Creating system configuration...");
   await prisma.systemConfig.upsert({
-    where: { key: 'SHIFT_MORNING_START' },
+    where: { key: "SHIFT_MORNING_START" },
     update: {},
     create: {
-      key: 'SHIFT_MORNING_START',
-      value: '08:30',
-      category: 'SHIFT',
-      description: 'Morning shift start time',
+      key: "SHIFT_MORNING_START",
+      value: "08:30",
+      category: "SHIFT",
+      description: "Morning shift start time",
     },
   });
 
   await prisma.systemConfig.upsert({
-    where: { key: 'SHIFT_MORNING_END' },
+    where: { key: "SHIFT_MORNING_END" },
     update: {},
     create: {
-      key: 'SHIFT_MORNING_END',
-      value: '14:30',
-      category: 'SHIFT',
-      description: 'Morning shift end time',
+      key: "SHIFT_MORNING_END",
+      value: "14:30",
+      category: "SHIFT",
+      description: "Morning shift end time",
     },
   });
 
   await prisma.systemConfig.upsert({
-    where: { key: 'SHIFT_EVENING_START' },
+    where: { key: "SHIFT_EVENING_START" },
     update: {},
     create: {
-      key: 'SHIFT_EVENING_START',
-      value: '14:30',
-      category: 'SHIFT',
-      description: 'Evening shift start time',
+      key: "SHIFT_EVENING_START",
+      value: "14:30",
+      category: "SHIFT",
+      description: "Evening shift start time",
     },
   });
 
   await prisma.systemConfig.upsert({
-    where: { key: 'SHIFT_EVENING_END' },
+    where: { key: "SHIFT_EVENING_END" },
     update: {},
     create: {
-      key: 'SHIFT_EVENING_END',
-      value: '20:30',
-      category: 'SHIFT',
-      description: 'Evening shift end time',
+      key: "SHIFT_EVENING_END",
+      value: "20:30",
+      category: "SHIFT",
+      description: "Evening shift end time",
     },
   });
 
   await prisma.systemConfig.upsert({
-    where: { key: 'SHIFT_NIGHT_START' },
+    where: { key: "SHIFT_NIGHT_START" },
     update: {},
     create: {
-      key: 'SHIFT_NIGHT_START',
-      value: '20:30',
-      category: 'SHIFT',
-      description: 'Night shift start time',
+      key: "SHIFT_NIGHT_START",
+      value: "20:30",
+      category: "SHIFT",
+      description: "Night shift start time",
     },
   });
 
   await prisma.systemConfig.upsert({
-    where: { key: 'SHIFT_NIGHT_END' },
+    where: { key: "SHIFT_NIGHT_END" },
     update: {},
     create: {
-      key: 'SHIFT_NIGHT_END',
-      value: '08:30',
-      category: 'SHIFT',
-      description: 'Night shift end time',
+      key: "SHIFT_NIGHT_END",
+      value: "08:30",
+      category: "SHIFT",
+      description: "Night shift end time",
     },
   });
+  console.log("✅ System configuration created\n");
 
-  console.log('✅ Database seed completed!');
-  console.log('\n📋 Default Login Credentials:');
-  console.log('  ADMIN:');
-  console.log('    Email: admin@ncs.com');
-  console.log('    Password: admin123');
-  console.log('  MANAGER:');
-  console.log('    Email: manager@ncs.com');
-  console.log('    Password: manager123');
-  console.log('  SHIFT_INCHARGE:');
-  console.log('    Email: shift@ncs.com');
-  console.log('    Password: shift123');
+  // ============================================
+  // SUMMARY
+  // ============================================
+  console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+  console.log("✅ DATABASE SEED COMPLETED SUCCESSFULLY!\n");
+  console.log("📊 Summary:");
+  console.log("   • Floors: 2 (First Floor, Second Floor)");
+  console.log("   • Stations: 3 (Ward-1, Ward-2, Ward-3)");
+  console.log("   • Rooms: 109 total");
+  console.log("     - Ward-1: 20 private rooms (201-220)");
+  console.log("     - Ward-2: 31 rooms (252-282)");
+  console.log("     - Ward-3: 58 rooms (301-358)");
+  console.log("   • Devices: 109 (1 per room)");
+  console.log("   • Ports: 218+ (beds + toilets)");
+  console.log("   • Users: 3 (Admin, Manager, Shift-Incharge)");
+  console.log("   • System Config: 6 shift settings");
+  console.log("\n📋 Default Login Credentials:");
+  console.log("   ADMIN:");
+  console.log("     Email: admin@ncs.com");
+  console.log("     Password: admin123");
+  console.log("   MANAGER:");
+  console.log("     Email: manager@ncs.com");
+  console.log("     Password: manager123");
+  console.log("   SHIFT_INCHARGE:");
+  console.log("     Email: shift@ncs.com");
+  console.log("     Password: shift123");
+  console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
 }
 
 main()
   .catch((e) => {
-    console.error('❌ Seed error:', e);
-    // @ts-ignore - process is available in Node.js runtime
+    console.error("❌ Seed error:", e);
     process.exit(1);
   })
   .finally(async () => {

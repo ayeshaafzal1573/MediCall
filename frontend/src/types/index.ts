@@ -1,8 +1,8 @@
 // User Types
 export enum UserRole {
-  ADMIN = 'ADMIN',
-  MANAGER = 'MANAGER',
-  SHIFT_INCHARGE = 'SHIFT_INCHARGE',
+  ADMIN = "ADMIN",
+  MANAGER = "MANAGER",
+  SHIFT_INCHARGE = "SHIFT_INCHARGE",
 }
 
 export interface User {
@@ -51,11 +51,20 @@ export interface Floor {
 }
 
 // Room Types
+export enum RoomType {
+  PRIVATE_ROOM = "PRIVATE_ROOM",
+  SEMI_PRIVATE_M = "SEMI_PRIVATE_M",
+  SEMI_PRIVATE_F = "SEMI_PRIVATE_F",
+  GENERAL_WARD_M = "GENERAL_WARD_M",
+  GENERAL_WARD_F = "GENERAL_WARD_F",
+  GENERAL_WARD = "GENERAL_WARD",
+}
+
 export interface Room {
   id: string;
   stationId: string;
   roomNumber: string;
-  roomType: string;
+  roomType: RoomType; // Changed from string to RoomType enum
   displayName?: string;
   isActive: boolean;
   station?: Station;
@@ -63,17 +72,17 @@ export interface Room {
 
 // Device Types
 export enum DeviceStatus {
-  ACTIVE = 'ACTIVE',
-  INACTIVE = 'INACTIVE',
-  MAINTENANCE = 'MAINTENANCE',
-  RETIRED = 'RETIRED',
+  ACTIVE = "ACTIVE",
+  INACTIVE = "INACTIVE",
+  MAINTENANCE = "MAINTENANCE",
+  RETIRED = "RETIRED",
 }
 
 export enum ConnectionStatus {
-  ONLINE = 'ONLINE',
-  OFFLINE = 'OFFLINE',
-  AP_MODE = 'AP_MODE',
-  CONNECTING = 'CONNECTING',
+  ONLINE = "ONLINE",
+  OFFLINE = "OFFLINE",
+  AP_MODE = "AP_MODE",
+  CONNECTING = "CONNECTING",
 }
 
 export interface Device {
@@ -84,14 +93,16 @@ export interface Device {
   totalPorts: number;
   status: DeviceStatus;
   connectionStatus: ConnectionStatus;
+  ipAddress?: string;
   lastSeenAt?: string;
+  testMode?: boolean; // NEW: Test mode field (0=test, 1=active)
   room?: Room;
   ports?: DevicePort[];
 }
 
 export enum PortType {
-  BED = 'BED',
-  TOILET = 'TOILET',
+  BED = "BED",
+  TOILET = "TOILET",
 }
 
 export interface DevicePort {
@@ -102,33 +113,37 @@ export interface DevicePort {
   portType: PortType;
   displayName?: string;
   isCallActive: boolean;
+  // Shared Toilet Support
+  isShared?: boolean; // NEW: Is this toilet shared?
+  servesRooms?: string[]; // NEW: Room IDs this toilet serves
+  sharedToiletId?: string; // NEW: Reference to shared toilet portId
   device?: Device;
 }
 
 // Event Types
 export enum Shift {
-  MORNING = 'MORNING',
-  EVENING = 'EVENING',
-  NIGHT = 'NIGHT',
+  MORNING = "MORNING",
+  EVENING = "EVENING",
+  NIGHT = "NIGHT",
 }
 
 export enum EventType {
-  CALL = 'CALL',
-  RESET = 'RESET',
+  CALL = "CALL",
+  RESET = "RESET",
 }
 
 export enum Priority {
-  LOW = 'LOW',
-  NORMAL = 'NORMAL',
-  HIGH = 'HIGH',
-  CRITICAL = 'CRITICAL',
+  LOW = "LOW",
+  NORMAL = "NORMAL",
+  HIGH = "HIGH",
+  CRITICAL = "CRITICAL",
 }
 
 export enum CallStatus {
-  PENDING = 'PENDING',
-  IN_PROGRESS = 'IN_PROGRESS',
-  RESOLVED = 'RESOLVED',
-  CANCELLED = 'CANCELLED',
+  PENDING = "PENDING",
+  IN_PROGRESS = "IN_PROGRESS",
+  RESOLVED = "RESOLVED",
+  CANCELLED = "CANCELLED",
 }
 
 export interface CallEvent {
@@ -170,13 +185,13 @@ export interface DashboardFilters {
   roomId?: string;
   stationId?: string;
   shift?: Shift;
-  responseTimeFilter?: 'all' | 'less3' | '3to5' | '5to10' | 'more10';
+  responseTimeFilter?: "all" | "less3" | "3to5" | "5to10" | "more10";
 }
 
 // MQTT Types
 export enum BrokerType {
-  LOCAL = 'local',
-  CLOUD = 'cloud',
+  LOCAL = "local",
+  CLOUD = "cloud",
 }
 
 export interface BrokerStatus {
@@ -193,4 +208,3 @@ export interface WebSocketMessage {
   source?: BrokerType;
   timestamp?: string;
 }
-

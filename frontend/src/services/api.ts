@@ -7,13 +7,13 @@ import type {
   OverviewStats,
   DashboardFilters,
   BrokerStatus,
-} from '../types';
+} from "../types";
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
 class ApiService {
   private getToken(): string | null {
-    return localStorage.getItem('token');
+    return localStorage.getItem("token");
   }
 
   private async request<T>(
@@ -23,25 +23,25 @@ class ApiService {
     const token = this.getToken();
     const url = `${API_URL}${endpoint}`;
 
-    const headers: HeadersInit = {
-      'Content-Type': 'application/json',
-      ...options.headers,
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
     };
 
     if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+      headers["Authorization"] = `Bearer ${token}`;
     }
 
     const response = await fetch(url, {
       ...options,
-      headers,
+      headers: { ...headers, ...options.headers },
     });
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({
-        error: 'An error occurred',
+        error: "An error occurred",
       }));
-      const errorMessage = error.error || `HTTP error! status: ${response.status}`;
+      const errorMessage =
+        error.error || `HTTP error! status: ${response.status}`;
       const errorWithStatus = new Error(errorMessage);
       (errorWithStatus as any).status = response.status;
       throw errorWithStatus;
@@ -52,14 +52,14 @@ class ApiService {
 
   // Auth endpoints
   async login(credentials: LoginRequest): Promise<LoginResponse> {
-    return this.request<LoginResponse>('/api/auth/login', {
-      method: 'POST',
+    return this.request<LoginResponse>("/api/auth/login", {
+      method: "POST",
       body: JSON.stringify(credentials),
     });
   }
 
   async verify(): Promise<{ user: User }> {
-    return this.request<{ user: User }>('/api/auth/verify');
+    return this.request<{ user: User }>("/api/auth/verify");
   }
 
   // Dashboard endpoints
@@ -70,20 +70,18 @@ class ApiService {
   }> {
     const queryParams = new URLSearchParams();
     if (filters?.dateRange) {
-      queryParams.append('startDate', filters.dateRange.start);
-      queryParams.append('endDate', filters.dateRange.end);
+      queryParams.append("startDate", filters.dateRange.start);
+      queryParams.append("endDate", filters.dateRange.end);
     }
     if (filters?.roomId) {
-      queryParams.append('roomId', filters.roomId);
+      queryParams.append("roomId", filters.roomId);
     }
     if (filters?.stationId) {
-      queryParams.append('stationId', filters.stationId);
+      queryParams.append("stationId", filters.stationId);
     }
 
     const query = queryParams.toString();
-    return this.request(
-      `/api/dashboard/overview${query ? `?${query}` : ''}`
-    );
+    return this.request(`/api/dashboard/overview${query ? `?${query}` : ""}`);
   }
 
   async getCallFrequency(filters?: DashboardFilters): Promise<{
@@ -101,19 +99,19 @@ class ApiService {
   }> {
     const queryParams = new URLSearchParams();
     if (filters?.dateRange) {
-      queryParams.append('startDate', filters.dateRange.start);
-      queryParams.append('endDate', filters.dateRange.end);
+      queryParams.append("startDate", filters.dateRange.start);
+      queryParams.append("endDate", filters.dateRange.end);
     }
     if (filters?.roomId) {
-      queryParams.append('roomId', filters.roomId);
+      queryParams.append("roomId", filters.roomId);
     }
     if (filters?.stationId) {
-      queryParams.append('stationId', filters.stationId);
+      queryParams.append("stationId", filters.stationId);
     }
 
     const query = queryParams.toString();
     return this.request(
-      `/api/dashboard/call-frequency${query ? `?${query}` : ''}`
+      `/api/dashboard/call-frequency${query ? `?${query}` : ""}`
     );
   }
 
@@ -133,28 +131,28 @@ class ApiService {
   }> {
     const queryParams = new URLSearchParams();
     if (filters?.dateRange) {
-      queryParams.append('startDate', filters.dateRange.start);
-      queryParams.append('endDate', filters.dateRange.end);
+      queryParams.append("startDate", filters.dateRange.start);
+      queryParams.append("endDate", filters.dateRange.end);
     }
     if (filters?.roomId) {
-      queryParams.append('roomId', filters.roomId);
+      queryParams.append("roomId", filters.roomId);
     }
     if (filters?.stationId) {
-      queryParams.append('stationId', filters.stationId);
+      queryParams.append("stationId", filters.stationId);
     }
-    if (filters?.responseTimeFilter && filters.responseTimeFilter !== 'all') {
-      queryParams.append('responseTimeFilter', filters.responseTimeFilter);
+    if (filters?.responseTimeFilter && filters.responseTimeFilter !== "all") {
+      queryParams.append("responseTimeFilter", filters.responseTimeFilter);
     }
 
     const query = queryParams.toString();
     return this.request(
-      `/api/dashboard/response-time${query ? `?${query}` : ''}`
+      `/api/dashboard/response-time${query ? `?${query}` : ""}`
     );
   }
 
   // Device endpoints
   async getDevices(): Promise<{ devices: Device[] }> {
-    return this.request<{ devices: Device[] }>('/api/devices');
+    return this.request<{ devices: Device[] }>("/api/devices");
   }
 
   async getDevice(deviceId: string): Promise<Device> {
@@ -162,13 +160,48 @@ class ApiService {
   }
 
   async getOnlineDevices(): Promise<{ devices: Device[] }> {
-    return this.request<{ devices: Device[] }>('/api/devices/online');
+    return this.request<{ devices: Device[] }>("/api/devices/online");
+  }
+
+  async createDevice(deviceData: {
+    deviceId: string;
+    roomId: string;
+    displayName?: string;
+    totalPorts?: number;
+    status?: string;
+  }): Promise<{ success: boolean; message: string; device: Device }> {
+    return this.request<{ success: boolean; message: string; device: Device }>(
+      "/api/devices",
+      {
+        method: "POST",
+        body: JSON.stringify(deviceData),
+      }
+    );
+  }
+
+  async bulkCreateDevices(devices: any[]): Promise<{
+    success: boolean;
+    message: string;
+    created: number;
+    failed: number;
+    results: any;
+  }> {
+    return this.request<{
+      success: boolean;
+      message: string;
+      created: number;
+      failed: number;
+      results: any;
+    }>("/api/devices/bulk", {
+      method: "POST",
+      body: JSON.stringify({ devices }),
+    });
   }
 
   async sendDeviceControl(
     deviceId: string,
     payload: {
-      lt?: Record<string, 'b' | 't'>; // Location Type
+      lt?: Record<string, "b" | "t">; // Location Type
       rb?: number; // Remote Reset Bed (1-6)
       tst?: number; // Test Mode (0=OFF, 1=ON)
       rst?: number; // Restart (1)
@@ -185,7 +218,7 @@ class ApiService {
     error?: string;
   }> {
     return this.request(`/api/devices/${deviceId}/control`, {
-      method: 'POST',
+      method: "POST",
       body: JSON.stringify(payload),
     });
   }
@@ -205,7 +238,7 @@ class ApiService {
     }
 
     const query = queryParams.toString();
-    return this.request(`/api/events${query ? `?${query}` : ''}`);
+    return this.request(`/api/events${query ? `?${query}` : ""}`);
   }
 
   async assignNurse(
@@ -213,7 +246,7 @@ class ApiService {
     nurseName: string
   ): Promise<{ success: boolean }> {
     return this.request(`/api/events/${eventId}/assign`, {
-      method: 'POST',
+      method: "POST",
       body: JSON.stringify({ nurseName }),
     });
   }
@@ -223,7 +256,7 @@ class ApiService {
     nurseName: string
   ): Promise<{ success: boolean }> {
     return this.request(`/api/events/${eventId}/reset`, {
-      method: 'POST',
+      method: "POST",
       body: JSON.stringify({ nurseName }),
     });
   }
@@ -233,23 +266,23 @@ class ApiService {
     loggedBy: string
   ): Promise<{ success: boolean }> {
     return this.request(`/api/events/${eventId}/log`, {
-      method: 'POST',
+      method: "POST",
       body: JSON.stringify({ loggedBy }),
     });
   }
 
   // MQTT endpoints
   async getBrokerStatus(): Promise<BrokerStatus> {
-    return this.request<BrokerStatus>('/api/mqtt/broker/status');
+    return this.request<BrokerStatus>("/api/mqtt/broker/status");
   }
 
-  async switchBroker(brokerType: 'local' | 'cloud'): Promise<{
+  async switchBroker(brokerType: "local" | "cloud"): Promise<{
     success: boolean;
     message: string;
     broker: string;
   }> {
     return this.request(`/api/mqtt/broker/switch/${brokerType}`, {
-      method: 'POST',
+      method: "POST",
     });
   }
 
@@ -260,14 +293,14 @@ class ApiService {
   }): Promise<{ users: User[] }> {
     const queryParams = new URLSearchParams();
     if (filters?.role) {
-      queryParams.append('role', filters.role);
+      queryParams.append("role", filters.role);
     }
     if (filters?.stationId) {
-      queryParams.append('stationId', filters.stationId);
+      queryParams.append("stationId", filters.stationId);
     }
 
     const query = queryParams.toString();
-    return this.request(`/api/users${query ? `?${query}` : ''}`);
+    return this.request(`/api/users${query ? `?${query}` : ""}`);
   }
 
   async getUser(userId: string): Promise<{ user: User }> {
@@ -278,11 +311,12 @@ class ApiService {
     email: string;
     password: string;
     name: string;
-    role: 'ADMIN' | 'MANAGER' | 'SHIFT_INCHARGE';
+    role: "ADMIN" | "MANAGER" | "SHIFT_INCHARGE";
     stationIds?: string[];
+    shift?: string;
   }): Promise<{ user: User }> {
-    return this.request<{ user: User }>('/api/users', {
-      method: 'POST',
+    return this.request<{ user: User }>("/api/users", {
+      method: "POST",
       body: JSON.stringify(userData),
     });
   }
@@ -291,32 +325,232 @@ class ApiService {
     userId: string,
     userData: {
       name?: string;
-      role?: 'ADMIN' | 'MANAGER' | 'SHIFT_INCHARGE';
+      email?: string;
+      password?: string;
+      role?: "ADMIN" | "MANAGER" | "SHIFT_INCHARGE";
       isActive?: boolean;
       stationIds?: string[];
+      shift?: string;
     }
   ): Promise<{ user: User }> {
     return this.request<{ user: User }>(`/api/users/${userId}`, {
-      method: 'PUT',
+      method: "PUT",
       body: JSON.stringify(userData),
     });
   }
 
   async deleteUser(userId: string): Promise<{ success: boolean }> {
     return this.request<{ success: boolean }>(`/api/users/${userId}`, {
-      method: 'DELETE',
+      method: "DELETE",
     });
   }
 
   // Station endpoints
   async getStations(): Promise<{ stations: any[] }> {
-    return this.request<{ stations: any[] }>('/api/stations');
+    return this.request<{ stations: any[] }>("/api/stations");
   }
 
   async getStation(stationId: string): Promise<{ station: any }> {
     return this.request<{ station: any }>(`/api/stations/${stationId}`);
   }
+
+  async createStation(stationData: {
+    floorId: string;
+    name: string;
+    description?: string;
+    screenName?: string;
+    isActive?: boolean;
+  }): Promise<{ station: any }> {
+    return this.request<{ station: any }>("/api/stations", {
+      method: "POST",
+      body: JSON.stringify(stationData),
+    });
+  }
+
+  async updateStation(
+    stationId: string,
+    stationData: {
+      floorId?: string;
+      name?: string;
+      description?: string;
+      screenName?: string;
+      isActive?: boolean;
+    }
+  ): Promise<{ station: any }> {
+    return this.request<{ station: any }>(`/api/stations/${stationId}`, {
+      method: "PUT",
+      body: JSON.stringify(stationData),
+    });
+  }
+
+  async deleteStation(stationId: string): Promise<{ success: boolean }> {
+    return this.request<{ success: boolean }>(`/api/stations/${stationId}`, {
+      method: "DELETE",
+    });
+  }
+
+  async bulkCreateStations(
+    stations: any[]
+  ): Promise<{ stations: any[]; count: number }> {
+    return this.request<{ stations: any[]; count: number }>(
+      "/api/stations/bulk",
+      {
+        method: "POST",
+        body: JSON.stringify({ stations }),
+      }
+    );
+  }
+
+  // Room endpoints
+  async getRooms(): Promise<{ rooms: any[] }> {
+    return this.request<{ rooms: any[] }>("/api/rooms");
+  }
+
+  async getRoom(roomId: string): Promise<{ room: any }> {
+    return this.request<{ room: any }>(`/api/rooms/${roomId}`);
+  }
+
+  async createRoom(roomData: {
+    stationId: string;
+    roomNumber: string;
+    roomType: string;
+    displayName?: string;
+    description?: string;
+    isActive?: boolean;
+  }): Promise<{ room: any }> {
+    return this.request<{ room: any }>("/api/rooms", {
+      method: "POST",
+      body: JSON.stringify(roomData),
+    });
+  }
+
+  async updateRoom(
+    roomId: string,
+    roomData: {
+      stationId?: string;
+      roomNumber?: string;
+      roomType?: string;
+      displayName?: string;
+      description?: string;
+      isActive?: boolean;
+    }
+  ): Promise<{ room: any }> {
+    return this.request<{ room: any }>(`/api/rooms/${roomId}`, {
+      method: "PUT",
+      body: JSON.stringify(roomData),
+    });
+  }
+
+  async deleteRoom(roomId: string): Promise<{ success: boolean }> {
+    return this.request<{ success: boolean }>(`/api/rooms/${roomId}`, {
+      method: "DELETE",
+    });
+  }
+
+  async bulkCreateRooms(
+    rooms: any[]
+  ): Promise<{ rooms: any[]; count: number }> {
+    return this.request<{ rooms: any[]; count: number }>("/api/rooms/bulk", {
+      method: "POST",
+      body: JSON.stringify({ rooms }),
+    });
+  }
+
+  // Bed endpoints
+  async getBeds(): Promise<{ beds: any[] }> {
+    return this.request<{ beds: any[] }>("/api/beds");
+  }
+
+  async getBed(bedId: string): Promise<{ bed: any }> {
+    return this.request<{ bed: any }>(`/api/beds/${bedId}`);
+  }
+
+  async createBed(bedData: {
+    deviceId: string;
+    portNumber: number;
+    portId: string;
+    portType: "BED" | "TOILET";
+    displayName?: string;
+    mqttTopic?: string;
+    isActive?: boolean;
+    notes?: string;
+  }): Promise<{ bed: any }> {
+    return this.request<{ bed: any }>("/api/beds", {
+      method: "POST",
+      body: JSON.stringify(bedData),
+    });
+  }
+
+  async updateBed(
+    bedId: string,
+    bedData: {
+      portType?: "BED" | "TOILET";
+      displayName?: string;
+      mqttTopic?: string;
+      isActive?: boolean;
+      notes?: string;
+    }
+  ): Promise<{ bed: any }> {
+    return this.request<{ bed: any }>(`/api/beds/${bedId}`, {
+      method: "PUT",
+      body: JSON.stringify(bedData),
+    });
+  }
+
+  async deleteBed(bedId: string): Promise<{ success: boolean }> {
+    return this.request<{ success: boolean }>(`/api/beds/${bedId}`, {
+      method: "DELETE",
+    });
+  }
+
+  async bulkCreateBeds(beds: any[]): Promise<{ beds: any[]; count: number }> {
+    return this.request<{ beds: any[]; count: number }>("/api/beds/bulk", {
+      method: "POST",
+      body: JSON.stringify({ beds }),
+    });
+  }
+
+  // Floor endpoints
+  async getFloors(): Promise<{ floors: any[] }> {
+    return this.request<{ floors: any[] }>("/api/floors");
+  }
+
+  async getFloor(floorId: string): Promise<{ floor: any }> {
+    return this.request<{ floor: any }>(`/api/floors/${floorId}`);
+  }
+
+  async createFloor(floorData: {
+    name: string;
+    floorNumber: number;
+    description?: string;
+    isActive?: boolean;
+  }): Promise<{ floor: any }> {
+    return this.request<{ floor: any }>("/api/floors", {
+      method: "POST",
+      body: JSON.stringify(floorData),
+    });
+  }
+
+  async updateFloor(
+    floorId: string,
+    floorData: {
+      name?: string;
+      floorNumber?: number;
+      description?: string;
+      isActive?: boolean;
+    }
+  ): Promise<{ floor: any }> {
+    return this.request<{ floor: any }>(`/api/floors/${floorId}`, {
+      method: "PUT",
+      body: JSON.stringify(floorData),
+    });
+  }
+
+  async deleteFloor(floorId: string): Promise<{ success: boolean }> {
+    return this.request<{ success: boolean }>(`/api/floors/${floorId}`, {
+      method: "DELETE",
+    });
+  }
 }
 
 export const apiService = new ApiService();
-

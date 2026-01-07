@@ -1,0 +1,466 @@
+import React, { useState, useEffect } from "react";
+import {
+  Cpu,
+  Search,
+  Upload,
+  Settings,
+  Wifi,
+  WifiOff,
+  AlertCircle,
+  Plus,
+} from "lucide-react";
+import { apiService } from "../../../services/api";
+import type { Device } from "../../../types";
+import DeviceControlPanel from "./DeviceControlPanel";
+
+const DevicesDashboard: React.FC = () => {
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [rooms, setRooms] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedDevice, setSelectedDevice] = useState<Device | null>(null);
+  const [showControlPanel, setShowControlPanel] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showErrorModal, setShowErrorModal] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [formData, setFormData] = useState({
+    deviceId: "",
+    roomId: "",
+    status: "ACTIVE" as "ACTIVE" | "INACTIVE" | "MAINTENANCE" | "RETIRED",
+    totalPorts: 6,
+  });
+
+  useEffect(() => {
+    fetchDevices();
+    fetchRooms();
+  }, []);
+
+  const fetchDevices = async () => {
+    try {
+      setLoading(true);
+      const response = await apiService.getDevices();
+      setDevices(response.devices);
+    } catch (error) {
+      console.error("Error fetching devices:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchRooms = async () => {
+    try {
+      const response = await apiService.getRooms();
+      setRooms(response.rooms);
+    } catch (error) {
+      console.error("Error fetching rooms:", error);
+    }
+  };
+
+  const showError = (message: string) => {
+    setErrorMessage(message);
+    setShowErrorModal(true);
+  };
+
+  const handleImportExcel = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".xlsx,.xls";
+    input.onchange = (e: any) => {
+      const file = e.target.files[0];
+      if (file) {
+        alert("Excel import functionality will be implemented soon");
+        // TODO: Implement Excel import
+      }
+    };
+    input.click();
+  };
+
+  const handleDeviceClick = (device: Device) => {
+    setSelectedDevice(device);
+    setShowControlPanel(true);
+  };
+
+  const handleCreateDevice = async () => {
+    try {
+      if (!formData.deviceId || !formData.roomId) {
+        alert("Please fill in Device ID and select a Room");
+        return;
+      }
+
+      await apiService.createDevice(formData);
+      setShowCreateModal(false);
+      resetForm();
+      fetchDevices();
+    } catch (error: any) {
+      console.error("Error creating device:", error);
+      alert(error.message || "Failed to create device");
+    }
+  };
+
+  const resetForm = () => {
+    setFormData({
+      deviceId: "",
+      roomId: "",
+      status: "ACTIVE",
+      totalPorts: 6,
+    });
+  };
+
+  // Filter devices by Device ID or Room Number
+  const filteredDevices = devices.filter(
+    (device) =>
+      device.deviceId.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      device.room?.roomNumber.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const getConnectionStatusColor = (status: string) => {
+    switch (status) {
+      case "ONLINE":
+        return "bg-green-100 text-green-800";
+      case "OFFLINE":
+        return "bg-red-100 text-red-800";
+      case "AP_MODE":
+        return "bg-yellow-100 text-yellow-800";
+      case "CONNECTING":
+        return "bg-blue-100 text-blue-800";
+      default:
+        return "bg-gray-100 text-gray-800";
+    }
+  };
+
+  const getDeviceStatusColor = (status: string) => {
+    switch (status) {
+      case "ACTIVE":
+        return "bg-green-100 text-green-800";
+      case "INACTIVE":
+        return "bg-gray-100 text-gray-800";
+      case "MAINTENANCE":
+        return "bg-yellow-100 text-yellow-800";
+      case "RETIRED":
+        return "bg-red-100 text-red-800";
+      default:
+        return "bg-gray-100 text-gray-800";
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white rounded-lg shadow">
+        <div className="p-6 border-b border-gray-200">
+          <div className="flex justify-between items-start mb-6">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">Devices</h2>
+              <p className="text-sm text-gray-600">
+                Manage nurse calling devices
+              </p>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowCreateModal(true)}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Add New Device
+              </button>
+              <button
+                onClick={handleImportExcel}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <Upload className="w-4 h-4" />
+                Import Excel
+              </button>
+            </div>
+          </div>
+
+          {/* Search Bar */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Search by device ID or room number..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent"
+            />
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="p-12 text-center">
+            <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading devices...</p>
+          </div>
+        ) : filteredDevices.length === 0 ? (
+          <div className="p-8 text-center text-gray-500">
+            <AlertCircle className="w-12 h-12 mx-auto mb-2 text-gray-400" />
+            <p>No devices found</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Device ID
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Room
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Connection
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    IP Address
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Ports
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {filteredDevices.map((device) => (
+                  <tr key={device.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center">
+                        <Cpu className="w-5 h-5 text-gray-400 mr-2" />
+                        <span className="text-sm font-medium text-gray-900">
+                          {device.deviceId}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {device.room?.roomNumber || "N/A"}
+                      {device.room?.station?.name && (
+                        <div className="text-xs text-gray-400">
+                          {device.room.station.name}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center gap-2">
+                        {device.connectionStatus === "ONLINE" ? (
+                          <Wifi className="w-4 h-4 text-green-600" />
+                        ) : (
+                          <WifiOff className="w-4 h-4 text-red-600" />
+                        )}
+                        <span
+                          className={`px-2 py-1 text-xs font-medium rounded-full ${getConnectionStatusColor(
+                            device.connectionStatus
+                          )}`}
+                        >
+                          {device.connectionStatus}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span
+                        className={`px-2 py-1 text-xs font-medium rounded-full ${getDeviceStatusColor(
+                          device.status
+                        )}`}
+                      >
+                        {device.status}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {device.ipAddress || "N/A"}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {device.totalPorts || 6} ports
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                      <button
+                        onClick={() => handleDeviceClick(device)}
+                        className="text-[#0D5A96] hover:text-[#0a4a7a] flex items-center gap-1 cursor-pointer"
+                        title="Control Device"
+                      >
+                        <Settings className="w-4 h-4" />
+                        Control
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Device Control Panel Modal */}
+      {showControlPanel && selectedDevice && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center">
+              <h3 className="text-xl font-semibold text-gray-900">
+                Device Control: {selectedDevice.deviceId}
+              </h3>
+              <button
+                onClick={() => {
+                  setShowControlPanel(false);
+                  setSelectedDevice(null);
+                  fetchDevices(); // Refresh devices after control panel closes
+                }}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <svg
+                  className="w-6 h-6"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              </button>
+            </div>
+            <div className="p-6">
+              <DeviceControlPanel
+                preselectedDeviceId={selectedDevice.deviceId}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Device Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-xl font-semibold mb-4 text-gray-900">
+              Add New Device
+            </h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Device ID *
+                </label>
+                <input
+                  type="text"
+                  value={formData.deviceId}
+                  onChange={(e) =>
+                    setFormData({ ...formData, deviceId: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  placeholder="e.g., D-201"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Format: D-{"{Room Number}"} (e.g., D-201 for Room 201)
+                </p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Select Room *
+                </label>
+                <select
+                  value={formData.roomId}
+                  onChange={(e) =>
+                    setFormData({ ...formData, roomId: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                >
+                  <option value="">-- Select a Room --</option>
+                  {rooms.map((room) => (
+                    <option key={room.id} value={room.id}>
+                      Room {room.roomNumber} - {room.station?.name || "N/A"} (
+                      {room.roomType})
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  Choose the room where this device will be installed
+                </p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Status *
+                </label>
+                <select
+                  value={formData.status}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      status: e.target.value as any,
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                >
+                  <option value="ACTIVE">ACTIVE</option>
+                  <option value="INACTIVE">INACTIVE</option>
+                  <option value="MAINTENANCE">MAINTENANCE</option>
+                  <option value="RETIRED">RETIRED</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Total Ports
+                </label>
+                <input
+                  type="number"
+                  value={formData.totalPorts}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      totalPorts: parseInt(e.target.value, 10),
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  min="1"
+                  max="10"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Typically 6 ports per device
+                </p>
+              </div>
+              <div className="flex gap-3 pt-4">
+                <button
+                  onClick={handleCreateDevice}
+                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                >
+                  Create
+                </button>
+                <button
+                  onClick={() => {
+                    setShowCreateModal(false);
+                    resetForm();
+                  }}
+                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Error Modal */}
+      {showErrorModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-xl font-semibold mb-4 text-gray-900">Error</h3>
+            <p className="text-gray-600 mb-6">{errorMessage}</p>
+            <div className="flex justify-end">
+              <button
+                onClick={() => setShowErrorModal(false)}
+                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default DevicesDashboard;

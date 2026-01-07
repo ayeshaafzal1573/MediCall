@@ -57,12 +57,22 @@ model Station {
   @@index([name])
 }
 
+/// RoomType enum for standardized room types based on hospital nomenclature
+enum RoomType {
+  PRIVATE_ROOM      // "Pvt. Room" - Private room with single bed + toilet
+  SEMI_PRIVATE_M    // "S-Pvt Bed-M" - Semi-private bed for male patients
+  SEMI_PRIVATE_F    // "S-Pvt Bed-F" - Semi-private bed for female patients
+  GENERAL_WARD_M    // "GW-M" - General ward for male patients
+  GENERAL_WARD_F    // "GW-F" - General ward for female patients
+  GENERAL_WARD      // "General Ward" - General ward (unspecified)
+}
+
 /// Room represents a patient room within a station
 model Room {
   id          String   @id @default(uuid())
   stationId   String
   roomNumber  String   @db.VarChar(20) // "201", "202", "301", etc.
-  roomType    String   @db.VarChar(50) // "Pvt. Room", "S-Pvt Bed-M", "GW-F", etc.
+  roomType    RoomType // Enum: PRIVATE_ROOM, SEMI_PRIVATE_M, etc.
   displayName String?  @db.VarChar(100) // Custom display name (renamed)
   description String?  @db.VarChar(255)
   isActive    Boolean  @default(true)
@@ -138,6 +148,9 @@ model Device {
   lastDisconnectedAt DateTime?      // Last disconnection time
   ipAddress        String?          @db.VarChar(50) // Device IP address (from status topic)
   
+  // Test Mode (from hardware "m" field: 0=test mode, 1=active mode)
+  testMode         Boolean          @default(false) // false=test (0), true=active (1)
+  
   // MQTT Configuration
   mqttBrokerHost   String?   @db.VarChar(255) // MQTT broker address
   mqttBrokerPort   Int?      // MQTT broker port
@@ -200,6 +213,11 @@ model DevicePort {
   // MQTT Topic
   mqttTopic     String?      @db.VarChar(500) // e.g., "ah/2/NCS/D-201/1/t"
   
+  // Shared Toilet Support (for toilets serving multiple rooms)
+  isShared       Boolean      @default(false) // True if this toilet is shared by multiple rooms
+  servesRooms    String[]     // Array of room IDs this shared toilet serves (e.g., ["room1-id", "room2-id"])
+  sharedToiletId String?      @db.VarChar(50) // Reference to shared toilet portId (T-252, T-001, etc.)
+  
   isActive      Boolean      @default(true)
   notes         String?      @db.Text
   createdAt     DateTime     @default(now())
@@ -261,6 +279,7 @@ model DeviceHeartbeat {
   freeMemory     Int?     // Free memory in bytes
   rssi           Int?     // WiFi signal strength
   ipAddress      String?  @db.VarChar(50) // Device IP address
+  testMode       Boolean  @default(false) // Test mode: false=test (0), true=active (1) from \"m\" field
   mqttTopic      String?  @db.VarChar(500) // e.g., "ah/2/NCS/D-201/s"
   receivedAt     DateTime @default(now())
   metadata       Json?    // Additional heartbeat data
@@ -435,6 +454,7 @@ model User {
   password  String   @db.VarChar(255) // Should be hashed in application
   name      String   @db.VarChar(100)
   role      UserRole
+  shift     String?  @db.VarChar(20) // MORNING, EVENING, NIGHT
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

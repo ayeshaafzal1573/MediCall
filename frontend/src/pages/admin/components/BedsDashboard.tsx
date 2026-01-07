@@ -1,0 +1,786 @@
+import React, { useState, useEffect } from "react";
+import {
+  Bed,
+  Upload,
+  Search,
+  Plus,
+  Edit,
+  Trash2,
+  Download,
+} from "lucide-react";
+import { apiService } from "../../../services/api";
+import * as XLSX from "xlsx";
+
+interface BedPort {
+  id: string;
+  portNumber: number;
+  portId: string;
+  portType: "BED" | "TOILET";
+  displayName?: string;
+  mqttTopic?: string;
+  isActive: boolean;
+  notes?: string;
+  deviceId: string;
+  device?: {
+    deviceId: string;
+    room?: {
+      roomNumber: string;
+      station?: {
+        name: string;
+        floor?: {
+          name: string;
+        };
+      };
+    };
+  };
+}
+
+const BedsDashboard: React.FC = () => {
+  const [beds, setBeds] = useState<BedPort[]>([]);
+  const [stations, setStations] = useState<any[]>([]);
+  const [rooms, setRooms] = useState<any[]>([]);
+  const [devices, setDevices] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showErrorModal, setShowErrorModal] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [selectedBed, setSelectedBed] = useState<BedPort | null>(null);
+  const [bedToDelete, setBedToDelete] = useState<string | null>(null);
+  const [selectedStationId, setSelectedStationId] = useState("");
+  const [selectedRoomId, setSelectedRoomId] = useState("");
+  const [formData, setFormData] = useState({
+    deviceId: "",
+    portNumber: 1,
+    portId: "",
+    portType: "BED" as "BED" | "TOILET",
+    displayName: "",
+    mqttTopic: "",
+    isActive: true,
+    notes: "",
+  });
+
+  useEffect(() => {
+    fetchBeds();
+    fetchStations();
+    fetchRooms();
+    fetchDevices();
+  }, []);
+
+  const showError = (message: string) => {
+    setErrorMessage(message);
+    setShowErrorModal(true);
+  };
+
+  const fetchBeds = async () => {
+    try {
+      setLoading(true);
+      const response = await apiService.getBeds();
+      setBeds(response.beds);
+    } catch (error) {
+      console.error("Error fetching beds:", error);
+      showError("Failed to fetch beds");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchStations = async () => {
+    try {
+      const response = await apiService.getStations();
+      setStations(response.stations);
+    } catch (error) {
+      console.error("Error fetching stations:", error);
+    }
+  };
+
+  const fetchRooms = async () => {
+    try {
+      const response = await apiService.getRooms();
+      setRooms(response.rooms);
+    } catch (error) {
+      console.error("Error fetching rooms:", error);
+    }
+  };
+
+  const fetchDevices = async () => {
+    try {
+      const response = await apiService.getDevices();
+      setDevices(response.devices);
+    } catch (error) {
+      console.error("Error fetching devices:", error);
+    }
+  };
+
+  const handleCreateBed = async () => {
+    try {
+      if (!formData.deviceId || !formData.portType) {
+        showError("Please fill in all required fields (Device and Port Type)");
+        return;
+      }
+
+      // Remove empty string fields so backend can auto-generate them
+      const bedData: any = {
+        deviceId: formData.deviceId,
+        portType: formData.portType,
+        isActive: formData.isActive,
+      };
+
+      // Only include optional fields if they have values
+      if (formData.portNumber && formData.portNumber > 0) {
+        bedData.portNumber = formData.portNumber;
+      }
+      if (formData.portId && formData.portId.trim()) {
+        bedData.portId = formData.portId;
+      }
+      if (formData.displayName && formData.displayName.trim()) {
+        bedData.displayName = formData.displayName;
+      }
+      if (formData.mqttTopic && formData.mqttTopic.trim()) {
+        bedData.mqttTopic = formData.mqttTopic;
+      }
+      if (formData.notes && formData.notes.trim()) {
+        bedData.notes = formData.notes;
+      }
+
+      await apiService.createBed(bedData);
+      setShowCreateModal(false);
+      resetForm();
+      setSelectedStationId("");
+      setSelectedRoomId("");
+      fetchBeds();
+    } catch (error: any) {
+      console.error("Error creating bed:", error);
+      showError(error.message || "Failed to create bed");
+    }
+  };
+
+  const handleUpdateBed = async () => {
+    if (!selectedBed) return;
+    try {
+      const updateData = {
+        portType: formData.portType,
+        displayName: formData.displayName,
+        mqttTopic: formData.mqttTopic,
+        isActive: formData.isActive,
+        notes: formData.notes,
+      };
+
+      await apiService.updateBed(selectedBed.id, updateData);
+      setShowEditModal(false);
+      setSelectedBed(null);
+      resetForm();
+      fetchBeds();
+    } catch (error: any) {
+      console.error("Error updating bed:", error);
+      showError(error.message || "Failed to update bed");
+    }
+  };
+
+  const handleDeleteBed = async (bedId: string) => {
+    setBedToDelete(bedId);
+    setShowDeleteModal(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!bedToDelete) return;
+    try {
+      await apiService.deleteBed(bedToDelete);
+      setShowDeleteModal(false);
+      setBedToDelete(null);
+      fetchBeds();
+    } catch (error: any) {
+      console.error("Error deleting bed:", error);
+      showError(error.message || "Failed to delete bed");
+    }
+  };
+
+  const openEditModal = (bed: BedPort) => {
+    setSelectedBed(bed);
+    setFormData({
+      deviceId: bed.deviceId,
+      portNumber: bed.portNumber,
+      portId: bed.portId,
+      portType: bed.portType,
+      displayName: bed.displayName || "",
+      mqttTopic: bed.mqttTopic || "",
+      isActive: bed.isActive,
+      notes: bed.notes || "",
+    });
+    setShowEditModal(true);
+  };
+
+  const resetForm = () => {
+    setFormData({
+      deviceId: "",
+      portNumber: 1,
+      portId: "",
+      portType: "BED",
+      displayName: "",
+      mqttTopic: "",
+      isActive: true,
+      notes: "",
+    });
+  };
+
+  const handleImportExcel = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".xlsx,.xls";
+    input.onchange = async (e: any) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      try {
+        const data = await file.arrayBuffer();
+        const workbook = XLSX.read(data);
+        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+        // Map Excel data to bed format
+        const bedsToImport = jsonData.map((row: any) => ({
+          deviceId: row.DeviceId || row.deviceId,
+          portNumber: parseInt(row.PortNumber || row.portNumber, 10),
+          portId: row.PortId || row.portId,
+          portType: (row.PortType || row.portType || "BED") as "BED" | "TOILET",
+          displayName: row.DisplayName || row.displayName || "",
+          mqttTopic: row.MqttTopic || row.mqttTopic || "",
+          isActive: row.IsActive !== undefined ? row.IsActive : true,
+          notes: row.Notes || row.notes || "",
+        }));
+
+        if (bedsToImport.length === 0) {
+          alert("No valid data found in Excel file");
+          return;
+        }
+
+        await apiService.bulkCreateBeds(bedsToImport);
+        alert(`Successfully imported ${bedsToImport.length} bed(s)`);
+        fetchBeds();
+      } catch (error: any) {
+        console.error("Error importing Excel:", error);
+        alert("Failed to import Excel file. Please check the format.");
+      }
+    };
+    input.click();
+  };
+
+  const handleExportExcel = () => {
+    const dataToExport = beds.map((bed) => ({
+      DeviceId: bed.deviceId,
+      DeviceName: bed.device?.deviceId || "",
+      RoomNumber: bed.device?.room?.roomNumber || "",
+      StationName: bed.device?.room?.station?.name || "",
+      FloorName: bed.device?.room?.station?.floor?.name || "",
+      PortNumber: bed.portNumber,
+      PortId: bed.portId,
+      PortType: bed.portType,
+      DisplayName: bed.displayName || "",
+      MqttTopic: bed.mqttTopic || "",
+      Notes: bed.notes || "",
+      IsActive: bed.isActive,
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Beds");
+    XLSX.writeFile(
+      workbook,
+      `beds_${new Date().toISOString().split("T")[0]}.xlsx`
+    );
+  };
+
+  const filteredBeds = beds.filter(
+    (bed) =>
+      bed.portId.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      bed.portType.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      bed.displayName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      bed.device?.deviceId.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      bed.device?.room?.roomNumber
+        .toLowerCase()
+        .includes(searchQuery.toLowerCase())
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white rounded-lg shadow">
+        <div className="p-6 border-b border-gray-200">
+          <div className="flex justify-between items-start mb-6">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">
+                Beds Management
+              </h2>
+              <p className="text-sm text-gray-600">
+                Manage bed and toilet port assignments for each device
+              </p>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowCreateModal(true)}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Add New Bed
+              </button>
+              <button
+                onClick={handleExportExcel}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                Export Excel
+              </button>
+              <button
+                onClick={handleImportExcel}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <Upload className="w-4 h-4" />
+                Import Excel
+              </button>
+            </div>
+          </div>
+
+          {/* Search Bar */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Search beds by port ID, type, device, or room..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent"
+            />
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="p-12 text-center">
+            <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading beds...</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Port ID
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Port #
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Type
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Display Name
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Device
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Room/Station
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {filteredBeds.map((bed) => (
+                  <tr key={bed.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-sm font-medium text-gray-900">
+                        {bed.portId}
+                      </div>
+                      {bed.mqttTopic && (
+                        <div className="text-xs text-gray-500">
+                          {bed.mqttTopic}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {bed.portNumber}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span
+                        className={`px-2 py-1 text-xs font-medium rounded-full ${
+                          bed.portType === "BED"
+                            ? "bg-blue-100 text-blue-800"
+                            : "bg-purple-100 text-purple-800"
+                        }`}
+                      >
+                        {bed.portType}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {bed.displayName || "-"}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {bed.device?.deviceId || "N/A"}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {bed.device?.room?.roomNumber || "N/A"}
+                      {bed.device?.room?.station && (
+                        <div className="text-xs text-gray-400">
+                          {bed.device.room.station.name}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span
+                        className={`px-2 py-1 text-xs font-medium rounded-full ${
+                          bed.isActive
+                            ? "bg-green-100 text-green-800"
+                            : "bg-red-100 text-red-800"
+                        }`}
+                      >
+                        {bed.isActive ? "Active" : "Inactive"}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => openEditModal(bed)}
+                          className="text-blue-600 hover:text-blue-900 cursor-pointer"
+                          title="Edit"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteBed(bed.id)}
+                          className="text-red-600 hover:text-red-900 cursor-pointer"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            {filteredBeds.length === 0 && (
+              <div className="p-12 text-center text-gray-500">
+                No beds found matching your search.
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Create Bed Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <h3 className="text-xl font-semibold mb-4">Add New Bed/Port</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Station (Optional - For Reference)
+                </label>
+                <select
+                  value={selectedStationId}
+                  onChange={(e) => {
+                    setSelectedStationId(e.target.value);
+                    setSelectedRoomId(""); // Reset room when station changes
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                >
+                  <option value="">Select Station</option>
+                  {stations.map((station) => (
+                    <option key={station.id} value={station.id}>
+                      {station.name} - Floor{" "}
+                      {station.floor?.floorNumber || "N/A"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Room (Optional - For Reference)
+                </label>
+                <select
+                  value={selectedRoomId}
+                  onChange={(e) => setSelectedRoomId(e.target.value)}
+                  disabled={!selectedStationId}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
+                >
+                  <option value="">Select Room</option>
+                  {rooms
+                    .filter((room) => room.stationId === selectedStationId)
+                    .map((room) => (
+                      <option key={room.id} value={room.id}>
+                        Room {room.roomNumber} - {room.roomType}
+                      </option>
+                    ))}
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  Select a station first to see available rooms
+                </p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Device *
+                </label>
+                <select
+                  value={formData.deviceId}
+                  onChange={(e) =>
+                    setFormData({ ...formData, deviceId: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                >
+                  <option value="">Select Device</option>
+                  {devices.map((device) => (
+                    <option key={device.id} value={device.id}>
+                      {device.deviceId} - Room{" "}
+                      {device.room?.roomNumber || "N/A"}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  Select the device for this bed/port
+                </p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Port Number (Optional - Auto-assigned if empty)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  value={formData.portNumber}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      portNumber: parseInt(e.target.value, 10),
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Port 1 for bed, Port 2+ for toilets. Leave empty for
+                  auto-assignment.
+                </p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Port Type *
+                </label>
+                <select
+                  value={formData.portType}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      portType: e.target.value as "BED" | "TOILET",
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                >
+                  <option value="BED">BED</option>
+                  <option value="TOILET">TOILET</option>
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  Port ID will be auto-generated (B-{"{room}"} or T-{"{room}"})
+                </p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Display Name
+                </label>
+                <input
+                  type="text"
+                  value={formData.displayName}
+                  onChange={(e) =>
+                    setFormData({ ...formData, displayName: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  placeholder="e.g., Bed 1, Main Toilet"
+                />
+              </div>
+              <div className="flex items-center">
+                <input
+                  type="checkbox"
+                  id="isActive"
+                  checked={formData.isActive}
+                  onChange={(e) =>
+                    setFormData({ ...formData, isActive: e.target.checked })
+                  }
+                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                />
+                <label
+                  htmlFor="isActive"
+                  className="ml-2 text-sm text-gray-700"
+                >
+                  Active
+                </label>
+              </div>
+              <div className="flex gap-3 pt-4">
+                <button
+                  onClick={handleCreateBed}
+                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                >
+                  Create
+                </button>
+                <button
+                  onClick={() => {
+                    setShowCreateModal(false);
+                    resetForm();
+                  }}
+                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Bed Modal */}
+      {showEditModal && selectedBed && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <h3 className="text-xl font-semibold mb-4">Edit Bed/Port</h3>
+            <div className="space-y-4">
+              <div className="bg-gray-50 p-3 rounded-lg">
+                <p className="text-sm text-gray-600">
+                  Port Number:{" "}
+                  <span className="font-medium">{selectedBed.portNumber}</span>
+                </p>
+                <p className="text-sm text-gray-600">
+                  Port ID:{" "}
+                  <span className="font-medium">{selectedBed.portId}</span>
+                </p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Port Type *
+                </label>
+                <select
+                  value={formData.portType}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      portType: e.target.value as "BED" | "TOILET",
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                >
+                  <option value="BED">BED</option>
+                  <option value="TOILET">TOILET</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Display Name
+                </label>
+                <input
+                  type="text"
+                  value={formData.displayName}
+                  onChange={(e) =>
+                    setFormData({ ...formData, displayName: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                />
+              </div>
+              <div className="flex items-center">
+                <input
+                  type="checkbox"
+                  id="isActiveEdit"
+                  checked={formData.isActive}
+                  onChange={(e) =>
+                    setFormData({ ...formData, isActive: e.target.checked })
+                  }
+                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                />
+                <label
+                  htmlFor="isActiveEdit"
+                  className="ml-2 text-sm text-gray-700"
+                >
+                  Active
+                </label>
+              </div>
+              <div className="flex gap-3 pt-4">
+                <button
+                  onClick={handleUpdateBed}
+                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                >
+                  Update
+                </button>
+                <button
+                  onClick={() => {
+                    setShowEditModal(false);
+                    setSelectedBed(null);
+                    resetForm();
+                  }}
+                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-xl font-semibold mb-4 text-gray-900">
+              Delete Bed?
+            </h3>
+            <p className="text-gray-600 mb-6">
+              Are you sure you want to delete this bed? This action cannot be
+              undone.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={confirmDelete}
+                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+              >
+                Yes
+              </button>
+              <button
+                onClick={() => {
+                  setShowDeleteModal(false);
+                  setBedToDelete(null);
+                }}
+                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+              >
+                No
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Error Modal */}
+      {showErrorModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-xl font-semibold mb-4 text-gray-900">Error</h3>
+            <p className="text-gray-600 mb-6">{errorMessage}</p>
+            <div className="flex justify-end">
+              <button
+                onClick={() => setShowErrorModal(false)}
+                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default BedsDashboard;

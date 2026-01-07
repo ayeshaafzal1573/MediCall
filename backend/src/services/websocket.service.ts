@@ -1,5 +1,5 @@
-import { WebSocket } from '@fastify/websocket';
-import { EventEmitter } from 'events';
+import { WebSocket } from "@fastify/websocket";
+import { EventEmitter } from "events";
 
 interface WebSocketConnection {
   socket: WebSocket;
@@ -15,39 +15,43 @@ class WebSocketService extends EventEmitter {
   handleConnection(connection: { socket: WebSocket }, req: any) {
     const connectionId = `conn_${++this.connectionCounter}_${Date.now()}`;
     const socket = connection.socket;
-    
-    console.log(`🔌 New WebSocket connection: ${connectionId}`);
+
+    // console.log(`🔌 New WebSocket connection: ${connectionId}`);
 
     this.connections.set(connectionId, {
       socket: socket,
     });
 
     // Send welcome message
-    socket.send(JSON.stringify({
-      type: 'CONNECTED',
-      connectionId,
-      timestamp: new Date().toISOString(),
-    }));
+    socket.send(
+      JSON.stringify({
+        type: "CONNECTED",
+        connectionId,
+        timestamp: new Date().toISOString(),
+      })
+    );
 
-    socket.on('message', (message: Buffer) => {
+    socket.on("message", (message: Buffer) => {
       try {
         const data = JSON.parse(message.toString());
         this.handleMessage(connectionId, data);
       } catch (error) {
-        console.error('❌ Error parsing WebSocket message:', error);
-        socket.send(JSON.stringify({
-          type: 'ERROR',
-          message: 'Invalid message format',
-        }));
+        console.error("❌ Error parsing WebSocket message:", error);
+        socket.send(
+          JSON.stringify({
+            type: "ERROR",
+            message: "Invalid message format",
+          })
+        );
       }
     });
 
-    socket.on('close', () => {
-      console.log(`🔌 WebSocket connection closed: ${connectionId}`);
+    socket.on("close", () => {
+      // console.log(`🔌 WebSocket connection closed: ${connectionId}`);
       this.connections.delete(connectionId);
     });
 
-    socket.on('error', (error) => {
+    socket.on("error", (error) => {
       console.error(`❌ WebSocket error for ${connectionId}:`, error);
       this.connections.delete(connectionId);
     });
@@ -58,22 +62,26 @@ class WebSocketService extends EventEmitter {
     if (!connection) return;
 
     switch (data.type) {
-      case 'AUTH':
+      case "AUTH":
         // Handle authentication
         connection.userId = data.userId;
         connection.role = data.role;
         connection.stations = data.stations || [];
-        connection.socket.send(JSON.stringify({
-          type: 'AUTH_SUCCESS',
-          timestamp: new Date().toISOString(),
-        }));
+        connection.socket.send(
+          JSON.stringify({
+            type: "AUTH_SUCCESS",
+            timestamp: new Date().toISOString(),
+          })
+        );
         break;
 
-      case 'PING':
-        connection.socket.send(JSON.stringify({
-          type: 'PONG',
-          timestamp: new Date().toISOString(),
-        }));
+      case "PING":
+        connection.socket.send(
+          JSON.stringify({
+            type: "PONG",
+            timestamp: new Date().toISOString(),
+          })
+        );
         break;
 
       default:
@@ -90,7 +98,8 @@ class WebSocketService extends EventEmitter {
 
     this.connections.forEach((connection, connectionId) => {
       try {
-        if (connection.socket.readyState === 1) { // OPEN
+        if (connection.socket.readyState === 1) {
+          // OPEN
           connection.socket.send(messageStr);
           sentCount++;
         }
@@ -100,7 +109,7 @@ class WebSocketService extends EventEmitter {
     });
 
     if (sentCount > 0) {
-      console.log(`📡 Broadcasted to ${sentCount} client(s)`);
+      // console.log(`📡 Broadcasted to ${sentCount} client(s)`);
     }
   }
 
@@ -159,11 +168,16 @@ class WebSocketService extends EventEmitter {
 
     this.connections.forEach((connection, connectionId) => {
       // Check if user has access to any of the stations
-      const hasAccess = connection.stations?.some(stationId => 
-        stationIds.includes(stationId)
-      ) || false;
+      const hasAccess =
+        connection.stations?.some((stationId) =>
+          stationIds.includes(stationId)
+        ) || false;
 
-      if (hasAccess || connection.role === 'ADMIN' || connection.role === 'MANAGER') {
+      if (
+        hasAccess ||
+        connection.role === "ADMIN" ||
+        connection.role === "MANAGER"
+      ) {
         try {
           if (connection.socket.readyState === 1) {
             connection.socket.send(messageStr);
@@ -187,4 +201,3 @@ class WebSocketService extends EventEmitter {
 }
 
 export const websocketService = new WebSocketService();
-

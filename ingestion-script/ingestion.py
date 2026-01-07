@@ -145,9 +145,9 @@ class DatabaseManager:
                 # Create device (assigned to first available room - can be reassigned later via admin panel)
                 cur.execute("""
                     INSERT INTO devices (id, "deviceId", "roomId", "totalPorts", status, "connectionStatus", 
-                                       "mqttTopicPrefix", "firmwareVersion", "ipAddress", "createdAt", "updatedAt")
-                    VALUES (gen_random_uuid(), %s, %s, 6, 'ACTIVE', 'ONLINE', 'ah/2/NCS', '1.4.1', %s, NOW(), NOW())
-                    RETURNING id, "deviceId", "roomId", "connectionStatus", "ipAddress"
+                                       "mqttTopicPrefix", "firmwareVersion", "ipAddress", "testMode", "createdAt", "updatedAt")
+                    VALUES (gen_random_uuid(), %s, %s, 6, 'ACTIVE', 'ONLINE', 'ah/2/NCS', 'V1.4.2', %s, false, NOW(), NOW())
+                    RETURNING id, "deviceId", "roomId", "connectionStatus", "ipAddress", "testMode"
                 """, (device_id, room['id'], ip_address))
                 
                 device = cur.fetchone()
@@ -184,9 +184,10 @@ class DatabaseManager:
         device_id: str,
         connection_status: str,
         ip_address: Optional[str] = None,
-        ntp_synced: bool = False
+        ntp_synced: bool = False,
+        test_mode: bool = False
     ):
-        """Update device connection status and IP"""
+        """Update device connection status, IP, and test mode"""
         conn = self.get_connection()
         try:
             with conn.cursor() as cur:
@@ -198,11 +199,12 @@ class DatabaseManager:
                         "lastConnectedAt" = CASE WHEN %s = 'ONLINE' THEN NOW() ELSE "lastConnectedAt" END,
                         "lastDisconnectedAt" = CASE WHEN %s = 'OFFLINE' THEN NOW() ELSE "lastDisconnectedAt" END,
                         "ipAddress" = COALESCE(%s, "ipAddress"),
+                        "testMode" = %s,
                         "timeSyncedAt" = CASE WHEN %s THEN NOW() ELSE "timeSyncedAt" END,
                         "updatedAt" = NOW()
                     WHERE "deviceId" = %s
                     """,
-                    (connection_status, connection_status, connection_status, connection_status, ip_address, ntp_synced, device_id)
+                    (connection_status, connection_status, connection_status, connection_status, ip_address, test_mode, ntp_synced, device_id)
                 )
                 conn.commit()
         except Exception as e:
@@ -217,6 +219,7 @@ class DatabaseManager:
         connection_status: str,
         ip_address: Optional[str],
         ntp_synced: bool,
+        test_mode: bool,
         metadata: Dict
     ):
         """Create device heartbeat record"""
@@ -227,8 +230,8 @@ class DatabaseManager:
                     """
                     INSERT INTO device_heartbeats 
                     (id, "deviceId", "connectionStatus", "wifiConnected", "mqttConnected", 
-                     "ntpSynced", "apModeActive", "ipAddress", "mqttTopic", "receivedAt", "metadata")
-                    VALUES (gen_random_uuid(), %s, %s, %s, %s, %s, %s, %s, %s, NOW(), %s)
+                     "ntpSynced", "apModeActive", "ipAddress", "testMode", "mqttTopic", "receivedAt", "metadata")
+                    VALUES (gen_random_uuid(), %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(), %s)
                     """,
                     (
                         device_db_id,
@@ -238,6 +241,7 @@ class DatabaseManager:
                         ntp_synced,
                         False,
                         ip_address,
+                        test_mode,
                         metadata.get('topic', ''),
                         json.dumps(metadata)
                     )
@@ -729,22 +733,30 @@ class MQTTIngestionService:
             if not device:
                 return
         
-        # Parse payload: {ip, rs, ab, at, ntp}
+        # Parse payload: {ip, rs, ab, at, ntp, m}
         ip_address = data.get('ip')
         ntp_synced = data.get('ntp') == 1
+        test_mode_value = data.get('m', 0)  # Extract "m" field (default 0=test)
+        test_mode = test_mode_value == 1  # Convert to boolean (0=test/false, 1=active/true)
         
-        # Update device status
-        self.db.update_device_status(device_id, 'ONLINE', ip_address, ntp_synced)
+        # Log test mode changes for debugging
+        if 'm' in data:
+            mode_str = "ACTIVE" if test_mode else "TEST"
+            logger.debug(f"Device {device_id} test mode: {mode_str} (m={test_mode_value})")
+        
+        # Update device status with test mode
+        self.db.update_device_status(device_id, 'ONLINE', ip_address, ntp_synced, test_mode)
         
         # Record heartbeat
         self.heartbeat_monitor.record_heartbeat(device_id, ip_address)
         
-        # Create heartbeat record
+        # Create heartbeat record with test mode
         metadata = {
             'topic': topic,
             'relayStatus': data.get('rs'),
             'activeBedsCount': data.get('ab'),
             'activeToiletsCount': data.get('at'),
+            'testMode': test_mode,
             **data
         }
         self.db.create_heartbeat_record(
@@ -752,6 +764,7 @@ class MQTTIngestionService:
             'ONLINE',
             ip_address,
             ntp_synced,
+            test_mode,
             metadata
         )
         

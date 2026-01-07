@@ -1,5 +1,5 @@
-import { prisma } from '../server';
-import { heartbeatMonitorService } from './heartbeat-monitor.service';
+import { prisma } from "../server";
+import { heartbeatMonitorService } from "./heartbeat-monitor.service";
 
 interface HTTPFallbackResult {
   success: boolean;
@@ -17,22 +17,26 @@ class HTTPFallbackService {
 
   async initialize() {
     if (this.isInitialized) {
-      console.log('⚠️  HTTP fallback service already initialized');
       return;
     }
 
     // Listen for device offline events from heartbeat monitor
-    heartbeatMonitorService.on('device-offline', async (data: { deviceId: string; timestamp: Date }) => {
-      await this.startOfflineMonitoring(data.deviceId);
-    });
+    heartbeatMonitorService.on(
+      "device-offline",
+      async (data: { deviceId: string; timestamp: Date }) => {
+        await this.startOfflineMonitoring(data.deviceId);
+      }
+    );
 
     // Listen for device coming back online
-    heartbeatMonitorService.on('device-online', async (data: { deviceId: string; timestamp: Date }) => {
-      await this.stopOfflineMonitoring(data.deviceId);
-    });
+    heartbeatMonitorService.on(
+      "device-online",
+      async (data: { deviceId: string; timestamp: Date }) => {
+        await this.stopOfflineMonitoring(data.deviceId);
+      }
+    );
 
     this.isInitialized = true;
-    console.log('✅ HTTP fallback service initialized');
   }
 
   /**
@@ -52,7 +56,7 @@ class HTTPFallbackService {
       });
 
       // Only continue if device is still offline
-      if (device && device.connectionStatus === 'OFFLINE') {
+      if (device && device.connectionStatus === "OFFLINE") {
         await this.handleDeviceOffline(deviceId);
       } else {
         // Device came back online, stop monitoring
@@ -61,7 +65,6 @@ class HTTPFallbackService {
     }, this.FALLBACK_INTERVAL_MS);
 
     this.offlineDevices.set(deviceId, interval);
-    console.log(`🔄 Started periodic HTTP fallback for device ${deviceId}`);
   }
 
   /**
@@ -72,7 +75,6 @@ class HTTPFallbackService {
     if (interval) {
       clearInterval(interval);
       this.offlineDevices.delete(deviceId);
-      console.log(`✅ Stopped HTTP fallback monitoring for device ${deviceId}`);
     }
   }
 
@@ -86,17 +88,17 @@ class HTTPFallbackService {
         include: {
           ports: {
             where: { isActive: true },
-            orderBy: { portNumber: 'asc' },
+            orderBy: { portNumber: "asc" },
           },
         },
       });
 
       if (!device || !device.ipAddress) {
-        console.warn(`⚠️  Device ${deviceId} has no IP address, cannot fetch via HTTP`);
+        console.warn(
+          `⚠️  Device ${deviceId} has no IP address, cannot fetch via HTTP`
+        );
         return;
       }
-
-      console.log(`🔄 Device ${deviceId} offline, fetching data via HTTP from ${device.ipAddress}`);
 
       // Fetch data for all units (1-6) as per firmware specification
       // Device has 6 units regardless of port configuration
@@ -123,13 +125,16 @@ class HTTPFallbackService {
 
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), this.REQUEST_TIMEOUT_MS);
+      const timeoutId = setTimeout(
+        () => controller.abort(),
+        this.REQUEST_TIMEOUT_MS
+      );
 
       const response = await fetch(url, {
-        method: 'GET',
+        method: "GET",
         signal: controller.signal,
         headers: {
-          'Accept': 'text/csv',
+          Accept: "text/csv",
         },
       });
 
@@ -146,8 +151,6 @@ class HTTPFallbackService {
         // Process the latest entry
         const latestEntry = parsedData[parsedData.length - 1];
         await this.processUnitData(deviceId, unitId, latestEntry);
-
-        console.log(`✅ Fetched unit ${unitId} data from ${deviceId} via HTTP`);
       }
 
       return {
@@ -157,11 +160,15 @@ class HTTPFallbackService {
         data: parsedData,
       };
     } catch (error: any) {
-      const errorMessage = error.name === 'AbortError' 
-        ? 'Request timeout' 
-        : error.message || 'Unknown error';
+      const errorMessage =
+        error.name === "AbortError"
+          ? "Request timeout"
+          : error.message || "Unknown error";
 
-      console.error(`❌ Error fetching unit ${unitId} data from ${deviceId}:`, errorMessage);
+      console.error(
+        `❌ Error fetching unit ${unitId} data from ${deviceId}:`,
+        errorMessage
+      );
 
       return {
         success: false,
@@ -176,19 +183,21 @@ class HTTPFallbackService {
    * Parse CSV data from device
    * Format: Timestamp,Status (e.g., "1708500000,1" for Call, "1708500100,0" for Reset)
    */
-  private parseCSVData(csvData: string): Array<{ timestamp: number; status: number }> | null {
+  private parseCSVData(
+    csvData: string
+  ): Array<{ timestamp: number; status: number }> | null {
     if (!csvData || csvData.trim().length === 0) {
       return null;
     }
 
-    const lines = csvData.trim().split('\n');
+    const lines = csvData.trim().split("\n");
     const parsed: Array<{ timestamp: number; status: number }> = [];
 
     for (const line of lines) {
       const trimmed = line.trim();
       if (!trimmed) continue;
 
-      const parts = trimmed.split(',');
+      const parts = trimmed.split(",");
       if (parts.length >= 2) {
         const timestamp = parseInt(parts[0], 10);
         const status = parseInt(parts[1], 10);
@@ -246,44 +255,47 @@ class HTTPFallbackService {
         const existingCall = await prisma.callEvent.findFirst({
           where: {
             portId: port.id,
-            eventType: 'CALL',
-            status: { in: ['PENDING', 'IN_PROGRESS'] },
+            eventType: "CALL",
+            status: { in: ["PENDING", "IN_PROGRESS"] },
           },
-          orderBy: { timestamp: 'desc' },
+          orderBy: { timestamp: "desc" },
         });
 
         if (!existingCall) {
           // Create new call event
-          const priority = port.portType === 'BED' ? 'NORMAL' : 'HIGH';
+          const priority = port.portType === "BED" ? "NORMAL" : "HIGH";
           const shift = this.getCurrentShift();
 
           await prisma.callEvent.create({
             data: {
-              eventType: 'CALL',
+              eventType: "CALL",
               portId: port.id,
               deviceId: device.id,
               roomId: device.roomId,
               stationId: device.room.stationId,
               shift,
               priority,
-              status: 'PENDING',
+              status: "PENDING",
               timestamp: eventTimestamp,
               wasOffline: true,
-              syncStatus: 'SYNCED',
+              syncStatus: "SYNCED",
               syncedAt: new Date(),
             },
           });
         }
       }
     } catch (error) {
-      console.error(`❌ Error processing unit data for ${deviceId} unit ${unitId}:`, error);
+      console.error(
+        `❌ Error processing unit data for ${deviceId} unit ${unitId}:`,
+        error
+      );
     }
   }
 
   /**
    * Get current shift based on system time
    */
-  private getCurrentShift(): 'MORNING' | 'EVENING' | 'NIGHT' {
+  private getCurrentShift(): "MORNING" | "EVENING" | "NIGHT" {
     const now = new Date();
     const hour = now.getHours();
     const minute = now.getMinutes();
@@ -294,11 +306,11 @@ class HTTPFallbackService {
     const nightStart = 20 * 60 + 30; // 20:30
 
     if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
-      return 'MORNING';
+      return "MORNING";
     } else if (currentMinutes >= eveningStart && currentMinutes < nightStart) {
-      return 'EVENING';
+      return "EVENING";
     } else {
-      return 'NIGHT';
+      return "NIGHT";
     }
   }
 
@@ -310,7 +322,6 @@ class HTTPFallbackService {
       clearInterval(interval);
     }
     this.offlineDevices.clear();
-    console.log('🔌 HTTP fallback service shut down');
   }
 
   /**
@@ -323,24 +334,30 @@ class HTTPFallbackService {
         include: {
           ports: {
             where: { isActive: true },
-            orderBy: { portNumber: 'asc' },
+            orderBy: { portNumber: "asc" },
           },
         },
       });
 
       if (!device || !device.ipAddress) {
-        return [{
-          success: false,
-          deviceId,
-          error: 'Device not found or has no IP address',
-        }];
+        return [
+          {
+            success: false,
+            deviceId,
+            error: "Device not found or has no IP address",
+          },
+        ];
       }
 
       const results: HTTPFallbackResult[] = [];
 
       for (const port of device.ports) {
         if (port.portNumber >= 1 && port.portNumber <= 6) {
-          const result = await this.fetchUnitData(deviceId, device.ipAddress, port.portNumber);
+          const result = await this.fetchUnitData(
+            deviceId,
+            device.ipAddress,
+            port.portNumber
+          );
           results.push(result);
           await new Promise((resolve) => setTimeout(resolve, 200));
         }
@@ -348,14 +365,15 @@ class HTTPFallbackService {
 
       return results;
     } catch (error: any) {
-      return [{
-        success: false,
-        deviceId,
-        error: error.message || 'Unknown error',
-      }];
+      return [
+        {
+          success: false,
+          deviceId,
+          error: error.message || "Unknown error",
+        },
+      ];
     }
   }
 }
 
 export const httpFallbackService = new HTTPFallbackService();
-
