@@ -186,15 +186,38 @@ const BedsDashboard: React.FC = () => {
   const handleUpdateBed = async () => {
     if (!selectedBed) return;
     try {
-      const updateData = {
-        portType: formData.portType,
-        displayName: formData.displayName,
-        mqttTopic: formData.mqttTopic,
-        isActive: formData.isActive,
-        notes: formData.notes,
-      };
+      if (!selectedStationId) {
+        showError("Please select a station");
+        return;
+      }
+      if (!selectedRoomId) {
+        showError("Please select a room");
+        return;
+      }
+      if (!formData.deviceId || !formData.portType) {
+        showError("Please fill in all required fields");
+        return;
+      }
+      if (!formData.portNumber || formData.portNumber <= 0) {
+        showError("Please enter a valid port number");
+        return;
+      }
 
-      await apiService.updateBed(selectedBed.id, updateData);
+      // Check if port is already assigned to this device (excluding current bed)
+      const existingBed = beds.find(
+        (bed) =>
+          bed.id !== selectedBed.id &&
+          bed.deviceId === formData.deviceId &&
+          bed.portNumber === formData.portNumber
+      );
+      if (existingBed) {
+        showError(
+          `Port ${formData.portNumber} is already assigned to this device (${existingBed.portId})`
+        );
+        return;
+      }
+
+      await apiService.updateBed(selectedBed.id, formData);
       setShowEditModal(false);
       setSelectedBed(null);
       resetForm();
@@ -225,6 +248,12 @@ const BedsDashboard: React.FC = () => {
 
   const openEditModal = (bed: BedPort) => {
     setSelectedBed(bed);
+    // Set station and room based on device's room relationship
+    const deviceRoom = devices.find((d) => d.id === bed.deviceId)?.room;
+    if (deviceRoom) {
+      setSelectedStationId(deviceRoom.stationId || "");
+      setSelectedRoomId(deviceRoom.id || "");
+    }
     setFormData({
       deviceId: bed.deviceId,
       portNumber: bed.portNumber,
@@ -700,14 +729,95 @@ const BedsDashboard: React.FC = () => {
               </button>
             </div>
             <div className="space-y-3">
-              <div className="bg-gray-50 p-3 rounded-lg">
-                <p className="text-xs text-gray-600">
-                  Port Number:{" "}
-                  <span className="font-medium">{selectedBed.portNumber}</span>
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">
+                  Station *
+                </label>
+                <select
+                  value={selectedStationId}
+                  onChange={(e) => {
+                    setSelectedStationId(e.target.value);
+                    setSelectedRoomId(""); // Reset room when station changes
+                    setFormData({ ...formData, deviceId: "" }); // Reset device
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                >
+                  <option value="">Select Station</option>
+                  {stations.map((station) => (
+                    <option key={station.id} value={station.id}>
+                      {station.name} - Floor{" "}
+                      {station.floor?.floorNumber || "N/A"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">
+                  Room *
+                </label>
+                <select
+                  value={selectedRoomId}
+                  onChange={(e) => {
+                    setSelectedRoomId(e.target.value);
+                    setFormData({ ...formData, deviceId: "" }); // Reset device when room changes
+                  }}
+                  disabled={!selectedStationId}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
+                >
+                  <option value="">Select Room</option>
+                  {rooms
+                    .filter((room) => room.stationId === selectedStationId)
+                    .map((room) => (
+                      <option key={room.id} value={room.id}>
+                        Room {room.roomNumber} - {room.roomType}
+                      </option>
+                    ))}
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  Select a station first to see available rooms
                 </p>
-                <p className="text-xs text-gray-600">
-                  Port ID:{" "}
-                  <span className="font-medium">{selectedBed.portId}</span>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">
+                  Device *
+                </label>
+                <select
+                  value={formData.deviceId}
+                  onChange={(e) =>
+                    setFormData({ ...formData, deviceId: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                >
+                  <option value="">Select Device</option>
+                  {devices.map((device) => (
+                    <option key={device.id} value={device.id}>
+                      {device.deviceId} - Room{" "}
+                      {device.room?.roomNumber || "N/A"}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  Select the device for this bed
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">
+                  Port Number *
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  value={formData.portNumber}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      portNumber: parseInt(e.target.value) || 1,
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Port 1 for bed, Port 2+ for toilets
                 </p>
               </div>
               <div>
