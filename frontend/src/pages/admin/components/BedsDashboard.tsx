@@ -7,6 +7,7 @@ import {
   Edit,
   Trash2,
   Download,
+  X,
 } from "lucide-react";
 import { apiService } from "../../../services/api";
 import * as XLSX from "xlsx";
@@ -116,8 +117,33 @@ const BedsDashboard: React.FC = () => {
 
   const handleCreateBed = async () => {
     try {
+      if (!selectedStationId) {
+        showError("Please select a station");
+        return;
+      }
+      if (!selectedRoomId) {
+        showError("Please select a room");
+        return;
+      }
       if (!formData.deviceId || !formData.portType) {
         showError("Please fill in all required fields (Device and Port Type)");
+        return;
+      }
+      if (!formData.portNumber || formData.portNumber <= 0) {
+        showError("Please enter a valid port number");
+        return;
+      }
+
+      // Check if port is already assigned to this device
+      const existingBed = beds.find(
+        (bed) =>
+          bed.deviceId === formData.deviceId &&
+          bed.portNumber === formData.portNumber
+      );
+      if (existingBed) {
+        showError(
+          `Port ${formData.portNumber} is already assigned to this device (${existingBed.portId})`
+        );
         return;
       }
 
@@ -478,11 +504,23 @@ const BedsDashboard: React.FC = () => {
       {showCreateModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-            <h3 className="text-xl font-semibold mb-4">Add New Bed/Port</h3>
-            <div className="space-y-4">
+            {/* Header with close button */}
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-semibold">Add New Bed</h3>
+              <button
+                onClick={() => {
+                  setShowCreateModal(false);
+                  resetForm();
+                }}
+                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Station (Optional - For Reference)
+                <label className="block text-xs font-medium text-gray-700 mb-1">
+                  Station *
                 </label>
                 <select
                   value={selectedStationId}
@@ -502,8 +540,8 @@ const BedsDashboard: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Room (Optional - For Reference)
+                <label className="block text-xs font-medium text-gray-700 mb-1">
+                  Room *
                 </label>
                 <select
                   value={selectedRoomId}
@@ -525,7 +563,7 @@ const BedsDashboard: React.FC = () => {
                 </p>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-xs font-medium text-gray-700 mb-1">
                   Device *
                 </label>
                 <select
@@ -544,12 +582,12 @@ const BedsDashboard: React.FC = () => {
                   ))}
                 </select>
                 <p className="text-xs text-gray-500 mt-1">
-                  Select the device for this bed/port
+                  Select the device for this bed
                 </p>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Port Number (Optional - Auto-assigned if empty)
+                <label className="block text-xs font-medium text-gray-700 mb-1">
+                  Port Number *
                 </label>
                 <input
                   type="number"
@@ -570,7 +608,7 @@ const BedsDashboard: React.FC = () => {
                 </p>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-xs font-medium text-gray-700 mb-1">
                   Port Type *
                 </label>
                 <select
@@ -616,26 +654,26 @@ const BedsDashboard: React.FC = () => {
                 />
                 <label
                   htmlFor="isActive"
-                  className="ml-2 text-sm text-gray-700"
+                  className="ml-2 text-xs text-gray-700"
                 >
                   Active
                 </label>
               </div>
-              <div className="flex gap-3 pt-4">
-                <button
-                  onClick={handleCreateBed}
-                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
-                >
-                  Create
-                </button>
+              <div className="flex justify-end gap-3 pt-4">
                 <button
                   onClick={() => {
                     setShowCreateModal(false);
                     resetForm();
                   }}
-                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer text-sm"
                 >
                   Cancel
+                </button>
+                <button
+                  onClick={handleCreateBed}
+                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer text-sm"
+                >
+                  Add Bed
                 </button>
               </div>
             </div>
@@ -647,20 +685,33 @@ const BedsDashboard: React.FC = () => {
       {showEditModal && selectedBed && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-            <h3 className="text-xl font-semibold mb-4">Edit Bed/Port</h3>
-            <div className="space-y-4">
+            {/* Header with close button */}
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-semibold">Edit Bed</h3>
+              <button
+                onClick={() => {
+                  setShowEditModal(false);
+                  setSelectedBed(null);
+                  resetForm();
+                }}
+                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3">
               <div className="bg-gray-50 p-3 rounded-lg">
-                <p className="text-sm text-gray-600">
+                <p className="text-xs text-gray-600">
                   Port Number:{" "}
                   <span className="font-medium">{selectedBed.portNumber}</span>
                 </p>
-                <p className="text-sm text-gray-600">
+                <p className="text-xs text-gray-600">
                   Port ID:{" "}
                   <span className="font-medium">{selectedBed.portId}</span>
                 </p>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-xs font-medium text-gray-700 mb-1">
                   Port Type *
                 </label>
                 <select
@@ -678,7 +729,7 @@ const BedsDashboard: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-xs font-medium text-gray-700 mb-1">
                   Display Name
                 </label>
                 <input
@@ -702,27 +753,27 @@ const BedsDashboard: React.FC = () => {
                 />
                 <label
                   htmlFor="isActiveEdit"
-                  className="ml-2 text-sm text-gray-700"
+                  className="ml-2 text-xs text-gray-700"
                 >
                   Active
                 </label>
               </div>
-              <div className="flex gap-3 pt-4">
-                <button
-                  onClick={handleUpdateBed}
-                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
-                >
-                  Update
-                </button>
+              <div className="flex justify-end gap-3 pt-4">
                 <button
                   onClick={() => {
                     setShowEditModal(false);
                     setSelectedBed(null);
                     resetForm();
                   }}
-                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer text-sm"
                 >
                   Cancel
+                </button>
+                <button
+                  onClick={handleUpdateBed}
+                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer text-sm"
+                >
+                  Update Bed
                 </button>
               </div>
             </div>
