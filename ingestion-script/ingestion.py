@@ -10,7 +10,7 @@ import json
 import time
 import threading
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional, Tuple
 from dataclasses import dataclass
 from urllib.parse import urlparse
@@ -459,7 +459,9 @@ class HTTPFallbackService:
             return
         
         is_active = entry['status'] == 1
-        event_timestamp = datetime.fromtimestamp(entry['timestamp'])
+        # Convert UTC Unix timestamp to naive UTC datetime
+        # Using utcfromtimestamp() gives naive datetime in UTC (no timezone info)
+        event_timestamp = datetime.utcfromtimestamp(entry['timestamp'])
         
         # Update port state
         port_type = port['portType']
@@ -795,9 +797,14 @@ class MQTTIngestionService:
             return
         
         # Parse payload: {lt, s, t}
+        # Note: 't' is Unix timestamp in UTC from hardware
         location_type = data.get('lt', 'b')
         status = data.get('s', 0)
-        event_timestamp = datetime.fromtimestamp(data.get('t', timestamp.timestamp()))
+        unix_timestamp = data.get('t', timestamp.timestamp())
+        # Convert UTC Unix timestamp to naive UTC datetime
+        # Using utcfromtimestamp() gives naive datetime in UTC (no timezone info)
+        # PostgreSQL TIMESTAMP WITHOUT TIME ZONE will store this as-is
+        event_timestamp = datetime.utcfromtimestamp(unix_timestamp)
         
         port_type = 'TOILET' if location_type == 't' else 'BED'
         is_active = status == 1

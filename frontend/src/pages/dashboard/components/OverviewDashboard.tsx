@@ -187,9 +187,13 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
   }, []);
 
   // Format timestamp to local time (fix timezone issue)
+  // Database stores timestamps as UTC (from hardware), we need to display in local time
   const formatTimestamp = useCallback((timestamp: string): string => {
+    // JavaScript Date automatically handles timezone conversion
+    // If timestamp is stored as UTC in DB, new Date() will convert to local time
     const date = new Date(timestamp);
-    // Ensure we're using local time, not UTC
+    
+    // Get local time components (Date methods automatically convert from UTC to local)
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
@@ -248,19 +252,13 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
     return Array.from(callMap.values());
   }, [callMap]);
 
-  // Sort: Active calls first, then by timestamp
+  // Sort: Show PENDING and IN_PROGRESS calls (Active Calls = not resolved)
   const sortedData = useMemo(() => {
     const dataToSort = activeCallsList.length > 0 ? activeCallsList : filteredData;
     return [...dataToSort].filter((call) => {
-      // Only show PENDING or IN_PROGRESS calls
+      // Show PENDING and IN_PROGRESS calls (Active Calls = waiting to be resolved)
       return call.status === 'PENDING' || call.status === 'IN_PROGRESS';
     }).sort((a, b) => {
-      const aIsActive = a.status === 'PENDING' || a.status === 'IN_PROGRESS';
-      const bIsActive = b.status === 'PENDING' || b.status === 'IN_PROGRESS';
-
-      if (aIsActive && !bIsActive) return -1;
-      if (!aIsActive && bIsActive) return 1;
-
       return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
     });
   }, [activeCallsList, filteredData]);
@@ -272,10 +270,10 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
 
   const responseTimeFilters = [
     { label: 'All Responses', value: 'all' as const },
-    { label: '< 3 mins', value: 'less3' as const },
+    { label: 'Less than 3 mins', value: 'less3' as const },
     { label: '3-5 mins', value: '3to5' as const },
     { label: '5-10 mins', value: '5to10' as const },
-    { label: '> 10 mins', value: 'more10' as const },
+    { label: 'More than 10 mins', value: 'more10' as const },
   ];
 
   return (

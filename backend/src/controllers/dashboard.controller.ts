@@ -33,7 +33,9 @@ export class DashboardController {
       where.stationId = stationId;
     }
 
-    // Get active calls (pending / in-progress), regardless of shift
+    // Get active calls (PENDING or IN_PROGRESS status), regardless of shift
+    // PENDING = Call is active and waiting to be resolved
+    // IN_PROGRESS = Call is being handled by a nurse
     const activeCallsRaw = await prisma.callEvent.findMany({
       where: {
         ...where,
@@ -180,8 +182,10 @@ export class DashboardController {
     }
 
     // Get total stats for the current shift window only
+    // Total Calls = All CALL events in current shift (both resolved and in-progress)
     const shiftWhere = {
       ...where,
+      eventType: 'CALL', // Only count CALL events, not RESET events
       timestamp: {
         gte: shiftStart,
         lt: shiftEnd,
@@ -192,6 +196,8 @@ export class DashboardController {
       where: shiftWhere,
     });
 
+    // Resolved calls = CALL events that have been resolved (have a corresponding RESET or status=RESOLVED)
+    // We check for CALL events that are RESOLVED, or we can check for RESET events in the same shift
     const resolvedCalls = await prisma.callEvent.count({
       where: {
         ...shiftWhere,
@@ -199,9 +205,12 @@ export class DashboardController {
       },
     });
 
+    // Avg Response Time = Average of responseTimeSeconds from RESOLVED calls only
+    // We need to get RESOLVED CALL events that have responseTimeSeconds
     const avgResponseTimeResult = await prisma.callEvent.aggregate({
       where: {
-        eventType: "RESET",
+        eventType: "CALL",
+        status: "RESOLVED",
         responseTimeSeconds: { not: null },
         stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
         timestamp: {
@@ -220,7 +229,7 @@ export class DashboardController {
       stats: {
         activeCalls: activeCalls.length,
         totalCallsToday: totalCalls,
-        avgResponseTime: Math.round(avgResponseTimeSeconds / 60 * 10) / 10, // Convert to minutes
+        avgResponseTime: avgResponseTimeSeconds > 0 ? Math.round((avgResponseTimeSeconds / 60) * 10) / 10 : 0, // Convert to minutes, round to 1 decimal
         completionRate: totalCalls > 0 ? (resolvedCalls / totalCalls) * 100 : 0,
       },
       activeCalls,
