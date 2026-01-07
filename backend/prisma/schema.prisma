@@ -82,6 +82,7 @@ model Room {
   // Relations
   station           Station            @relation(fields: [stationId], references: [id], onDelete: Cascade)
   devices           Device[]           // Devices in this room (typically 1, but supports 2)
+  ports             DevicePort[]       // Ports assigned to this room (can be from any device)
   events            CallEvent[]
   deviceHistoryFrom DeviceHistory[] @relation("DeviceHistoryFromRoom")
   deviceHistoryTo   DeviceHistory[] @relation("DeviceHistoryToRoom")
@@ -200,6 +201,7 @@ model Device {
 model DevicePort {
   id            String       @id @default(uuid())
   deviceId      String       // Reference to parent device
+  roomId        String?      // Room this specific port is assigned to (can differ from device's main room)
   portNumber    Int          // Port number on device (1, 2, 3, etc.)
   portId        String       @unique @db.VarChar(50) // "B-201", "T-201", etc. (nomenclature identifier)
   portType      PortType     // BED or TOILET
@@ -225,12 +227,14 @@ model DevicePort {
 
   // Relations
   device        Device       @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  room          Room?        @relation(fields: [roomId], references: [id], onDelete: SetNull)
   events        CallEvent[]
   switchAssignments SwitchPortAssignment[]
 
   @@unique([deviceId, portNumber]) // One port number per device
   @@map("device_ports")
   @@index([deviceId])
+  @@index([roomId])
   @@index([portId])
   @@index([portType])
   @@index([isActive])

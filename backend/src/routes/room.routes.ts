@@ -35,6 +35,7 @@ const roomRoutes: FastifyPluginAsync = async (fastify) => {
             },
           },
           devices: true,
+          ports: true, // Include ports assigned to this room
         },
         orderBy: {
           roomNumber: "asc",

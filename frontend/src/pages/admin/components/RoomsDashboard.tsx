@@ -28,6 +28,7 @@ interface Room {
     };
   };
   devices?: any[];
+  ports?: any[]; // Ports assigned to this room
 }
 
 const RoomsDashboard: React.FC = () => {
@@ -304,6 +305,9 @@ const RoomsDashboard: React.FC = () => {
                     Devices
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Ports
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Status
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -339,7 +343,29 @@ const RoomsDashboard: React.FC = () => {
                       )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {room.devices?.length || 0}
+                      <div className="flex items-center gap-2">
+                        <span>{room.devices?.length || 0}</span>
+                        {/* Show indicator if room has ports from devices in other rooms */}
+                        {room.ports &&
+                          room.ports.length > 0 &&
+                          room.ports.some((port: any) => {
+                            // Check if port's device is not in this room's devices
+                            const deviceIsExternal = !room.devices?.some(
+                              (dev: any) => dev.id === port.deviceId
+                            );
+                            return deviceIsExternal;
+                          }) && (
+                            <span
+                              className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 cursor-help"
+                              title="This room uses ports from devices in other rooms"
+                            >
+                              Shared
+                            </span>
+                          )}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {room.ports?.length || 0}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span

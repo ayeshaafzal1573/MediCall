@@ -22,15 +22,27 @@ interface BedPort {
   isActive: boolean;
   notes?: string;
   deviceId: string;
+  roomId?: string;
   device?: {
     deviceId: string;
     room?: {
       roomNumber: string;
       station?: {
+        id: string;
         name: string;
         floor?: {
           name: string;
         };
+      };
+    };
+  };
+  room?: {
+    roomNumber: string;
+    station?: {
+      id: string;
+      name: string;
+      floor?: {
+        name: string;
       };
     };
   };
@@ -150,6 +162,7 @@ const BedsDashboard: React.FC = () => {
       // Remove empty string fields so backend can auto-generate them
       const bedData: any = {
         deviceId: formData.deviceId,
+        roomId: selectedRoomId, // Send the selected room ID
         portType: formData.portType,
         isActive: formData.isActive,
       };
@@ -217,7 +230,10 @@ const BedsDashboard: React.FC = () => {
         return;
       }
 
-      await apiService.updateBed(selectedBed.id, formData);
+      await apiService.updateBed(selectedBed.id, {
+        ...formData,
+        roomId: selectedRoomId, // Send the selected room ID
+      });
       setShowEditModal(false);
       setSelectedBed(null);
       resetForm();
@@ -248,11 +264,17 @@ const BedsDashboard: React.FC = () => {
 
   const openEditModal = (bed: BedPort) => {
     setSelectedBed(bed);
-    // Set station and room based on device's room relationship
-    const deviceRoom = devices.find((d) => d.id === bed.deviceId)?.room;
-    if (deviceRoom) {
-      setSelectedStationId(deviceRoom.stationId || "");
-      setSelectedRoomId(deviceRoom.id || "");
+    // Set station and room based on bed's actual room assignment
+    if (bed.room) {
+      setSelectedStationId(bed.room.station?.id || "");
+      setSelectedRoomId(bed.roomId || "");
+    } else if (bed.roomId) {
+      // Fallback: if room object not loaded, find it from rooms list
+      const bedRoom = rooms.find((r) => r.id === bed.roomId);
+      if (bedRoom) {
+        setSelectedStationId(bedRoom.stationId || "");
+        setSelectedRoomId(bed.roomId);
+      }
     }
     setFormData({
       deviceId: bed.deviceId,
@@ -479,10 +501,13 @@ const BedsDashboard: React.FC = () => {
                       {bed.device?.deviceId || "N/A"}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {bed.device?.room?.roomNumber || "N/A"}
-                      {bed.device?.room?.station && (
+                      {bed.room?.roomNumber ||
+                        bed.device?.room?.roomNumber ||
+                        "N/A"}
+                      {(bed.room?.station || bed.device?.room?.station) && (
                         <div className="text-xs text-gray-400">
-                          {bed.device.room.station.name}
+                          {bed.room?.station?.name ||
+                            bed.device?.room?.station?.name}
                         </div>
                       )}
                     </td>
