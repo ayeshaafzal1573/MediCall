@@ -736,13 +736,19 @@ class MQTTIngestionService:
         # Parse payload: {ip, rs, ab, at, ntp, m}
         ip_address = data.get('ip')
         ntp_synced = data.get('ntp') == 1
-        test_mode_value = data.get('m', 0)  # Extract "m" field (default 0=test)
-        test_mode = test_mode_value == 1  # Convert to boolean (0=test/false, 1=active/true)
+        m_value = data.get('m')
+        # Firmware spec: m = 1 -> Active Mode, m = 0 -> Test Mode
+        if m_value is None:
+            # If "m" not present, keep existing testMode flag (don't override)
+            # Use False here; DB update will preserve previous value via COALESCE
+            test_mode = False
+        else:
+            test_mode = (m_value == 0)
         
-        # Log test mode changes for debugging
-        if 'm' in data:
-            mode_str = "ACTIVE" if test_mode else "TEST"
-            logger.debug(f"Device {device_id} test mode: {mode_str} (m={test_mode_value})")
+        # Log mode changes for debugging
+        if m_value is not None:
+            mode_str = "TEST" if test_mode else "ACTIVE"
+            logger.debug(f"Device {device_id} mode: {mode_str} (m={m_value})")
         
         # Update device status with test mode
         self.db.update_device_status(device_id, 'ONLINE', ip_address, ntp_synced, test_mode)

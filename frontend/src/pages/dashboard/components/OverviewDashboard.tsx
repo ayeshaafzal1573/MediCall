@@ -3,14 +3,14 @@ import {
   Bell,
   Clock,
   Download,
-  TrendingUp,
   Activity,
-  AlertTriangle,
   CheckCircle,
 } from 'lucide-react';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { apiService } from '../../../services/api';
-import type { CallEvent, DashboardFilters, Shift } from '../../../types';
+import { websocketService } from '../../../services/websocket';
+import type { CallEvent, DashboardFilters, WebSocketMessage } from '../../../types';
+import { Shift } from '../../../types';
 
 interface OverviewDashboardProps {
   realTimeData?: CallEvent[];
@@ -31,6 +31,8 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
     completionRate: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState<Date>(new Date());
+  const [callMap, setCallMap] = useState<Map<string, CallEvent>>(new Map());
 
   // Get current shift
   const getCurrentShift = useCallback((): Shift => {
@@ -44,11 +46,11 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
     const nightStart = 20 * 60 + 30; // 20:30
 
     if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
-      return 'MORNING';
+      return Shift.MORNING;
     } else if (currentMinutes >= eveningStart && currentMinutes < nightStart) {
-      return 'EVENING';
+      return Shift.EVENING;
     } else {
-      return 'NIGHT';
+      return Shift.NIGHT;
     }
   }, []);
 
@@ -70,7 +72,12 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
   useEffect(() => {
     const fetchData = async (): Promise<void> => {
       try {
-        setLoading(true);
+        if (!loading) {
+          // Don't show spinner after initial load
+          // Just refresh data silently in the background
+        } else {
+          setLoading(true);
+        }
         const filters: DashboardFilters = {
           responseTimeFilter,
         };
@@ -82,6 +89,12 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
 
         const response = await apiService.getOverview(filters);
         setStats(response.stats);
+        // Update call map with fresh data
+        const newMap = new Map<string, CallEvent>();
+        response.activeCalls.forEach((call) => {
+          newMap.set(call.id, call);
+        });
+        setCallMap(newMap);
         setFilteredData(response.activeCalls);
       } catch (error) {
         console.error('Error fetching overview data:', error);
@@ -91,37 +104,137 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
     };
 
     fetchData();
-    // Refresh every 30 seconds
+    // Refresh stats every 30 seconds (but calls update via WebSocket)
     const interval = setInterval(fetchData, 30000);
     return () => clearInterval(interval);
+  }, [responseTimeFilter, user, loading]);
+
+  // WebSocket real-time updates for call events
+  useEffect(() => {
+    const handleMQTTMessage = (message: WebSocketMessage): void => {
+      if (message.type !== 'MQTT_MESSAGE' || !message.topicInfo) return;
+      
+      const { type, deviceId, unitNum } = message.topicInfo;
+      
+      // Only process event messages (CALL/RESET)
+      if (type !== 'event') return;
+      
+      const data = message.data || {};
+      const status = data.s;
+      const isActive = status === 1;
+      
+      // When a call is reset (status=0), remove it from active calls
+      // When a call is active (status=1), we'll need to fetch the full call details
+      if (!isActive) {
+        // Call was reset - remove from map
+        setCallMap((prevMap) => {
+          const newMap = new Map(prevMap);
+          // Find and remove the call for this device/unit
+          for (const [id, call] of newMap.entries()) {
+            if (call.deviceId === deviceId && call.port?.portNumber === unitNum) {
+              newMap.delete(id);
+              break;
+            }
+          }
+          return newMap;
+        });
+        
+        // Refresh stats after a reset
+        setTimeout(() => {
+          const filters: DashboardFilters = { responseTimeFilter };
+          if (user?.role === 'SHIFT_INCHARGE' && user.stationAssignments?.[0]) {
+            filters.stationId = user.stationAssignments[0].stationId;
+          }
+          apiService.getOverview(filters).then((response) => {
+            setStats(response.stats);
+          }).catch(console.error);
+        }, 500);
+      } else {
+        // New call - fetch full call details
+        setTimeout(() => {
+          const filters: DashboardFilters = { responseTimeFilter };
+          if (user?.role === 'SHIFT_INCHARGE' && user.stationAssignments?.[0]) {
+            filters.stationId = user.stationAssignments[0].stationId;
+          }
+          apiService.getOverview(filters).then((response) => {
+            setStats(response.stats);
+            // Update call map with new calls
+            setCallMap((prevMap) => {
+              const newMap = new Map(prevMap);
+              response.activeCalls.forEach((call) => {
+                newMap.set(call.id, call);
+              });
+              return newMap;
+            });
+            setFilteredData(response.activeCalls);
+          }).catch(console.error);
+        }, 500);
+      }
+    };
+
+    const unsubscribe = websocketService.on('MQTT_MESSAGE', handleMQTTMessage);
+    return () => {
+      unsubscribe();
+    };
   }, [responseTimeFilter, user]);
 
-  // Format wait time
-  const formatWaitTime = (timestamp: string): string => {
-    const now = new Date();
+  // Tick "now" every second so wait times update smoothly without refetch
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(new Date());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Format timestamp to local time (fix timezone issue)
+  const formatTimestamp = useCallback((timestamp: string): string => {
+    const date = new Date(timestamp);
+    // Ensure we're using local time, not UTC
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    
+    // Format: MM/DD/YYYY, HH:MM:SS AM/PM
+    const hour12 = date.getHours() % 12 || 12;
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const seconds = String(date.getSeconds()).padStart(2, '0');
+    const ampm = date.getHours() >= 12 ? 'PM' : 'AM';
+    return `${month}/${day}/${year}, ${hour12}:${minutes}:${seconds} ${ampm}`;
+  }, []);
+
+  // Format wait time - timer that starts from logged time
+  const formatWaitTime = useCallback((timestamp: string): string => {
     const callTime = new Date(timestamp);
-    const diffMs = now.getTime() - callTime.getTime();
+    let diffMs = now.getTime() - callTime.getTime();
+    if (Number.isNaN(callTime.getTime())) return "0:00";
+    if (diffMs < 0) diffMs = 0; // Clamp negative values to zero
     const diffMins = Math.floor(diffMs / 60000);
     const diffSecs = Math.floor((diffMs % 60000) / 1000);
     return `${diffMins}:${diffSecs.toString().padStart(2, '0')}`;
-  };
+  }, [now]);
 
   // Get wait time color
-  const getWaitTimeColor = (timestamp: string): string => {
-    const now = new Date();
+  const getWaitTimeColor = useCallback((timestamp: string): string => {
     const callTime = new Date(timestamp);
-    const diffMins = Math.floor((now.getTime() - callTime.getTime()) / 60000);
+    if (Number.isNaN(callTime.getTime())) {
+      return "bg-gray-100 text-gray-500";
+    }
+    const diffMins = Math.max(
+      0,
+      Math.floor((now.getTime() - callTime.getTime()) / 60000)
+    );
 
     if (diffMins < 3) return 'bg-yellow-100 text-yellow-800';
     if (diffMins < 5) return 'bg-orange-100 text-orange-800';
     return 'bg-red-100 text-red-800';
-  };
+  }, [now]);
 
   const currentShift = getCurrentShift();
   const currentTime = new Date().toLocaleTimeString('en-US', {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
+    hour12: true,
   });
   const currentDate = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
@@ -130,9 +243,18 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
     day: 'numeric',
   });
 
+  // Use callMap for real-time updates, fallback to filteredData
+  const activeCallsList = useMemo(() => {
+    return Array.from(callMap.values());
+  }, [callMap]);
+
   // Sort: Active calls first, then by timestamp
   const sortedData = useMemo(() => {
-    return [...filteredData].sort((a, b) => {
+    const dataToSort = activeCallsList.length > 0 ? activeCallsList : filteredData;
+    return [...dataToSort].filter((call) => {
+      // Only show PENDING or IN_PROGRESS calls
+      return call.status === 'PENDING' || call.status === 'IN_PROGRESS';
+    }).sort((a, b) => {
       const aIsActive = a.status === 'PENDING' || a.status === 'IN_PROGRESS';
       const bIsActive = b.status === 'PENDING' || b.status === 'IN_PROGRESS';
 
@@ -141,7 +263,12 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
 
       return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
     });
-  }, [filteredData]);
+  }, [activeCallsList, filteredData]);
+
+  // Update active calls count from sortedData
+  const activeCallsCount = useMemo(() => {
+    return sortedData.length;
+  }, [sortedData]);
 
   const responseTimeFilters = [
     { label: 'All Responses', value: 'all' as const },
@@ -152,9 +279,9 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 px-6 py-6">
       {/* Header */}
-      <div className="flex justify-between items-start">
+      <div className="flex justify-between items-start mb-6">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Overview Dashboard</h1>
           <p className="text-gray-600 mt-1">
@@ -173,66 +300,70 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+        {/* Active Calls Card */}
         <div className="bg-white rounded-lg shadow p-6 border-l-4 border-red-500">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600">Active Calls</p>
-              <p className="text-3xl font-bold text-red-600 mt-2">
-                {stats.activeCalls}
+          <div className="flex items-start justify-between">
+            <div className="flex-1">
+              <p className="text-sm text-gray-600 mb-2">Active Calls</p>
+              <p className="text-3xl font-bold text-red-600 mb-2">
+                {activeCallsCount}
               </p>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500">
                 Require immediate attention
               </p>
             </div>
-            <Bell className="w-12 h-12 text-red-500" />
+            <Bell className="w-12 h-12 text-red-500 flex-shrink-0" />
           </div>
         </div>
 
-        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-asani-accent">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600">Total Calls Today</p>
-              <p className="text-3xl font-bold text-asani-accent mt-2">
+        {/* Total Calls Card */}
+        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-blue-500">
+          <div className="flex items-start justify-between">
+            <div className="flex-1">
+              <p className="text-sm text-gray-600 mb-2">Total Calls</p>
+              <p className="text-3xl font-bold text-blue-600 mb-2">
                 {stats.totalCallsToday}
               </p>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500">
                 {currentShift} shift ({getShiftTiming(currentShift)})
               </p>
             </div>
-            <Activity className="w-12 h-12 text-asani-accent" />
+            <Activity className="w-12 h-12 text-blue-500 flex-shrink-0" />
           </div>
         </div>
 
+        {/* Avg Response Time Card */}
         <div className="bg-white rounded-lg shadow p-6 border-l-4 border-green-500">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600">Avg Response Time</p>
-              <p className="text-3xl font-bold text-green-600 mt-2">
+          <div className="flex items-start justify-between">
+            <div className="flex-1">
+              <p className="text-sm text-gray-600 mb-2">Avg Response Time</p>
+              <p className="text-3xl font-bold text-green-600 mb-2">
                 {stats.avgResponseTime.toFixed(1)} min
               </p>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500">
                 Average response time
               </p>
             </div>
-            <Clock className="w-12 h-12 text-green-500" />
+            <Clock className="w-12 h-12 text-green-500 flex-shrink-0" />
           </div>
         </div>
 
+        {/* Completion Rate Card */}
         <div className="bg-white rounded-lg shadow p-6 border-l-4 border-purple-500">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600">Completion Rate</p>
-              <p className="text-3xl font-bold text-purple-600 mt-2">
+          <div className="flex items-start justify-between">
+            <div className="flex-1">
+              <p className="text-sm text-gray-600 mb-2">Completion Rate</p>
+              <p className="text-3xl font-bold text-purple-600 mb-2">
                 {stats.completionRate.toFixed(0)}%
               </p>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500">
                 {stats.totalCallsToday > 0
                   ? `${Math.round((stats.completionRate / 100) * stats.totalCallsToday)} of ${stats.totalCallsToday} calls resolved`
                   : 'No calls today'}
               </p>
             </div>
-            <CheckCircle className="w-12 h-12 text-purple-500" />
+            <CheckCircle className="w-12 h-12 text-purple-500 flex-shrink-0" />
           </div>
         </div>
       </div>
@@ -319,9 +450,6 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                     Station
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Logged By
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Time Logged
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -334,13 +462,8 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {sortedData.map((call) => {
-                  const isActive =
-                    call.status === 'PENDING' || call.status === 'IN_PROGRESS';
                   return (
-                    <tr
-                      key={call.id}
-                      className={isActive ? 'bg-yellow-50 hover:bg-yellow-100' : 'hover:bg-gray-50'}
-                    >
+                    <tr key={call.id}>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center">
                           <div
@@ -366,11 +489,8 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                           {call.station?.name || 'N/A'}
                         </span>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {call.loggedBy || 'N/A'}
-                      </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {new Date(call.timestamp).toLocaleString()}
+                        {formatTimestamp(call.timestamp)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span
@@ -382,7 +502,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                               : 'bg-green-100 text-green-800'
                           }`}
                         >
-                          {call.status}
+                          {call.status === 'PENDING' ? 'In Progress' : call.status}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -422,4 +542,3 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
 };
 
 export default OverviewDashboard;
-

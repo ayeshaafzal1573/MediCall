@@ -33,8 +33,8 @@ export class DashboardController {
       where.stationId = stationId;
     }
 
-    // Get active calls
-    const activeCalls = await prisma.callEvent.findMany({
+    // Get active calls (pending / in-progress), regardless of shift
+    const activeCallsRaw = await prisma.callEvent.findMany({
       where: {
         ...where,
         status: { in: ['PENDING', 'IN_PROGRESS'] },
@@ -69,33 +69,144 @@ export class DashboardController {
       ],
     });
 
-    // Get total stats
-    const totalCalls = await prisma.callEvent.count({
-      where: {
-        ...where,
-        timestamp: {
-          gte: new Date(Date.now() - 24 * 60 * 60 * 1000), // Last 24 hours
-        },
+    // Map nested relations to top-level fields expected by frontend
+    const activeCalls = activeCallsRaw.map((call) => {
+      const room = (call as any).port?.device?.room || null;
+      const station = room?.station || null;
+
+      return {
+        ...call,
+        room,
+        station,
+      };
+    });
+
+    // Helper to get current shift time range (local server time)
+    const now = new Date();
+    const hour = now.getHours();
+    const minute = now.getMinutes();
+    const currentMinutes = hour * 60 + minute;
+
+    const morningStart = 8 * 60 + 30; // 08:30
+    const eveningStart = 14 * 60 + 30; // 14:30
+    const nightStart = 20 * 60 + 30; // 20:30
+
+    let shiftStart: Date;
+    let shiftEnd: Date;
+
+    if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
+      // Morning shift today
+      shiftStart = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+        8,
+        30,
+        0,
+        0
+      );
+      shiftEnd = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+        14,
+        30,
+        0,
+        0
+      );
+    } else if (currentMinutes >= eveningStart && currentMinutes < nightStart) {
+      // Evening shift today
+      shiftStart = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+        14,
+        30,
+        0,
+        0
+      );
+      shiftEnd = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+        20,
+        30,
+        0,
+        0
+      );
+    } else {
+      // Night shift: 20:30 - 08:30 next day
+      if (currentMinutes >= nightStart) {
+        // Same-day night start, next-day end
+        shiftStart = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate(),
+          20,
+          30,
+          0,
+          0
+        );
+        shiftEnd = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() + 1,
+          8,
+          30,
+          0,
+          0
+        );
+      } else {
+        // After midnight but before 08:30 → previous day's night shift
+        shiftStart = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() - 1,
+          20,
+          30,
+          0,
+          0
+        );
+        shiftEnd = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate(),
+          8,
+          30,
+          0,
+          0
+        );
+      }
+    }
+
+    // Get total stats for the current shift window only
+    const shiftWhere = {
+      ...where,
+      timestamp: {
+        gte: shiftStart,
+        lt: shiftEnd,
       },
+    };
+
+    const totalCalls = await prisma.callEvent.count({
+      where: shiftWhere,
     });
 
     const resolvedCalls = await prisma.callEvent.count({
       where: {
-        ...where,
-        status: 'RESOLVED',
-        timestamp: {
-          gte: new Date(Date.now() - 24 * 60 * 60 * 1000),
-        },
+        ...shiftWhere,
+        status: "RESOLVED",
       },
     });
 
     const avgResponseTimeResult = await prisma.callEvent.aggregate({
       where: {
-        eventType: 'RESET',
+        eventType: "RESET",
         responseTimeSeconds: { not: null },
         stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
         timestamp: {
-          gte: new Date(Date.now() - 24 * 60 * 60 * 1000),
+          gte: shiftStart,
+          lt: shiftEnd,
         },
       },
       _avg: {

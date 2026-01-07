@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Maximize2, X, Clock, CheckCircle } from 'lucide-react';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { apiService } from '../../../services/api';
-import type { CallEvent, Shift } from '../../../types';
+import { websocketService } from '../../../services/websocket';
+import type { CallEvent, Shift, WebSocketMessage } from '../../../types';
 
 const LEDDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -11,6 +12,7 @@ const LEDDashboard: React.FC = () => {
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [loading, setLoading] = useState(true);
+  const [callMap, setCallMap] = useState<Map<string, CallEvent>>(new Map());
   const [stations, setStations] = useState<Array<{
     id: string;
     name: string;
@@ -74,6 +76,12 @@ const LEDDashboard: React.FC = () => {
             (event.status === 'PENDING' || event.status === 'IN_PROGRESS')
         );
 
+        // Update call map
+        const newMap = new Map<string, CallEvent>();
+        calls.forEach((call) => {
+          newMap.set(call.id, call);
+        });
+        setCallMap(newMap);
         setActiveCalls(calls);
       } catch (error) {
         console.error('Error fetching active calls:', error);
@@ -83,10 +91,82 @@ const LEDDashboard: React.FC = () => {
     };
 
     fetchActiveCalls();
-    // Refresh every 5 seconds for real-time updates
-    const interval = setInterval(fetchActiveCalls, 5000);
+    // Refresh stats every 30 seconds (calls update via WebSocket)
+    const interval = setInterval(fetchActiveCalls, 30000);
     return () => clearInterval(interval);
   }, [activeTab, user]);
+
+  // WebSocket real-time updates for call events
+  useEffect(() => {
+    if (!activeTab) return;
+
+    const handleMQTTMessage = (message: WebSocketMessage): void => {
+      if (message.type !== 'MQTT_MESSAGE' || !message.topicInfo) return;
+      
+      const { type, deviceId, unitNum } = message.topicInfo;
+      
+      // Only process event messages (CALL/RESET)
+      if (type !== 'event') return;
+      
+      const data = message.data || {};
+      const status = data.s;
+      const isActive = status === 1;
+      
+      // When a call is reset (status=0), remove it from active calls
+      if (!isActive) {
+        setCallMap((prevMap) => {
+          const newMap = new Map(prevMap);
+          for (const [id, call] of newMap.entries()) {
+            if (call.deviceId === deviceId && call.port?.portNumber === unitNum) {
+              newMap.delete(id);
+              break;
+            }
+          }
+          return newMap;
+        });
+      } else {
+        // New call - fetch full call details
+        setTimeout(() => {
+          const filters: any = { status: 'PENDING' };
+          if (activeTab) filters.stationId = activeTab;
+          if (user?.role === 'SHIFT_INCHARGE' && user.stationAssignments?.[0]) {
+            filters.stationId = user.stationAssignments[0].stationId;
+          }
+          apiService.getEvents(filters).then((response) => {
+            const calls = response.events.filter(
+              (event) =>
+                event.eventType === 'CALL' &&
+                (event.status === 'PENDING' || event.status === 'IN_PROGRESS')
+            );
+            const newMap = new Map<string, CallEvent>();
+            calls.forEach((call) => {
+              newMap.set(call.id, call);
+            });
+            setCallMap(newMap);
+            setActiveCalls(calls);
+          }).catch(console.error);
+        }, 500);
+      }
+    };
+
+    const unsubscribe = websocketService.on('MQTT_MESSAGE', handleMQTTMessage);
+    return () => {
+      unsubscribe();
+    };
+  }, [activeTab, user]);
+
+  // Use callMap for real-time display
+  useEffect(() => {
+    const calls = Array.from(callMap.values()).filter((call) => {
+      // Filter by station
+      if (activeTab && call.stationId !== activeTab) return false;
+      if (user?.role === 'SHIFT_INCHARGE' && user.stationAssignments?.[0]) {
+        if (call.stationId !== user.stationAssignments[0].stationId) return false;
+      }
+      return call.eventType === 'CALL' && (call.status === 'PENDING' || call.status === 'IN_PROGRESS');
+    });
+    setActiveCalls(calls);
+  }, [callMap, activeTab, user]);
 
   // Get current shift
   const getCurrentShift = useCallback((): Shift => {
@@ -250,7 +330,7 @@ const LEDDashboard: React.FC = () => {
             return (
               <div
                 key={`${call.id}-${index}`}
-                className="relative border-2 border-red-500 rounded-lg p-3 shadow-lg bg-red-50 transition-colors"
+                className="relative border-2 border-red-500 rounded-lg p-3 shadow-lg bg-red-50"
               >
                 {/* Priority Indicator Dot */}
                 <div
@@ -297,7 +377,7 @@ const LEDDashboard: React.FC = () => {
                     </span>
                   </div>
                   <div className="bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full text-xs font-semibold">
-                    {call.status}
+                    {call.status === 'PENDING' ? 'In Progress' : call.status}
                   </div>
                 </div>
               </div>

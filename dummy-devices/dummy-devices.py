@@ -87,8 +87,10 @@ def build_device_configs():
 
 DEVICE_CONFIGS = build_device_configs()
 STATUS_INTERVAL = 5  # Publish status every 5 seconds (heartbeat)
-EVENT_INTERVAL_MIN = 30  # Minimum time between events (30 seconds)
-EVENT_INTERVAL_MAX = 60  # Maximum time between events (60 seconds)
+EVENT_INTERVAL_MIN = 300  # Minimum time between events (5 minutes)
+EVENT_INTERVAL_MAX = 900  # Maximum time between events (15 minutes)
+CALL_DURATION_MIN = 60   # Minimum call duration (1 minute)
+CALL_DURATION_MAX = 300  # Maximum call duration (5 minutes)
 
 
 class DummyDevice:
@@ -116,7 +118,8 @@ class DummyDevice:
         # Each unit: {type: 'b'|'t', is_active: bool, call_time: timestamp or None, next_event_time: float}
         self.units = {}
         for unit_num, unit_type in units_config.items():
-            next_event_delay = random.uniform(EVENT_INTERVAL_MIN, EVENT_INTERVAL_MAX)
+            # Stagger initial events across a wider window to avoid startup burst
+            next_event_delay = random.uniform(60, EVENT_INTERVAL_MAX * 2)
             self.units[unit_num] = {
                 "type": unit_type,
                 "is_active": False,
@@ -207,18 +210,18 @@ class DummyDevice:
 
             if current_time >= unit["next_event_time"]:
                 if unit["is_active"]:
-                    # Reset active call
+                    # Reset active call (nurse has responded)
                     self.publish_event(unit_num, "RESET")
                     self.update_active_counts()
-                    # Schedule next call after 30-60 seconds
+                    # Schedule next call after longer interval (patient resting)
                     next_delay = random.uniform(EVENT_INTERVAL_MIN, EVENT_INTERVAL_MAX)
                     unit["next_event_time"] = current_time + next_delay
                 else:
-                    # Trigger new call
+                    # Trigger new call (patient needs assistance)
                     self.publish_event(unit_num, "CALL")
                     self.update_active_counts()
-                    # Schedule reset after 30-60 seconds
-                    next_delay = random.uniform(EVENT_INTERVAL_MIN, EVENT_INTERVAL_MAX)
+                    # Schedule reset after shorter duration (nurse responds)
+                    next_delay = random.uniform(CALL_DURATION_MIN, CALL_DURATION_MAX)
                     unit["next_event_time"] = current_time + next_delay
 
     def reset_all_units(self):
@@ -289,10 +292,10 @@ class DummyDevice:
         while self.running:
             try:
                 self.simulate_random_event()
-                time.sleep(1)  # Check every second
+                time.sleep(5)  # Check every 5 seconds (reduced frequency)
             except Exception as e:
                 print(f"[ERROR] [{self.device_id}] Error in event loop: {e}")
-                time.sleep(1)
+                time.sleep(5)
     
     def start(self):
         """Start device simulation"""
@@ -403,7 +406,7 @@ class DummyDeviceSimulator:
         
         for device in self.devices:
             device.start()
-            time.sleep(0.5)  # Stagger device starts
+            time.sleep(0.1)  # Stagger device starts
         
         print(f"[OK] All {len(self.devices)} devices are running")
         print("\n" + "=" * 60)
@@ -413,6 +416,7 @@ class DummyDeviceSimulator:
         print(f"  MQTT Broker: {MQTT_BROKER}:{MQTT_PORT}")
         print(f"  Status Interval: {STATUS_INTERVAL}s")
         print(f"  Event Interval: {EVENT_INTERVAL_MIN}-{EVENT_INTERVAL_MAX}s")
+        print(f"  Call Duration: {CALL_DURATION_MIN}-{CALL_DURATION_MAX}s")
         print("\n  Press Ctrl+C to stop...")
         print("=" * 60 + "\n")
     
@@ -466,4 +470,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-
+    
