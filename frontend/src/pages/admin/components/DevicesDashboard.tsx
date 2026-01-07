@@ -8,6 +8,7 @@ import {
   WifiOff,
   AlertCircle,
   Plus,
+  X,
 } from "lucide-react";
 import { apiService } from "../../../services/api";
 import type { Device } from "../../../types";
@@ -309,7 +310,7 @@ const DevicesDashboard: React.FC = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center">
-              <h3 className="text-xl font-semibold text-gray-900">
+              <h3 className="text-lg font-semibold text-gray-900">
                 Device Control: {selectedDevice.deviceId}
               </h3>
               <button
@@ -318,10 +319,11 @@ const DevicesDashboard: React.FC = () => {
                   setSelectedDevice(null);
                   fetchDevices(); // Refresh devices after control panel closes
                 }}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+                aria-label="Close"
               >
                 <svg
-                  className="w-6 h-6"
+                  className="w-5 h-5"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -347,10 +349,22 @@ const DevicesDashboard: React.FC = () => {
       {/* Create Device Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h3 className="text-xl font-semibold mb-4 text-gray-900">
-              Add New Device
-            </h3>
+          <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">
+                Add New Device
+              </h3>
+              <button
+                onClick={() => {
+                  setShowCreateModal(false);
+                  resetForm();
+                }}
+                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -433,21 +447,21 @@ const DevicesDashboard: React.FC = () => {
                   Typically 6 ports per device
                 </p>
               </div>
-              <div className="flex gap-3 pt-4">
-                <button
-                  onClick={handleCreateDevice}
-                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
-                >
-                  Create
-                </button>
+              <div className="flex justify-end gap-3 pt-4">
                 <button
                   onClick={() => {
                     setShowCreateModal(false);
                     resetForm();
                   }}
-                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer text-sm"
                 >
                   Cancel
+                </button>
+                <button
+                  onClick={handleCreateDevice}
+                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer text-sm"
+                >
+                  Add Device
                 </button>
               </div>
             </div>
@@ -459,7 +473,16 @@ const DevicesDashboard: React.FC = () => {
       {showErrorModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h3 className="text-xl font-semibold mb-4 text-gray-900">Error</h3>
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">Error</h3>
+              <button
+                onClick={() => setShowErrorModal(false)}
+                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
             <p className="text-gray-600 mb-6">{errorMessage}</p>
             <div className="flex justify-end">
               <button

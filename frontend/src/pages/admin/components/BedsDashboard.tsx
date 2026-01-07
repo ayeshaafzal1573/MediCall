@@ -587,7 +587,7 @@ const BedsDashboard: React.FC = () => {
             </div>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Station *
                 </label>
                 <select
@@ -608,7 +608,7 @@ const BedsDashboard: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Room *
                 </label>
                 <select
@@ -631,7 +631,7 @@ const BedsDashboard: React.FC = () => {
                 </p>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Device *
                 </label>
                 <select
@@ -654,7 +654,7 @@ const BedsDashboard: React.FC = () => {
                 </p>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Port Number *
                 </label>
                 <input
@@ -676,7 +676,7 @@ const BedsDashboard: React.FC = () => {
                 </p>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Port Type *
                 </label>
                 <select
@@ -722,7 +722,7 @@ const BedsDashboard: React.FC = () => {
                 />
                 <label
                   htmlFor="isActive"
-                  className="ml-2 text-xs text-gray-700"
+                  className="ml-2 text-sm text-gray-700"
                 >
                   Active
                 </label>
@@ -791,7 +791,7 @@ const BedsDashboard: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Room *
                 </label>
                 <select
@@ -817,7 +817,7 @@ const BedsDashboard: React.FC = () => {
                 </p>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Device *
                 </label>
                 <select
@@ -840,7 +840,7 @@ const BedsDashboard: React.FC = () => {
                 </p>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Port Number *
                 </label>
                 <input
@@ -860,7 +860,7 @@ const BedsDashboard: React.FC = () => {
                 </p>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Port Type *
                 </label>
                 <select
@@ -878,7 +878,7 @@ const BedsDashboard: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Display Name
                 </label>
                 <input
@@ -902,7 +902,7 @@ const BedsDashboard: React.FC = () => {
                 />
                 <label
                   htmlFor="isActiveEdit"
-                  className="ml-2 text-xs text-gray-700"
+                  className="ml-2 text-sm text-gray-700"
                 >
                   Active
                 </label>
