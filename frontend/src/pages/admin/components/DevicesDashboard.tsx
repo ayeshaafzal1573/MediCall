@@ -227,11 +227,24 @@ const DevicesDashboard: React.FC = () => {
                 {filteredDevices.map((device) => (
                   <tr key={device.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center">
-                        <Cpu className="w-5 h-5 text-gray-400 mr-2" />
+                      <div className="flex items-center gap-2">
+                        <Cpu className="w-5 h-5 text-gray-400" />
                         <span className="text-sm font-medium text-gray-900">
                           {device.deviceId}
                         </span>
+                        {/* Show "Shared" indicator if device has ports in other rooms */}
+                        {device.ports &&
+                          device.ports.some(
+                            (port: any) =>
+                              port.roomId && port.roomId !== device.roomId
+                          ) && (
+                            <span
+                              className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 cursor-help"
+                              title="This device serves multiple rooms"
+                            >
+                              Shared
+                            </span>
+                          )}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">

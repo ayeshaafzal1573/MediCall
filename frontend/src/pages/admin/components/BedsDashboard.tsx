@@ -25,6 +25,7 @@ interface BedPort {
   roomId?: string;
   device?: {
     deviceId: string;
+    roomId?: string;
     room?: {
       roomNumber: string;
       station?: {
@@ -498,7 +499,20 @@ const BedsDashboard: React.FC = () => {
                       {bed.displayName || "-"}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {bed.device?.deviceId || "N/A"}
+                      <div className="flex items-center gap-2">
+                        <span>{bed.device?.deviceId || "N/A"}</span>
+                        {/* Show "Shared" indicator if bed's room differs from device's room */}
+                        {bed.roomId &&
+                          bed.device?.roomId &&
+                          bed.roomId !== bed.device.roomId && (
+                            <span
+                              className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 cursor-help"
+                              title="This bed uses a device from another room"
+                            >
+                              Shared
+                            </span>
+                          )}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {bed.room?.roomNumber ||

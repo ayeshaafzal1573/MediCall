@@ -7,6 +7,7 @@ import {
   Edit,
   Trash2,
   Download,
+  X,
 } from "lucide-react";
 import { apiService } from "../../../services/api";
 import * as XLSX from "xlsx";
@@ -228,6 +229,11 @@ const RoomsDashboard: React.FC = () => {
       room.station?.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  // Check if any room has ports assigned (hide PORTS column if all are 0)
+  const hasAnyPorts = filteredRooms.some(
+    (room) => (room.ports?.length || 0) > 0
+  );
+
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-lg shadow">
@@ -304,9 +310,11 @@ const RoomsDashboard: React.FC = () => {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Devices
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Ports
-                  </th>
+                  {hasAnyPorts && (
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Ports
+                    </th>
+                  )}
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Status
                   </th>
@@ -364,9 +372,11 @@ const RoomsDashboard: React.FC = () => {
                           )}
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {room.ports?.length || 0}
-                    </td>
+                    {hasAnyPorts && (
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {room.ports?.length || 0}
+                      </td>
+                    )}
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span
                         className={`px-2 py-1 text-xs font-medium rounded-full ${
@@ -414,10 +424,21 @@ const RoomsDashboard: React.FC = () => {
       {showCreateModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h3 className="text-xl font-semibold mb-4">Add New Room</h3>
-            <div className="space-y-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-semibold">Add New Room</h3>
+              <button
+                onClick={() => {
+                  setShowCreateModal(false);
+                  resetForm();
+                }}
+                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-xs font-medium text-gray-700 mb-1">
                   Room Number *
                 </label>
                 <input
@@ -431,7 +452,7 @@ const RoomsDashboard: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-xs font-medium text-gray-700 mb-1">
                   Display Name
                 </label>
                 <input
@@ -441,11 +462,11 @@ const RoomsDashboard: React.FC = () => {
                     setFormData({ ...formData, displayName: e.target.value })
                   }
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                  placeholder="e.g., Suite 201"
+                  placeholder="Optional custom name"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-xs font-medium text-gray-700 mb-1">
                   Room Type *
                 </label>
                 <select
@@ -455,18 +476,22 @@ const RoomsDashboard: React.FC = () => {
                   }
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
                 >
-                  <option value="">-- Select Room Type --</option>
+                  <option value="">-- Select a Type --</option>
                   <option value="PRIVATE_ROOM">Private Room</option>
-                  <option value="SEMI_PRIVATE_M">Semi-Private (Male)</option>
-                  <option value="SEMI_PRIVATE_F">Semi-Private (Female)</option>
-                  <option value="GENERAL_WARD_M">General Ward (Male)</option>
-                  <option value="GENERAL_WARD_F">General Ward (Female)</option>
-                  <option value="GENERAL_WARD">General Ward</option>
+                  <option value="SEMI_PRIVATE_MALE">Semi-Private (Male)</option>
+                  <option value="SEMI_PRIVATE_FEMALE">
+                    Semi-Private (Female)
+                  </option>
+                  <option value="ICU">ICU</option>
+                  <option value="EMERGENCY">Emergency</option>
+                  <option value="OPERATION_THEATER">Operation Theater</option>
+                  <option value="RECOVERY_ROOM">Recovery Room</option>
+                  <option value="ISOLATION">Isolation</option>
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Select Station *
+                <label className="block text-xs font-medium text-gray-700 mb-1">
+                  Station *
                 </label>
                 <select
                   value={formData.stationId}
@@ -485,7 +510,7 @@ const RoomsDashboard: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-xs font-medium text-gray-700 mb-1">
                   Description
                 </label>
                 <textarea
@@ -510,26 +535,26 @@ const RoomsDashboard: React.FC = () => {
                 />
                 <label
                   htmlFor="isActive"
-                  className="ml-2 text-sm text-gray-700"
+                  className="ml-2 text-xs text-gray-700"
                 >
                   Active
                 </label>
               </div>
-              <div className="flex gap-3 pt-4">
-                <button
-                  onClick={handleCreateRoom}
-                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
-                >
-                  Create
-                </button>
+              <div className="flex justify-end gap-3 pt-4">
                 <button
                   onClick={() => {
                     setShowCreateModal(false);
                     resetForm();
                   }}
-                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
                 >
                   Cancel
+                </button>
+                <button
+                  onClick={handleCreateRoom}
+                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                >
+                  Add Room
                 </button>
               </div>
             </div>
@@ -541,10 +566,22 @@ const RoomsDashboard: React.FC = () => {
       {showEditModal && selectedRoom && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h3 className="text-xl font-semibold mb-4">Edit Room</h3>
-            <div className="space-y-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-semibold">Edit Room</h3>
+              <button
+                onClick={() => {
+                  setShowEditModal(false);
+                  setSelectedRoom(null);
+                  resetForm();
+                }}
+                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-xs font-medium text-gray-700 mb-1">
                   Room Number *
                 </label>
                 <input
@@ -557,7 +594,7 @@ const RoomsDashboard: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-xs font-medium text-gray-700 mb-1">
                   Display Name
                 </label>
                 <input
@@ -570,7 +607,7 @@ const RoomsDashboard: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-xs font-medium text-gray-700 mb-1">
                   Room Type *
                 </label>
                 <select
@@ -580,18 +617,22 @@ const RoomsDashboard: React.FC = () => {
                   }
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
                 >
-                  <option value="">-- Select Room Type --</option>
+                  <option value="">-- Select a Type --</option>
                   <option value="PRIVATE_ROOM">Private Room</option>
-                  <option value="SEMI_PRIVATE_M">Semi-Private (Male)</option>
-                  <option value="SEMI_PRIVATE_F">Semi-Private (Female)</option>
-                  <option value="GENERAL_WARD_M">General Ward (Male)</option>
-                  <option value="GENERAL_WARD_F">General Ward (Female)</option>
-                  <option value="GENERAL_WARD">General Ward</option>
+                  <option value="SEMI_PRIVATE_MALE">Semi-Private (Male)</option>
+                  <option value="SEMI_PRIVATE_FEMALE">
+                    Semi-Private (Female)
+                  </option>
+                  <option value="ICU">ICU</option>
+                  <option value="EMERGENCY">Emergency</option>
+                  <option value="OPERATION_THEATER">Operation Theater</option>
+                  <option value="RECOVERY_ROOM">Recovery Room</option>
+                  <option value="ISOLATION">Isolation</option>
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Select Station *
+                <label className="block text-xs font-medium text-gray-700 mb-1">
+                  Station *
                 </label>
                 <select
                   value={formData.stationId}
@@ -610,7 +651,7 @@ const RoomsDashboard: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-xs font-medium text-gray-700 mb-1">
                   Description
                 </label>
                 <textarea
@@ -634,27 +675,27 @@ const RoomsDashboard: React.FC = () => {
                 />
                 <label
                   htmlFor="isActiveEdit"
-                  className="ml-2 text-sm text-gray-700"
+                  className="ml-2 text-xs text-gray-700"
                 >
                   Active
                 </label>
               </div>
-              <div className="flex gap-3 pt-4">
-                <button
-                  onClick={handleUpdateRoom}
-                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
-                >
-                  Update
-                </button>
+              <div className="flex justify-end gap-3 pt-4">
                 <button
                   onClick={() => {
                     setShowEditModal(false);
                     setSelectedRoom(null);
                     resetForm();
                   }}
-                  className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
                 >
                   Cancel
+                </button>
+                <button
+                  onClick={handleUpdateRoom}
+                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                >
+                  Update Room
                 </button>
               </div>
             </div>

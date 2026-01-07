@@ -43,6 +43,9 @@ export class DeviceController {
         },
         ports: {
           where: { isActive: true },
+          include: {
+            room: true, // Include room to detect if port is in different room
+          },
         },
       },
     });
