@@ -8,6 +8,7 @@ export const overviewSchema = z.object({
     endDate: dateSchema.optional(),
     roomId: z.string().uuid().optional(),
     stationId: z.string().uuid().optional(),
+    responseTimeFilter: z.enum(['all', 'less3', '3to5', '5to10', 'more10']).optional(),
   }),
 });
 
