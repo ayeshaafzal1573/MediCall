@@ -90,6 +90,7 @@ class ApiService {
   async getCallFrequency(filters?: DashboardFilters): Promise<{
     totalCalls: number;
     callsByShift: Record<string, number>;
+    currentShiftStats: Record<string, number>;
     trends: Array<{
       date: string;
       morning: number;
@@ -121,6 +122,7 @@ class ApiService {
   async getResponseTime(filters?: DashboardFilters): Promise<{
     avgResponseTime: number;
     responseTimeByShift: Record<string, number>;
+    currentShiftStats: Record<string, { avg: number; count: number }>;
     trends: Array<{
       date: string;
       morning: number;

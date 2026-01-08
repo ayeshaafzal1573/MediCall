@@ -2,8 +2,9 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Clock, Download, Filter, TrendingUp, BarChart3 } from "lucide-react";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
-import type { DashboardFilters, Shift } from "../../../types";
+import type { DashboardFilters } from "../../../types";
 import { exportResponseTimeToPDF } from "../../../utils/pdfExport";
+import ResponseTimeChart from "../../../components/charts/ResponseTimeChart";
 
 const CallsResponseTimeDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -14,6 +15,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
   const [data, setData] = useState<{
     avgResponseTime: number;
     responseTimeByShift: Record<string, number>;
+    currentShiftStats: Record<string, { avg: number; count: number }>;
     trends: Array<{
       date: string;
       morning: number;
@@ -42,6 +44,29 @@ const CallsResponseTimeDashboard: React.FC = () => {
     responseTimeFilter: "all",
   });
 
+  // Get current shift
+  const getCurrentShift = (): "MORNING" | "EVENING" | "NIGHT" => {
+    const now = new Date();
+    const hour = now.getHours();
+    const minute = now.getMinutes();
+    const currentMinutes = hour * 60 + minute;
+
+    const morningStart = 8 * 60 + 30; // 08:30
+    const eveningStart = 14 * 60 + 30; // 14:30
+    const nightStart = 20 * 60 + 30; // 20:30
+
+    if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
+      return "MORNING";
+    } else if (currentMinutes >= eveningStart && currentMinutes < nightStart) {
+      return "EVENING";
+    } else {
+      return "NIGHT";
+    }
+  };
+
+  const currentShift = getCurrentShift();
+  const isShiftIncharge = user?.role === "SHIFT_INCHARGE";
+
   // Fetch rooms, stations, and shift incharges for filters
   useEffect(() => {
     const fetchFilterData = async () => {
@@ -51,6 +76,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
           apiService.getStations(),
           apiService.getUsers({ role: "SHIFT_INCHARGE" }),
         ]);
+        console.log("Fetched rooms:", roomsRes.rooms);
         setRooms(roomsRes.rooms);
         setStations(stationsRes.stations);
         setShiftIncharges(usersRes.users);
@@ -107,6 +133,9 @@ const CallsResponseTimeDashboard: React.FC = () => {
     try {
       setLoading(true);
       const response = await apiService.getResponseTime(filters);
+      console.log("Response Time API Response:", response);
+      console.log("Trends:", response.trends);
+      console.log("Current Shift Stats:", response.currentShiftStats);
       setData(response);
     } catch (error) {
       console.error("Error fetching response time data:", error);
@@ -166,15 +195,18 @@ const CallsResponseTimeDashboard: React.FC = () => {
     return data.responseTimeByShift[shiftKey] || 0;
   }, [data, selectedShift]);
 
-  // Calculate shift-specific averages
+  // Calculate shift-specific averages from currentShiftStats (today's data)
   const shiftAverages = useMemo(() => {
     if (!data) return { all: 0, morning: 0, evening: 0, night: 0 };
 
     return {
-      all: data.avgResponseTime,
-      morning: data.responseTimeByShift.MORNING || 0,
-      evening: data.responseTimeByShift.EVENING || 0,
-      night: data.responseTimeByShift.NIGHT || 0,
+      all:
+        (data.currentShiftStats?.MORNING?.avg || 0) +
+        (data.currentShiftStats?.EVENING?.avg || 0) +
+        (data.currentShiftStats?.NIGHT?.avg || 0),
+      morning: data.currentShiftStats?.MORNING?.avg || 0,
+      evening: data.currentShiftStats?.EVENING?.avg || 0,
+      night: data.currentShiftStats?.NIGHT?.avg || 0,
     };
   }, [data]);
 
@@ -204,47 +236,60 @@ const CallsResponseTimeDashboard: React.FC = () => {
 
       {/* Summary Cards */}
       {data && (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="flex items-center justify-between mb-2">
-              <Clock className="w-8 h-8 text-blue-500" />
+        <div
+          className={`grid grid-cols-1 gap-6 ${
+            isShiftIncharge ? "md:grid-cols-1" : "md:grid-cols-4"
+          }`}
+        >
+          {/* Show only current shift card for SHIFT_INCHARGE, all cards for MANAGER/ADMIN */}
+          {!isShiftIncharge && (
+            <div className="bg-white rounded-lg shadow p-6">
+              <div className="flex items-center justify-between mb-2">
+                <Clock className="w-8 h-8 text-blue-500" />
+              </div>
+              <p className="text-sm text-gray-600">Avg Response Time</p>
+              <p className="text-3xl font-bold text-blue-600 mt-2">
+                {formatTime(Math.round(shiftAverages.all))}
+              </p>
+              <p className="text-xs text-gray-500 mt-1">All shifts combined</p>
             </div>
-            <p className="text-sm text-gray-600">Avg Response Time</p>
-            <p className="text-3xl font-bold text-blue-600 mt-2">
-              {formatTime(Math.round(shiftAverages.all))}
-            </p>
-            <p className="text-xs text-gray-500 mt-1">All shifts combined</p>
-          </div>
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="flex items-center justify-between mb-2">
-              <TrendingUp className="w-8 h-8 text-green-500" />
+          )}
+          {(!isShiftIncharge || currentShift === "MORNING") && (
+            <div className="bg-white rounded-lg shadow p-6">
+              <div className="flex items-center justify-between mb-2">
+                <TrendingUp className="w-8 h-8 text-green-500" />
+              </div>
+              <p className="text-sm text-gray-600">Morning Shift Avg</p>
+              <p className="text-3xl font-bold text-green-600 mt-2">
+                {formatTime(Math.round(shiftAverages.morning))}
+              </p>
+              <p className="text-xs text-gray-500 mt-1">08:30 AM - 02:30 PM</p>
             </div>
-            <p className="text-sm text-gray-600">Morning Shift Avg</p>
-            <p className="text-3xl font-bold text-green-600 mt-2">
-              {formatTime(Math.round(shiftAverages.morning))}
-            </p>
-            <p className="text-xs text-gray-500 mt-1">06:30 AM - 02:30 PM</p>
-          </div>
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="flex items-center justify-between mb-2">
-              <TrendingUp className="w-8 h-8 text-orange-500" />
+          )}
+          {(!isShiftIncharge || currentShift === "EVENING") && (
+            <div className="bg-white rounded-lg shadow p-6">
+              <div className="flex items-center justify-between mb-2">
+                <TrendingUp className="w-8 h-8 text-orange-500" />
+              </div>
+              <p className="text-sm text-gray-600">Evening Shift Avg</p>
+              <p className="text-3xl font-bold text-orange-600 mt-2">
+                {formatTime(Math.round(shiftAverages.evening))}
+              </p>
+              <p className="text-xs text-gray-500 mt-1">02:30 PM - 08:30 PM</p>
             </div>
-            <p className="text-sm text-gray-600">Evening Shift Avg</p>
-            <p className="text-3xl font-bold text-orange-600 mt-2">
-              {formatTime(Math.round(shiftAverages.evening))}
-            </p>
-            <p className="text-xs text-gray-500 mt-1">02:30 PM - 08:30 PM</p>
-          </div>
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="flex items-center justify-between mb-2">
-              <TrendingUp className="w-8 h-8 text-purple-500" />
+          )}
+          {(!isShiftIncharge || currentShift === "NIGHT") && (
+            <div className="bg-white rounded-lg shadow p-6">
+              <div className="flex items-center justify-between mb-2">
+                <TrendingUp className="w-8 h-8 text-purple-500" />
+              </div>
+              <p className="text-sm text-gray-600">Night Shift Avg</p>
+              <p className="text-3xl font-bold text-purple-600 mt-2">
+                {formatTime(Math.round(shiftAverages.night))}
+              </p>
+              <p className="text-xs text-gray-500 mt-1">08:30 PM - 08:30 AM</p>
             </div>
-            <p className="text-sm text-gray-600">Night Shift Avg</p>
-            <p className="text-3xl font-bold text-purple-600 mt-2">
-              {formatTime(Math.round(shiftAverages.night))}
-            </p>
-            <p className="text-xs text-gray-500 mt-1">08:30 PM - 06:30 AM</p>
-          </div>
+          )}
         </div>
       )}
 
@@ -444,162 +489,95 @@ const CallsResponseTimeDashboard: React.FC = () => {
 
             {/* Shift Selection Buttons */}
             <div className="flex gap-2 mb-6">
-              <button
-                onClick={() => setSelectedShift("all")}
-                style={
-                  selectedShift === "all" ? { backgroundColor: "#4F90C0" } : {}
-                }
-                className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
-                  selectedShift === "all"
-                    ? "text-white"
-                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                }`}
-              >
-                All Shifts
-              </button>
-              <button
-                onClick={() => setSelectedShift("morning")}
-                style={
-                  selectedShift === "morning"
-                    ? { backgroundColor: "#4F90C0" }
-                    : {}
-                }
-                className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
-                  selectedShift === "morning"
-                    ? "text-white"
-                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                }`}
-              >
-                Morning
-              </button>
-              <button
-                onClick={() => setSelectedShift("evening")}
-                style={
-                  selectedShift === "evening"
-                    ? { backgroundColor: "#4F90C0" }
-                    : {}
-                }
-                className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
-                  selectedShift === "evening"
-                    ? "text-white"
-                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                }`}
-              >
-                Evening
-              </button>
-              <button
-                onClick={() => setSelectedShift("night")}
-                style={
-                  selectedShift === "night"
-                    ? { backgroundColor: "#4F90C0" }
-                    : {}
-                }
-                className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
-                  selectedShift === "night"
-                    ? "text-white"
-                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                }`}
-              >
-                Night
-              </button>
-            </div>
-
-            {/* Chart Placeholder */}
-            <div className="h-64 flex items-center justify-center bg-gray-50 rounded-lg mb-4 relative">
-              <div className="text-center">
-                {chartType === "line" ? (
-                  <TrendingUp className="w-16 h-16 text-gray-400 mx-auto mb-2" />
-                ) : (
-                  <BarChart3 className="w-16 h-16 text-gray-400 mx-auto mb-2" />
-                )}
-                <p className="text-gray-500">
-                  {chartType === "line" ? "Line Chart" : "Bar Chart"}{" "}
-                  visualization coming soon
-                </p>
-                <p className="text-sm text-gray-400 mt-1">
-                  Data available: {filteredTrends.length} data points
-                </p>
-                {filteredTrends.length > 0 && (
-                  <div className="mt-4 text-xs text-gray-500">
-                    Average: {formatTime(Math.round(avgResponseTime))} (shown as
-                    dotted line)
-                  </div>
-                )}
-              </div>
-              {/* Average line indicator (dotted) */}
-              {filteredTrends.length > 0 && (
-                <div className="absolute bottom-4 left-4 right-4 border-t-2 border-dashed border-gray-400 opacity-50"></div>
+              {isShiftIncharge ? (
+                /* SHIFT_INCHARGE: Show only their current shift button (non-clickable) */
+                <div
+                  style={{ backgroundColor: "#4F90C0" }}
+                  className="px-4 py-2 rounded-lg font-medium text-white"
+                >
+                  {currentShift === "MORNING"
+                    ? "Morning Shift"
+                    : currentShift === "EVENING"
+                    ? "Evening Shift"
+                    : "Night Shift"}
+                </div>
+              ) : (
+                /* MANAGER/ADMIN: Show all shift toggle buttons */
+                <>
+                  <button
+                    onClick={() => setSelectedShift("all")}
+                    style={
+                      selectedShift === "all"
+                        ? { backgroundColor: "#4F90C0" }
+                        : {}
+                    }
+                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
+                      selectedShift === "all"
+                        ? "text-white"
+                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                    }`}
+                  >
+                    All Shifts
+                  </button>
+                  <button
+                    onClick={() => setSelectedShift("morning")}
+                    style={
+                      selectedShift === "morning"
+                        ? { backgroundColor: "#4F90C0" }
+                        : {}
+                    }
+                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
+                      selectedShift === "morning"
+                        ? "text-white"
+                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                    }`}
+                  >
+                    Morning
+                  </button>
+                  <button
+                    onClick={() => setSelectedShift("evening")}
+                    style={
+                      selectedShift === "evening"
+                        ? { backgroundColor: "#4F90C0" }
+                        : {}
+                    }
+                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
+                      selectedShift === "evening"
+                        ? "text-white"
+                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                    }`}
+                  >
+                    Evening
+                  </button>
+                  <button
+                    onClick={() => setSelectedShift("night")}
+                    style={
+                      selectedShift === "night"
+                        ? { backgroundColor: "#4F90C0" }
+                        : {}
+                    }
+                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
+                      selectedShift === "night"
+                        ? "text-white"
+                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                    }`}
+                  >
+                    Night
+                  </button>
+                </>
               )}
             </div>
 
-            {/* Historical Data Table */}
-            {filteredTrends.length > 0 && (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">
-                        Date
-                      </th>
-                      {selectedShift === "all" && (
-                        <>
-                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">
-                            Morning
-                          </th>
-                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">
-                            Evening
-                          </th>
-                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">
-                            Night
-                          </th>
-                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">
-                            Total Avg
-                          </th>
-                        </>
-                      )}
-                      {selectedShift !== "all" && (
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">
-                          Avg Response Time
-                        </th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {filteredTrends.map((trend) => (
-                      <tr key={trend.date}>
-                        <td className="px-4 py-2 whitespace-nowrap text-gray-900">
-                          {new Date(trend.date).toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                          })}
-                        </td>
-                        {selectedShift === "all" && (
-                          <>
-                            <td className="px-4 py-2 whitespace-nowrap text-gray-600">
-                              {formatTime(Math.round(trend.morning))}
-                            </td>
-                            <td className="px-4 py-2 whitespace-nowrap text-gray-600">
-                              {formatTime(Math.round(trend.evening))}
-                            </td>
-                            <td className="px-4 py-2 whitespace-nowrap text-gray-600">
-                              {formatTime(Math.round(trend.night))}
-                            </td>
-                            <td className="px-4 py-2 whitespace-nowrap font-semibold text-gray-900">
-                              {formatTime(Math.round(trend.total))}
-                            </td>
-                          </>
-                        )}
-                        {selectedShift !== "all" && (
-                          <td className="px-4 py-2 whitespace-nowrap font-semibold text-gray-900">
-                            {formatTime(Math.round(trend.value))}
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            {/* Response Time Chart */}
+            <div className="mb-4">
+              <ResponseTimeChart
+                data={data.trends}
+                selectedShift={selectedShift}
+                chartType={chartType}
+                isShiftIncharge={isShiftIncharge}
+                currentShift={currentShift}
+              />
+            </div>
           </div>
         </>
       ) : (
