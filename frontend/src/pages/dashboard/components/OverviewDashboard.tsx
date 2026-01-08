@@ -11,6 +11,7 @@ import { apiService } from '../../../services/api';
 import { websocketService } from '../../../services/websocket';
 import type { CallEvent, DashboardFilters, WebSocketMessage } from '../../../types';
 import { Shift } from '../../../types';
+import { exportOverviewToPDF } from '../../../utils/pdfExport';
 
 interface OverviewDashboardProps {
   realTimeData?: CallEvent[];
@@ -31,6 +32,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
     completionRate: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [filterLoading, setFilterLoading] = useState(false);
   const [now, setNow] = useState<Date>(new Date());
   const [callMap, setCallMap] = useState<Map<string, CallEvent>>(new Map());
 
@@ -68,16 +70,23 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
     }
   }, []);
 
+  // Track previous filter to detect changes
+  const prevFilterRef = React.useRef<string>(responseTimeFilter);
+
   // Fetch dashboard data
   useEffect(() => {
     const fetchData = async (): Promise<void> => {
       try {
-        if (!loading) {
-          // Don't show spinner after initial load
-          // Just refresh data silently in the background
-        } else {
+        // Show loading state when switching filters
+        const isFilterChange = prevFilterRef.current !== responseTimeFilter && !loading;
+        if (loading) {
           setLoading(true);
+        } else if (isFilterChange) {
+          // When switching filters, show loading in the table
+          setFilterLoading(true);
         }
+        prevFilterRef.current = responseTimeFilter;
+        
         const filters: DashboardFilters = {
           responseTimeFilter,
         };
@@ -113,14 +122,19 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
         console.error('Error fetching overview data:', error);
       } finally {
         setLoading(false);
+        setFilterLoading(false);
       }
     };
 
     fetchData();
-    // Refresh stats every 30 seconds (but calls update via WebSocket)
-    const interval = setInterval(fetchData, 30000);
-    return () => clearInterval(interval);
-  }, [responseTimeFilter, user, loading]);
+    // Refresh stats every 30 seconds (but calls update via WebSocket) - only if filter is 'all'
+    if (responseTimeFilter === 'all') {
+      const interval = setInterval(() => {
+        fetchData();
+      }, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [responseTimeFilter, user]);
 
   // WebSocket real-time updates for call events
   useEffect(() => {
@@ -453,7 +467,8 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                     // TODO: Implement Excel export for ADMIN
                     alert('Excel export coming soon');
                   }}
-                  className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 transition-colors flex items-center gap-2"
+                  style={{ backgroundColor: '#4F90C0' }}
+                  className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" />
                   Export Excel
@@ -462,10 +477,20 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
               {(user?.role === 'SHIFT_INCHARGE' || user?.role === 'MANAGER') && (
                 <button
                   onClick={() => {
-                    // TODO: Implement PDF export
-                    alert('PDF export coming soon');
+                    const filterLabel = responseTimeFilters.find(f => f.value === responseTimeFilter)?.label || 'All Responses';
+                    const currentShift = getShiftTiming(getCurrentShift());
+                    const currentDate = new Date().toLocaleString('en-US', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    });
+                    exportOverviewToPDF(stats, sortedData, filterLabel, currentShift, currentDate);
                   }}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors flex items-center gap-2"
+                  style={{ backgroundColor: '#4F90C0' }}
+                  className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" />
                   Export PDF
@@ -475,10 +500,10 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
           </div>
         </div>
 
-        {loading ? (
+        {(loading || filterLoading) ? (
           <div className="p-12 text-center">
-            <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-            <p className="text-gray-600">Loading active calls...</p>
+            <div className="w-12 h-12 border-4 rounded-full animate-spin mx-auto mb-4" style={{ borderColor: '#4F90C0', borderTopColor: 'transparent' }}></div>
+            <p className="text-gray-600">Loading {responseTimeFilter === 'all' ? 'active' : 'resolved'} calls...</p>
           </div>
         ) : sortedData.length === 0 ? (
           <div className="p-12 text-center">

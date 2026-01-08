@@ -3,6 +3,7 @@ import { BarChart3, Download, Calendar, Filter } from 'lucide-react';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { apiService } from '../../../services/api';
 import type { DashboardFilters, Shift } from '../../../types';
+import { exportCallsFrequencyToPDF } from '../../../utils/pdfExport';
 
 const CallsFrequencyDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -98,8 +99,16 @@ const CallsFrequencyDashboard: React.FC = () => {
   };
 
   const handleExport = (): void => {
-    // TODO: Implement PDF export
-    alert('PDF export coming soon');
+    if (!data) return;
+    const currentDate = new Date().toLocaleString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    exportCallsFrequencyToPDF(data, currentDate);
   };
 
   // Filter trends by selected shift
@@ -142,7 +151,8 @@ const CallsFrequencyDashboard: React.FC = () => {
         <div className="flex gap-3">
           <button
             onClick={handleExport}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors flex items-center gap-2"
+            style={{ backgroundColor: '#4F90C0' }}
+            className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2"
           >
             <Download className="w-4 h-4" />
             Export PDF
