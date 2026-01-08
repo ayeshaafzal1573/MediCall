@@ -89,13 +89,26 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
 
         const response = await apiService.getOverview(filters);
         setStats(response.stats);
-        // Update call map with fresh data
-        const newMap = new Map<string, CallEvent>();
-        response.activeCalls.forEach((call) => {
-          newMap.set(call.id, call);
-        });
-        setCallMap(newMap);
+        
+        // Always update filteredData with the response
         setFilteredData(response.activeCalls);
+        
+        // Update call map with fresh data (only for active calls when filter is 'all')
+        if (responseTimeFilter === 'all') {
+          // When showing active calls, update the map with fresh data
+          // This ensures real-time updates work correctly
+          const newMap = new Map<string, CallEvent>();
+          response.activeCalls.forEach((call) => {
+            // Only add active calls to the map
+            if (call.status === 'PENDING' || call.status === 'IN_PROGRESS') {
+              newMap.set(call.id, call);
+            }
+          });
+          setCallMap(newMap);
+        } else {
+          // When showing resolved calls, clear the map (no real-time updates needed)
+          setCallMap(new Map());
+        }
       } catch (error) {
         console.error('Error fetching overview data:', error);
       } finally {
@@ -252,21 +265,59 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
     return Array.from(callMap.values());
   }, [callMap]);
 
-  // Sort: Show PENDING and IN_PROGRESS calls (Active Calls = not resolved)
+  // Sort data based on filter
+  // CRITICAL: Table count MUST match card count when filter is 'all'
+  // Card uses stats.activeCalls from COUNT query, table uses filteredData (same query result)
+  // When filter is 'all', both should show the exact same count
   const sortedData = useMemo(() => {
-    const dataToSort = activeCallsList.length > 0 ? activeCallsList : filteredData;
-    return [...dataToSort].filter((call) => {
-      // Show PENDING and IN_PROGRESS calls (Active Calls = waiting to be resolved)
-      return call.status === 'PENDING' || call.status === 'IN_PROGRESS';
-    }).sort((a, b) => {
-      return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
-    });
-  }, [activeCallsList, filteredData]);
+    if (responseTimeFilter === 'all') {
+      // For "All Responses", use filteredData (from API) to ensure sync with card
+      // filteredData comes from the same query that generates stats.activeCalls
+      // Filter to ensure only active calls are shown
+      const activeCallsFromAPI = [...filteredData].filter((call) => {
+        return call.status === 'PENDING' || call.status === 'IN_PROGRESS';
+      });
+      
+      // Use real-time data (activeCallsList) only if:
+      // 1. It exists and has the same count as stats.activeCalls
+      // 2. All calls in the list are active (PENDING/IN_PROGRESS)
+      // 3. The count matches filteredData count
+      if (activeCallsList.length > 0 && 
+          activeCallsList.length === stats.activeCalls && 
+          activeCallsList.length === activeCallsFromAPI.length) {
+        const allActiveInList = activeCallsList.every(call => 
+          call.status === 'PENDING' || call.status === 'IN_PROGRESS'
+        );
+        if (allActiveInList) {
+          // Use real-time data (all counts match and data is valid)
+          return [...activeCallsList].sort((a, b) => {
+            return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+          });
+        }
+      }
+      
+      // Default to API data (filteredData) to ensure sync with card
+      // This ensures table count always matches card count
+      return activeCallsFromAPI.sort((a, b) => {
+        return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+      });
+    } else {
+      // For resolved calls filters, use filteredData directly (backend already filtered by response time and current shift)
+      // Backend query filters by: status='RESOLVED', responseTimeSeconds range, and current shift timestamp
+      return [...filteredData].filter((call) => {
+        // Backend already filtered by responseTimeSeconds range and current shift, just verify status
+        return call.status === 'RESOLVED' && call.responseTimeSeconds !== null && call.responseTimeSeconds !== undefined;
+      }).sort((a, b) => {
+        return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+      });
+    }
+  }, [activeCallsList, filteredData, responseTimeFilter, stats.activeCalls]);
 
-  // Update active calls count from sortedData
+  // Active calls count should always come from stats (not from sortedData)
+  // sortedData can be filtered resolved calls, but stats.activeCalls is always accurate
   const activeCallsCount = useMemo(() => {
-    return sortedData.length;
-  }, [sortedData]);
+    return stats.activeCalls;
+  }, [stats.activeCalls]);
 
   const responseTimeFilters = [
     { label: 'All Responses', value: 'all' as const },
@@ -371,9 +422,13 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
         <div className="p-6 border-b border-gray-200">
           <div className="flex justify-between items-center">
             <div>
-              <h2 className="text-xl font-semibold text-gray-900">Active Calls</h2>
+              <h2 className="text-xl font-semibold text-gray-900">
+                {responseTimeFilter === 'all' ? 'Active Calls' : 'Resolved Calls'}
+              </h2>
               <p className="text-sm text-gray-600 mt-1">
-                Showing all pending calls • Sorted by priority
+                {responseTimeFilter === 'all' 
+                  ? 'Showing all pending calls • Sorted by priority'
+                  : `Showing resolved calls ${responseTimeFilters.find(f => f.value === responseTimeFilter)?.label.toLowerCase() || ''} • Sorted by timestamp`}
               </p>
             </div>
             <div className="flex gap-3">
@@ -428,7 +483,11 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
         ) : sortedData.length === 0 ? (
           <div className="p-12 text-center">
             <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
-            <p className="text-gray-600">No active calls at the moment</p>
+            <p className="text-gray-600">
+              {responseTimeFilter === 'all' 
+                ? 'No active calls at the moment'
+                : 'No resolved calls found for this filter'}
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -454,7 +513,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                     Status
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Wait Time
+                    {responseTimeFilter === 'all' ? 'Wait Time' : 'Response Time'}
                   </th>
                 </tr>
               </thead>
@@ -500,18 +559,31 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                               : 'bg-green-100 text-green-800'
                           }`}
                         >
-                          {call.status === 'PENDING' ? 'In Progress' : call.status}
+                          {call.status === 'PENDING' 
+                            ? 'In Progress' 
+                            : call.status === 'IN_PROGRESS'
+                            ? 'In Progress'
+                            : 'Resolved'}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div
-                          className={`px-3 py-1 rounded-lg text-sm font-medium flex items-center gap-1 ${getWaitTimeColor(
-                            call.timestamp
-                          )}`}
-                        >
-                          <Clock className="w-3 h-3" />
-                          {formatWaitTime(call.timestamp)}
-                        </div>
+                        {responseTimeFilter === 'all' ? (
+                          <div
+                            className={`px-3 py-1 rounded-lg text-sm font-medium flex items-center gap-1 ${getWaitTimeColor(
+                              call.timestamp
+                            )}`}
+                          >
+                            <Clock className="w-3 h-3" />
+                            {formatWaitTime(call.timestamp)}
+                          </div>
+                        ) : (
+                          <div className="px-3 py-1 rounded-lg text-sm font-medium flex items-center gap-1 bg-green-100 text-green-800">
+                            <Clock className="w-3 h-3" />
+                            {call.responseTimeSeconds !== null && call.responseTimeSeconds !== undefined
+                              ? `${Math.floor(call.responseTimeSeconds / 60)} min ${call.responseTimeSeconds % 60} sec`
+                              : 'N/A'}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -522,7 +594,9 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
         )}
 
         <div className="p-4 border-t border-gray-200 flex justify-between items-center text-sm text-gray-600">
-          <span>Showing {sortedData.length} active calls</span>
+          <span>
+            Showing {sortedData.length} {responseTimeFilter === 'all' ? 'active' : 'resolved'} call{sortedData.length !== 1 ? 's' : ''}
+          </span>
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 rounded-full bg-red-500"></div>
