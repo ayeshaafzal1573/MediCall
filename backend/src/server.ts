@@ -9,7 +9,10 @@ import { websocketService } from "./services/websocket.service";
 import { heartbeatMonitorService } from "./services/heartbeat-monitor.service";
 import { httpFallbackService } from "./services/http-fallback.service";
 import authRoutes from "./routes/auth.routes";
-import dashboardRoutes from "./routes/dashboard.routes";
+import overviewRoutes from "./routes/overview.routes";
+import callsFrequencyRoutes from "./routes/callsfrequency.routes";
+import responseTimeRoutes from "./routes/responsetime.routes";
+import ledRoutes from "./routes/led.routes";
 import deviceRoutes from "./routes/device.routes";
 import eventRoutes from "./routes/event.routes";
 import userRoutes from "./routes/user.routes";
@@ -63,7 +66,10 @@ async function build() {
 
   // Register routes
   await fastify.register(authRoutes, { prefix: "/api/auth" });
-  await fastify.register(dashboardRoutes, { prefix: "/api/dashboard" });
+  await fastify.register(overviewRoutes, { prefix: "/api/dashboard" });
+  await fastify.register(callsFrequencyRoutes, { prefix: "/api/dashboard" });
+  await fastify.register(responseTimeRoutes, { prefix: "/api/dashboard" });
+  await fastify.register(ledRoutes, { prefix: "/api/dashboard" });
   await fastify.register(deviceRoutes, { prefix: "/api/devices" });
   await fastify.register(eventRoutes, { prefix: "/api/events" });
   await fastify.register(userRoutes, { prefix: "/api/users" });

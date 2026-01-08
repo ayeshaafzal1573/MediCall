@@ -2,7 +2,7 @@ import { FastifyRequest, FastifyReply } from 'fastify';
 import { prisma } from '../server';
 import { getUserAccessibleStations } from '../utils/rbac';
 
-export class DashboardController {
+export class OverviewController {
   /**
    * Get overview dashboard data
    */
@@ -147,23 +147,37 @@ export class DashboardController {
 
       const rangeFilter = responseTimeRanges[responseTimeFilter];
       if (!rangeFilter) {
-        // Invalid filter, fall back to active calls
-        responseTimeFilter = 'all';
+        // Invalid filter, fall back to active calls - will be handled by !callsQuery check below
       } else {
-        callsQuery = {
-          where: {
-            ...where,
-            eventType: 'CALL', // Only CALL events, not RESET events
-            status: 'RESOLVED',
-            responseTimeSeconds: { 
-              not: null,
-              ...rangeFilter
-            },
-            timestamp: {
-              gte: shiftStart,
-              lt: shiftEnd,
-            },
+        // Build the resolved calls where clause
+        // For resolved calls with response time filter, always use shift timestamp (not startDate/endDate)
+        // Prisma comparison operators (lt, gt, gte, lte) automatically exclude null values
+        const resolvedWhere: any = {
+          eventType: 'CALL', // Only CALL events, not RESET events
+          status: 'RESOLVED',
+          responseTimeSeconds: rangeFilter, // This automatically excludes null
+          timestamp: {
+            gte: shiftStart,
+            lt: shiftEnd,
           },
+        };
+
+        // Set stationId filter
+        if (stationId && stationIds.includes(stationId)) {
+          // If specific stationId is provided and user has access, use it
+          resolvedWhere.stationId = stationId;
+        } else if (stationIds.length > 0) {
+          // Otherwise, use all accessible stations
+          resolvedWhere.stationId = { in: stationIds };
+        }
+
+        // Add roomId filter if provided
+        if (roomId) {
+          resolvedWhere.roomId = roomId;
+        }
+
+        callsQuery = {
+          where: resolvedWhere,
         include: {
           port: {
             include: {
@@ -254,6 +268,7 @@ export class DashboardController {
       };
     });
 
+
     // ALWAYS calculate active calls count for stats (regardless of filter)
     // Use the EXACT same query structure as when filter is 'all' to ensure sync
     // This ensures card count matches table count when filter is 'all'
@@ -330,208 +345,6 @@ export class DashboardController {
       },
       activeCalls: activeCalls, // This contains either active calls or resolved calls based on filter
       recentCalls: activeCalls.slice(0, 50),
-    };
-  }
-
-  /**
-   * Get call frequency data
-   */
-  static async getCallFrequency(request: FastifyRequest, reply: FastifyReply) {
-    const user = (request as any).user;
-    const validated = (request as any).validated;
-    const { startDate, endDate, roomId, stationId } = validated?.query || request.query || {};
-
-    const stationIds = await getUserAccessibleStations(user.id, user.role);
-
-    const where: any = {
-      eventType: 'CALL',
-      stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
-    };
-
-    if (startDate) {
-      where.timestamp = { ...where.timestamp, gte: new Date(startDate) };
-    }
-    if (endDate) {
-      where.timestamp = { ...where.timestamp, lte: new Date(endDate) };
-    }
-    if (roomId) {
-      where.roomId = roomId;
-    }
-    if (stationId && stationIds.includes(stationId)) {
-      where.stationId = stationId;
-    }
-
-    const calls = await prisma.callEvent.findMany({
-      where,
-      include: {
-        port: {
-          include: {
-            device: {
-              include: {
-                room: true,
-              },
-            },
-          },
-        },
-      },
-      orderBy: { timestamp: 'asc' },
-    });
-
-    // Group by date and shift
-    const trends: Array<{
-      date: string;
-      morning: number;
-      evening: number;
-      night: number;
-    }> = [];
-
-    const callsByShift: Record<string, number> = {
-      MORNING: 0,
-      EVENING: 0,
-      NIGHT: 0,
-    };
-
-    calls.forEach((call) => {
-      const date = new Date(call.timestamp).toISOString().split('T')[0];
-      callsByShift[call.shift] = (callsByShift[call.shift] || 0) + 1;
-
-      let trend = trends.find((t) => t.date === date);
-      if (!trend) {
-        trend = { date, morning: 0, evening: 0, night: 0 };
-        trends.push(trend);
-      }
-      trend[call.shift.toLowerCase() as 'morning' | 'evening' | 'night']++;
-    });
-
-    const responseTimes = calls.map(() => 0); // Placeholder
-    const responseTimeValues = responseTimes.filter((rt): rt is number => rt > 0);
-
-    return {
-      totalCalls: calls.length,
-      callsByShift,
-      trends,
-      min: responseTimeValues.length > 0 ? Math.min(...responseTimeValues) : 0,
-      max: responseTimeValues.length > 0 ? Math.max(...responseTimeValues) : 0,
-      avg: responseTimeValues.length > 0
-        ? responseTimeValues.reduce((a, b) => a + b, 0) / responseTimeValues.length
-        : 0,
-    };
-  }
-
-  /**
-   * Get response time data
-   */
-  static async getResponseTime(request: FastifyRequest, reply: FastifyReply) {
-    const user = (request as any).user;
-    const validated = (request as any).validated;
-    const { startDate, endDate, roomId, stationId, responseTimeFilter } = validated?.query || request.query || {};
-
-    const stationIds = await getUserAccessibleStations(user.id, user.role);
-
-    const where: any = {
-      eventType: 'RESET',
-      responseTimeSeconds: { not: null },
-      stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
-    };
-
-    if (startDate) {
-      where.timestamp = { ...where.timestamp, gte: new Date(startDate) };
-    }
-    if (endDate) {
-      where.timestamp = { ...where.timestamp, lte: new Date(endDate) };
-    }
-    if (roomId) {
-      where.roomId = roomId;
-    }
-    if (stationId && stationIds.includes(stationId)) {
-      where.stationId = stationId;
-    }
-
-    // Filter by response time range
-    if (responseTimeFilter && responseTimeFilter !== 'all') {
-      const ranges: Record<string, { gte?: number; lte?: number; lt?: number; gt?: number }> = {
-        less3: { lt: 180 }, // Less than 3 minutes
-        '3to5': { gte: 180, lte: 300 }, // 3-5 minutes
-        '5to10': { gte: 300, lte: 600 }, // 5-10 minutes
-        more10: { gt: 600 }, // More than 10 minutes
-      };
-      if (ranges[responseTimeFilter]) {
-        where.responseTimeSeconds = ranges[responseTimeFilter];
-      }
-    }
-
-    const resets = await prisma.callEvent.findMany({
-      where,
-      include: {
-        port: {
-          include: {
-            device: {
-              include: {
-                room: true,
-              },
-            },
-          },
-        },
-      },
-      orderBy: { timestamp: 'asc' },
-    });
-
-    const responseTimes = resets
-      .map((r) => r.responseTimeSeconds)
-      .filter((rt): rt is number => rt !== null);
-
-    // Group by date and shift
-    const trends: Array<{
-      date: string;
-      morning: number;
-      evening: number;
-      night: number;
-      total: number;
-    }> = [];
-
-    const responseTimeByShift: Record<string, number> = {
-      MORNING: 0,
-      EVENING: 0,
-      NIGHT: 0,
-    };
-
-    resets.forEach((reset) => {
-      const date = new Date(reset.timestamp).toISOString().split('T')[0];
-      const responseTime = reset.responseTimeSeconds || 0;
-
-      if (responseTimeByShift[reset.shift] === undefined) {
-        responseTimeByShift[reset.shift] = 0;
-      }
-      responseTimeByShift[reset.shift] += responseTime;
-
-      let trend = trends.find((t) => t.date === date);
-      if (!trend) {
-        trend = { date, morning: 0, evening: 0, night: 0, total: 0 };
-        trends.push(trend);
-      }
-      trend[reset.shift.toLowerCase() as 'morning' | 'evening' | 'night'] += responseTime;
-      trend.total += responseTime;
-    });
-
-    // Calculate averages
-    Object.keys(responseTimeByShift).forEach((shift) => {
-      const count = resets.filter((r) => r.shift === shift).length;
-      if (count > 0) {
-        responseTimeByShift[shift] = responseTimeByShift[shift] / count;
-      }
-    });
-
-    return {
-      avgResponseTime: responseTimes.length > 0
-        ? responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length
-        : 0,
-      responseTimeByShift,
-      trends,
-      min: responseTimes.length > 0 ? Math.min(...responseTimes) : 0,
-      max: responseTimes.length > 0 ? Math.max(...responseTimes) : 0,
-      avg: responseTimes.length > 0
-        ? responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length
-        : 0,
     };
   }
 }

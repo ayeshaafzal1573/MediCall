@@ -427,7 +427,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
               </h2>
               <p className="text-sm text-gray-600 mt-1">
                 {responseTimeFilter === 'all' 
-                  ? 'Showing all pending calls • Sorted by priority'
+                  ? 'Showing all pending calls • Sorted by latest'
                   : `Showing resolved calls ${responseTimeFilters.find(f => f.value === responseTimeFilter)?.label.toLowerCase() || ''} • Sorted by timestamp`}
               </p>
             </div>

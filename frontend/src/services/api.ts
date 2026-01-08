@@ -79,6 +79,9 @@ class ApiService {
     if (filters?.stationId) {
       queryParams.append("stationId", filters.stationId);
     }
+    if (filters?.responseTimeFilter) {
+      queryParams.append("responseTimeFilter", filters.responseTimeFilter);
+    }
 
     const query = queryParams.toString();
     return this.request(`/api/dashboard/overview${query ? `?${query}` : ""}`);
