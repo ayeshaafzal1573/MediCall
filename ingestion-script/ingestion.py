@@ -10,7 +10,7 @@ import json
 import time
 import threading
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional, Tuple
 from dataclasses import dataclass
 from urllib.parse import urlparse
@@ -459,7 +459,9 @@ class HTTPFallbackService:
             return
         
         is_active = entry['status'] == 1
-        event_timestamp = datetime.fromtimestamp(entry['timestamp'])
+        # Convert UTC Unix timestamp to naive UTC datetime
+        # Using utcfromtimestamp() gives naive datetime in UTC (no timezone info)
+        event_timestamp = datetime.utcfromtimestamp(entry['timestamp'])
         
         # Update port state
         port_type = port['portType']
@@ -736,13 +738,19 @@ class MQTTIngestionService:
         # Parse payload: {ip, rs, ab, at, ntp, m}
         ip_address = data.get('ip')
         ntp_synced = data.get('ntp') == 1
-        test_mode_value = data.get('m', 0)  # Extract "m" field (default 0=test)
-        test_mode = test_mode_value == 1  # Convert to boolean (0=test/false, 1=active/true)
+        m_value = data.get('m')
+        # Firmware spec: m = 1 -> Active Mode, m = 0 -> Test Mode
+        if m_value is None:
+            # If "m" not present, keep existing testMode flag (don't override)
+            # Use False here; DB update will preserve previous value via COALESCE
+            test_mode = False
+        else:
+            test_mode = (m_value == 0)
         
-        # Log test mode changes for debugging
-        if 'm' in data:
-            mode_str = "ACTIVE" if test_mode else "TEST"
-            logger.debug(f"Device {device_id} test mode: {mode_str} (m={test_mode_value})")
+        # Log mode changes for debugging
+        if m_value is not None:
+            mode_str = "TEST" if test_mode else "ACTIVE"
+            logger.debug(f"Device {device_id} mode: {mode_str} (m={m_value})")
         
         # Update device status with test mode
         self.db.update_device_status(device_id, 'ONLINE', ip_address, ntp_synced, test_mode)
@@ -789,9 +797,14 @@ class MQTTIngestionService:
             return
         
         # Parse payload: {lt, s, t}
+        # Note: 't' is Unix timestamp in UTC from hardware
         location_type = data.get('lt', 'b')
         status = data.get('s', 0)
-        event_timestamp = datetime.fromtimestamp(data.get('t', timestamp.timestamp()))
+        unix_timestamp = data.get('t', timestamp.timestamp())
+        # Convert UTC Unix timestamp to naive UTC datetime
+        # Using utcfromtimestamp() gives naive datetime in UTC (no timezone info)
+        # PostgreSQL TIMESTAMP WITHOUT TIME ZONE will store this as-is
+        event_timestamp = datetime.utcfromtimestamp(unix_timestamp)
         
         port_type = 'TOILET' if location_type == 't' else 'BED'
         is_active = status == 1
