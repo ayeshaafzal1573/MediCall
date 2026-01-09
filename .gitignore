@@ -5,4 +5,5 @@ dashboard.jsx
 *.ino
 build/
 *.exe
+*.zip
 *.msi
