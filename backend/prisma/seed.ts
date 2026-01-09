@@ -557,7 +557,8 @@ async function main() {
   // ============================================
   console.log("👤 Creating users...");
   const adminPassword = await bcrypt.hash("admin123", 10);
-  const managerPassword = await bcrypt.hash("manager123", 10);
+  const honPassword = await bcrypt.hash("hon123", 10);
+  const hnPassword = await bcrypt.hash("hn123", 10);
   const shiftPassword = await bcrypt.hash("shift123", 10);
 
   const admin = await prisma.user.upsert({
@@ -572,14 +573,26 @@ async function main() {
     },
   });
 
-  const manager = await prisma.user.upsert({
-    where: { email: "manager@ncs.com" },
+  const houseOfNursing = await prisma.user.upsert({
+    where: { email: "hon@ncs.com" },
     update: {},
     create: {
-      email: "manager@ncs.com",
-      password: managerPassword,
-      name: "Hospital Manager",
-      role: "MANAGER",
+      email: "hon@ncs.com",
+      password: honPassword,
+      name: "House of Nursing",
+      role: "HOUSE_OF_NURSING",
+      isActive: true,
+    },
+  });
+
+  const houseNursing = await prisma.user.upsert({
+    where: { email: "hn@ncs.com" },
+    update: {},
+    create: {
+      email: "hn@ncs.com",
+      password: hnPassword,
+      name: "House Nursing Ward-1",
+      role: "HOUSE_NURSING",
       isActive: true,
     },
   });
@@ -592,16 +605,40 @@ async function main() {
       password: shiftPassword,
       name: "Shift In-charge Ward-1",
       role: "SHIFT_INCHARGE",
+      shift: "MORNING",
       isActive: true,
     },
   });
   console.log("✅ Users created\n");
 
   // ============================================
-  // 7. ASSIGN SHIFT IN-CHARGE TO WARD-1
+  // 7. ASSIGN USERS TO STATIONS
   // ============================================
-  console.log("🔗 Assigning shift in-charge to Ward-1...");
-  const existingAssignment = await prisma.userStationAssignment.findFirst({
+  console.log("🔗 Assigning users to stations...");
+  
+  // Assign HOUSE_NURSING (HN) to Ward-1 - all shifts (shift = null means all shifts)
+  const existingHNAssignment = await prisma.userStationAssignment.findFirst({
+    where: {
+      userId: houseNursing.id,
+      stationId: ward1.id,
+      isActive: true,
+    },
+  });
+
+  if (!existingHNAssignment) {
+    await prisma.userStationAssignment.create({
+      data: {
+        userId: houseNursing.id,
+        stationId: ward1.id,
+        shift: null, // null = all shifts
+        assignedBy: admin.id,
+        isActive: true,
+      },
+    });
+  }
+
+  // Assign SHIFT_INCHARGE (SI) to Ward-1 - MORNING shift only
+  const existingSIAssignment = await prisma.userStationAssignment.findFirst({
     where: {
       userId: shiftIncharge.id,
       stationId: ward1.id,
@@ -609,17 +646,18 @@ async function main() {
     },
   });
 
-  if (!existingAssignment) {
+  if (!existingSIAssignment) {
     await prisma.userStationAssignment.create({
       data: {
         userId: shiftIncharge.id,
         stationId: ward1.id,
-        assignedBy: manager.id,
+        shift: "MORNING", // Specific shift for SI
+        assignedBy: admin.id,
         isActive: true,
       },
     });
   }
-  console.log("✅ Shift in-charge assigned\n");
+  console.log("✅ User station assignments created\n");
 
   // ============================================
   // 8. CREATE SYSTEM CONFIG
@@ -693,6 +731,25 @@ async function main() {
   console.log("✅ System configuration created\n");
 
   // ============================================
+  // 9. CREATE LED INDICATOR CONFIGURATION
+  // ============================================
+  console.log("🎨 Creating LED indicator configuration...");
+  await prisma.lEDIndicatorConfig.upsert({
+    where: { name: "Default" },
+    update: {},
+    create: {
+      name: "Default",
+      greenThreshold: 5, // Green indicator: 0 to 5 minutes
+      orangeThreshold: 10, // Orange indicator: >5 and <=10 minutes
+      // Red indicator: >10 minutes (calculated)
+      description: "Default LED dashboard indicator color thresholds",
+      isActive: true,
+      updatedBy: admin.id,
+    },
+  });
+  console.log("✅ LED indicator configuration created\n");
+
+  // ============================================
   // SUMMARY
   // ============================================
   console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
@@ -706,16 +763,20 @@ async function main() {
   console.log("     - Ward-3: 58 rooms (301-358)");
   console.log("   • Devices: 109 (1 per room)");
   console.log("   • Ports: 218+ (beds + toilets)");
-  console.log("   • Users: 3 (Admin, Manager, Shift-Incharge)");
+  console.log("   • Users: 4 (Admin, House of Nursing, House Nursing, Shift-Incharge)");
   console.log("   • System Config: 6 shift settings");
+  console.log("   • LED Indicator Config: 1 default configuration");
   console.log("\n📋 Default Login Credentials:");
   console.log("   ADMIN:");
   console.log("     Email: admin@ncs.com");
   console.log("     Password: admin123");
-  console.log("   MANAGER:");
-  console.log("     Email: manager@ncs.com");
-  console.log("     Password: manager123");
-  console.log("   SHIFT_INCHARGE:");
+  console.log("   HOUSE_OF_NURSING (HON):");
+  console.log("     Email: hon@ncs.com");
+  console.log("     Password: hon123");
+  console.log("   HOUSE_NURSING (HN):");
+  console.log("     Email: hn@ncs.com");
+  console.log("     Password: hn123");
+  console.log("   SHIFT_INCHARGE (SI):");
   console.log("     Email: shift@ncs.com");
   console.log("     Password: shift123");
   console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");

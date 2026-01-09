@@ -8,14 +8,13 @@ import {
   AlertCircle,
   RefreshCw,
   Power,
-  Wifi,
   ToggleLeft,
   ToggleRight,
 } from "lucide-react";
 import { apiService } from "../../../services/api";
 import type { Device } from "../../../types";
 
-type ControlCommand = "lt" | "rb" | "tst" | "rst" | "ip";
+type ControlCommand = "lt" | "rb" | "tst" | "rst";
 
 interface ControlResult {
   success: boolean;
@@ -53,9 +52,6 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
 
   // Restart (rst) state
   const [restartConfirm, setRestartConfirm] = useState(false);
-
-  // Update IP (ip) state
-  const [newIp, setNewIp] = useState("");
 
   useEffect(() => {
     fetchDevices();
@@ -144,18 +140,6 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
           }
           payload.rst = 1;
           break;
-
-        case "ip":
-          if (!newIp || !/^(\d{1,3}\.){3}\d{1,3}$/.test(newIp)) {
-            setResult({
-              success: false,
-              error: "Please enter a valid IP address",
-            });
-            setLoading(false);
-            return;
-          }
-          payload.ip = newIp;
-          break;
       }
 
       const response = await apiService.sendDeviceControl(
@@ -173,9 +157,6 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
       if (response.success) {
         if (command === "rst") {
           setRestartConfirm(false);
-        }
-        if (command === "ip") {
-          setNewIp("");
         }
         // Refresh devices to get updated data
         setTimeout(() => {
@@ -437,42 +418,6 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
                 <Power className="w-4 h-4" />
               )}
               Restart Device
-            </button>
-          </div>
-
-          {/* 5. Update Local IP (ip) */}
-          <div className="border border-gray-200 rounded-lg p-4">
-            <h3 className="text-lg font-semibold text-gray-800 mb-4">
-              5. Update Local Broker IP
-            </h3>
-            <p className="text-sm text-gray-600 mb-4">
-              Update the local MQTT broker IP address for this device
-            </p>
-            <div className="space-y-4 mb-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Current IP: {selectedDevice?.ipAddress || "Not available"}
-                </label>
-                <input
-                  type="text"
-                  value={newIp}
-                  onChange={(e) => setNewIp(e.target.value)}
-                  placeholder="192.168.1.50"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent"
-                />
-              </div>
-            </div>
-            <button
-              onClick={() => handleSendCommand("ip")}
-              disabled={(loading && activeCommand === "ip") || !newIp}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading && activeCommand === "ip" ? (
-                <Loader className="w-4 h-4 animate-spin" />
-              ) : (
-                <Wifi className="w-4 h-4" />
-              )}
-              Update IP Address
             </button>
           </div>
         </div>

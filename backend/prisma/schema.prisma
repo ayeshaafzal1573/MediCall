@@ -49,7 +49,6 @@ model Station {
   rooms              Room[]
   events             CallEvent[]
   userAssignments    UserStationAssignment[]
-  switchAssignments  SwitchStationAssignment[]
 
   @@unique([floorId, name])
   @@map("stations")
@@ -86,7 +85,6 @@ model Room {
   events            CallEvent[]
   deviceHistoryFrom DeviceHistory[] @relation("DeviceHistoryFromRoom")
   deviceHistoryTo   DeviceHistory[] @relation("DeviceHistoryToRoom")
-  switchAssignments SwitchRoomAssignment[]
 
   @@unique([stationId, roomNumber])
   @@map("rooms")
@@ -184,7 +182,6 @@ model Device {
   ports         DevicePort[] // Multiple ports (beds/toilets) on this device
   events        CallEvent[]  // Events from ports on this device
   history       DeviceHistory[]
-  switchAssignments SwitchDeviceAssignment[]
   heartbeats    DeviceHeartbeat[] // Heartbeat/status updates
   syncEvents    DeviceSyncEvent[] // Startup sync events
 
@@ -229,7 +226,6 @@ model DevicePort {
   device        Device       @relation(fields: [deviceId], references: [id], onDelete: Cascade)
   room          Room?        @relation(fields: [roomId], references: [id], onDelete: SetNull)
   events        CallEvent[]
-  switchAssignments SwitchPortAssignment[]
 
   @@unique([deviceId, portNumber]) // One port number per device
   @@map("device_ports")
@@ -325,130 +321,15 @@ model DeviceSyncEvent {
 }
 
 // ============================================
-// SWITCH MANAGEMENT MODELS
-// ============================================
-
-/// Switch represents a physical switch/button device
-model Switch {
-  id            String   @id @default(uuid())
-  switchId      String   @unique @db.VarChar(50) // Unique switch identifier
-  displayName   String?  @db.VarChar(100) // Custom display name
-  manufacturer  String?  @db.VarChar(100)
-  model         String?  @db.VarChar(100)
-  serialNumber  String?  @unique @db.VarChar(100)
-  status        DeviceStatus @default(ACTIVE)
-  notes         String?  @db.Text
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  // Relations
-  stationAssignments SwitchStationAssignment[]
-  roomAssignments    SwitchRoomAssignment[]
-  deviceAssignments  SwitchDeviceAssignment[]
-  portAssignments    SwitchPortAssignment[] // Maps switches to device ports
-
-  @@map("switches")
-  @@index([switchId])
-  @@index([status])
-}
-
-/// SwitchStationAssignment maps switches to stations
-model SwitchStationAssignment {
-  id            String   @id @default(uuid())
-  switchId      String
-  stationId     String
-  assignedAt    DateTime @default(now())
-  assignedBy    String?  @db.VarChar(100)
-  unassignedAt  DateTime?
-  unassignedBy  String?  @db.VarChar(100)
-  isActive      Boolean  @default(true)
-  notes         String?  @db.Text
-
-  // Relations
-  switch  Switch  @relation(fields: [switchId], references: [id], onDelete: Cascade)
-  station Station @relation(fields: [stationId], references: [id], onDelete: Cascade)
-
-  @@map("switch_station_assignments")
-  @@index([switchId])
-  @@index([stationId])
-  @@index([isActive])
-}
-
-/// SwitchRoomAssignment maps switches to rooms
-model SwitchRoomAssignment {
-  id            String   @id @default(uuid())
-  switchId      String
-  roomId        String
-  assignedAt    DateTime @default(now())
-  assignedBy    String?  @db.VarChar(100)
-  unassignedAt  DateTime?
-  unassignedBy  String?  @db.VarChar(100)
-  isActive      Boolean  @default(true)
-  notes         String?  @db.Text
-
-  // Relations
-  switch Switch @relation(fields: [switchId], references: [id], onDelete: Cascade)
-  room   Room   @relation(fields: [roomId], references: [id], onDelete: Cascade)
-
-  @@map("switch_room_assignments")
-  @@index([switchId])
-  @@index([roomId])
-  @@index([isActive])
-}
-
-/// SwitchDeviceAssignment maps switches to devices
-model SwitchDeviceAssignment {
-  id            String   @id @default(uuid())
-  switchId      String
-  deviceId     String
-  assignedAt   DateTime @default(now())
-  assignedBy   String?  @db.VarChar(100)
-  unassignedAt DateTime?
-  unassignedBy String?  @db.VarChar(100)
-  isActive     Boolean  @default(true)
-  notes        String?  @db.Text
-
-  // Relations
-  switch Switch @relation(fields: [switchId], references: [id], onDelete: Cascade)
-  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-
-  @@map("switch_device_assignments")
-  @@index([switchId])
-  @@index([deviceId])
-  @@index([isActive])
-}
-
-/// SwitchPortAssignment maps switches to device ports (beds/toilets)
-model SwitchPortAssignment {
-  id            String   @id @default(uuid())
-  switchId      String
-  portId        String
-  assignedAt   DateTime @default(now())
-  assignedBy   String?  @db.VarChar(100)
-  unassignedAt DateTime?
-  unassignedBy String?  @db.VarChar(100)
-  isActive     Boolean  @default(true)
-  notes        String?  @db.Text
-
-  // Relations
-  switch Switch     @relation(fields: [switchId], references: [id], onDelete: Cascade)
-  port   DevicePort @relation(fields: [portId], references: [id], onDelete: Cascade)
-
-  @@map("switch_port_assignments")
-  @@index([switchId])
-  @@index([portId])
-  @@index([isActive])
-}
-
-// ============================================
 // USER & NURSE MODELS (RBAC)
 // ============================================
 
-/// UserRole enum - Only three roles as per requirements
+/// UserRole enum - Four roles: ADMIN, HOUSE_OF_NURSING, HOUSE_NURSING, SHIFT_INCHARGE
 enum UserRole {
-  ADMIN
-  MANAGER
-  SHIFT_INCHARGE
+  ADMIN              // Super user - full system access
+  HOUSE_OF_NURSING   // HON - All wards & all shifts
+  HOUSE_NURSING      // HN - 1 ward assigned & all shifts
+  SHIFT_INCHARGE     // SI - Only assigned ward & shift
 }
 
 /// User represents system users with RBAC
@@ -468,6 +349,7 @@ model User {
   assignedCallEvents CallEvent[] @relation("UserCallEvents")
   resetCallEvents    CallEvent[] @relation("UserResetEvents")
   loggedEvents       CallEvent[] @relation("UserLoggedEvents") // Events logged by this user
+  loginLogs          UserLoginLog[] // Login/logout tracking
 
   @@map("users")
   @@index([email])
@@ -475,13 +357,15 @@ model User {
 }
 
 /// UserStationAssignment - RBAC Scope: Maps users to stations they can access
-/// SHIFT_INCHARGE can only access assigned stations
-/// MANAGER can access all stations (no assignment needed)
-/// ADMIN can access all stations (no assignment needed)
+/// ADMIN: No assignment needed (access all)
+/// HOUSE_OF_NURSING (HON): No assignment needed (access all wards, all shifts)
+/// HOUSE_NURSING (HN): Must have 1 ward assigned, all shifts
+/// SHIFT_INCHARGE (SI): Must have 1 ward assigned, specific shift only
 model UserStationAssignment {
   id          String   @id @default(uuid())
   userId      String
   stationId   String
+  shift       Shift?   // Shift assignment (null = all shifts, specific shift for SI)
   assignedAt DateTime @default(now())
   assignedBy  String?  @db.VarChar(100) // User who made the assignment
   unassignedAt DateTime?
@@ -496,10 +380,37 @@ model UserStationAssignment {
   @@map("user_station_assignments")
   @@index([userId])
   @@index([stationId])
+  @@index([shift])
   @@index([isActive])
 }
 
 // Note: Nurses are not stored in database - SHIFT_INCHARGE assigns any nurse name to calls
+
+// ============================================
+// USER ACTIVITY & REPORTING MODELS
+// ============================================
+
+/// UserLoginLog tracks user login and logout activities
+model UserLoginLog {
+  id            String   @id @default(uuid())
+  userId        String
+  loginAt       DateTime @default(now()) // When user logged in
+  logoutAt      DateTime? // When user logged out (null if still logged in)
+  sessionDuration Int?   // Session duration in seconds (calculated when logoutAt is set)
+  ipAddress     String?  @db.VarChar(50) // IP address from which user logged in
+  userAgent     String?  @db.VarChar(500) // User agent string
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_login_logs")
+  @@index([userId])
+  @@index([loginAt])
+  @@index([logoutAt])
+  @@index([createdAt])
+}
 
 // ============================================
 // EVENT MODELS
@@ -629,4 +540,27 @@ model SystemConfig {
   @@map("system_config")
   @@index([key])
   @@index([category])
+}
+
+// ============================================
+// LED DASHBOARD CONFIGURATION MODELS
+// ============================================
+
+/// LEDIndicatorConfig stores LED dashboard indicator color configuration
+/// Configurable time thresholds for color indicators displayed on LED Dashboard cards
+model LEDIndicatorConfig {
+  id            String   @id @default(uuid())
+  name          String   @unique @db.VarChar(100) // Configuration name (e.g., "Default", "Custom")
+  greenThreshold Int      @default(5) // Green indicator: 0 to this value (in minutes)
+  orangeThreshold Int     @default(10) // Orange indicator: > greenThreshold and <= this value (in minutes)
+  // Red indicator: > orangeThreshold (no threshold needed, calculated)
+  description   String?  @db.VarChar(255)
+  isActive      Boolean  @default(true) // Only one active configuration at a time
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  updatedBy     String?  @db.VarChar(100) // User who updated this configuration
+
+  @@map("led_indicator_configs")
+  @@index([isActive])
+  @@index([name])
 }
