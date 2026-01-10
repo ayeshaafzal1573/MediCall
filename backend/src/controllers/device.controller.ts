@@ -15,11 +15,15 @@ export class DeviceController {
       validated?.query || request.query || {};
     const stationIds = await getUserAccessibleStations(user.id, user.role);
 
-    const where: any = {
-      room: {
-        stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
-      },
-    };
+    const where: any = {};
+
+    // Handle RBAC: Include devices with room assignments in accessible stations + unassigned devices
+    if (stationIds.length > 0) {
+      where.OR = [
+        { room: { stationId: { in: stationIds } } }, // Devices in accessible stations
+        { roomId: null }, // Include unassigned devices (available to all)
+      ];
+    }
 
     if (status) {
       where.status = status;
@@ -28,7 +32,11 @@ export class DeviceController {
       where.connectionStatus = connectionStatus;
     }
     if (stationId && stationIds.includes(stationId)) {
-      where.room = { stationId };
+      // Override OR filter when specific station is requested
+      where.OR = [
+        { room: { stationId } },
+        { roomId: null }, // Include unassigned devices
+      ];
     }
 
     const devices = await prisma.device.findMany({
@@ -194,7 +202,9 @@ export class DeviceController {
       data: {
         deviceId,
         roomId: roomId || null,
-        displayName: displayName || (room ? `Device for Room ${room.roomNumber}` : `Device ${deviceId}`),
+        displayName:
+          displayName ||
+          (room ? `Device for Room ${room.roomNumber}` : `Device ${deviceId}`),
         totalPorts: totalPorts || 6,
         status: status || "ACTIVE",
         connectionStatus: "OFFLINE",
@@ -249,7 +259,8 @@ export class DeviceController {
           ) {
             results.failed.push({
               deviceId: deviceData.deviceId || "UNKNOWN",
-              error: "Invalid device ID format (IMEI format or D-{room number})",
+              error:
+                "Invalid device ID format (IMEI format or D-{room number})",
             });
             continue;
           }
@@ -289,7 +300,10 @@ export class DeviceController {
               deviceId: deviceData.deviceId,
               roomId: deviceData.roomId || null,
               displayName:
-                deviceData.displayName || (room ? `Device for Room ${room.roomNumber}` : `Device ${deviceData.deviceId}`),
+                deviceData.displayName ||
+                (room
+                  ? `Device for Room ${room.roomNumber}`
+                  : `Device ${deviceData.deviceId}`),
               totalPorts: deviceData.totalPorts || 6,
               status: deviceData.status || "ACTIVE",
               connectionStatus: "OFFLINE",

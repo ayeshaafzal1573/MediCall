@@ -92,7 +92,7 @@ async function main() {
   // ============================================
   console.log("🚪 Creating Ward-1 rooms (201-220)...");
   for (let roomNum = 201; roomNum <= 220; roomNum++) {
-    const room = await prisma.room.upsert({
+    await prisma.room.upsert({
       where: {
         stationId_roomNumber: {
           stationId: ward1.id,
@@ -109,9 +109,6 @@ async function main() {
         isActive: true,
       },
     });
-
-    // Devices are NOT created during seed - they are auto-created when they connect via MQTT
-    // Devices will be assigned to rooms later via admin panel Devices Dashboard
   }
   console.log("✅ Ward-1: 20 private rooms created (201-220)\n");
 
@@ -120,9 +117,9 @@ async function main() {
   // ============================================
   console.log("🚪 Creating Ward-2 rooms (252-282)...");
 
-  // Rooms 252-254: Semi-Private Male with shared toilet T-252
+  // Group 1: S-Pvt Bed-M (252-254) - 3 rooms, shared toilet T-252
   for (let roomNum = 252; roomNum <= 254; roomNum++) {
-    const room = await prisma.room.upsert({
+    await prisma.room.upsert({
       where: {
         stationId_roomNumber: {
           stationId: ward2.id,
@@ -135,17 +132,15 @@ async function main() {
         roomNumber: roomNum.toString(),
         roomType: RoomType.SEMI_PRIVATE_M,
         displayName: `Semi-Private Bed Male ${roomNum}`,
+        description: "Semi-private male room with shared toilet T-252",
         isActive: true,
       },
     });
-
-    // Devices are NOT created during seed - they are auto-created when they connect via MQTT
-    // Devices will be assigned to rooms later via admin panel Devices Dashboard
   }
 
-  // Rooms 255-257: Semi-Private Male with shared toilet T-255
+  // Group 2: S-Pvt Bed-M (255-257) - 3 rooms, shared toilet T-255
   for (let roomNum = 255; roomNum <= 257; roomNum++) {
-    const room = await prisma.room.upsert({
+    await prisma.room.upsert({
       where: {
         stationId_roomNumber: {
           stationId: ward2.id,
@@ -158,17 +153,15 @@ async function main() {
         roomNumber: roomNum.toString(),
         roomType: RoomType.SEMI_PRIVATE_M,
         displayName: `Semi-Private Bed Male ${roomNum}`,
+        description: "Semi-private male room with shared toilet T-255",
         isActive: true,
       },
     });
-
-    // Devices are NOT created during seed - they are auto-created when they connect via MQTT
-    // Devices will be assigned to rooms later via admin panel Devices Dashboard
   }
 
-  // Rooms 258-282: General Ward Female (simplified - every 3rd room has shared toilet)
-  for (let roomNum = 258; roomNum <= 282; roomNum++) {
-    const room = await prisma.room.upsert({
+  // Group 3: GW-F (258-261) - 4 rooms, shared toilet T-258
+  for (let roomNum = 258; roomNum <= 261; roomNum++) {
+    await prisma.room.upsert({
       where: {
         stationId_roomNumber: {
           stationId: ward2.id,
@@ -181,23 +174,128 @@ async function main() {
         roomNumber: roomNum.toString(),
         roomType: RoomType.GENERAL_WARD_F,
         displayName: `General Ward Female ${roomNum}`,
+        description: "General ward female room with shared toilet T-258",
         isActive: true,
       },
     });
-
-    // Devices are NOT created during seed - they are auto-created when they connect via MQTT
-    // Devices will be assigned to rooms later via admin panel Devices Dashboard
   }
-  console.log("✅ Ward-2: 31 rooms created (252-282)\n");
+
+  // Group 4: GW-M (262-265) - 4 rooms, shared toilet T-262
+  for (let roomNum = 262; roomNum <= 265; roomNum++) {
+    await prisma.room.upsert({
+      where: {
+        stationId_roomNumber: {
+          stationId: ward2.id,
+          roomNumber: roomNum.toString(),
+        },
+      },
+      update: {},
+      create: {
+        stationId: ward2.id,
+        roomNumber: roomNum.toString(),
+        roomType: RoomType.GENERAL_WARD_M,
+        displayName: `General Ward Male ${roomNum}`,
+        description: "General ward male room with shared toilet T-262",
+        isActive: true,
+      },
+    });
+  }
+
+  // Note: Rooms 266-269 are NOT created (gap in room numbers)
+
+  // Group 5: GW-F (270-273) - 4 rooms, shared toilet T-270
+  for (let roomNum = 270; roomNum <= 273; roomNum++) {
+    await prisma.room.upsert({
+      where: {
+        stationId_roomNumber: {
+          stationId: ward2.id,
+          roomNumber: roomNum.toString(),
+        },
+      },
+      update: {},
+      create: {
+        stationId: ward2.id,
+        roomNumber: roomNum.toString(),
+        roomType: RoomType.GENERAL_WARD_F,
+        displayName: `General Ward Female ${roomNum}`,
+        description: "General ward female room with shared toilet T-270",
+        isActive: true,
+      },
+    });
+  }
+
+  // Group 6: S-Pvt Bed-F (274-276) - 3 rooms, shared toilet T-274
+  for (let roomNum = 274; roomNum <= 276; roomNum++) {
+    await prisma.room.upsert({
+      where: {
+        stationId_roomNumber: {
+          stationId: ward2.id,
+          roomNumber: roomNum.toString(),
+        },
+      },
+      update: {},
+      create: {
+        stationId: ward2.id,
+        roomNumber: roomNum.toString(),
+        roomType: RoomType.SEMI_PRIVATE_F,
+        displayName: `Semi-Private Bed Female ${roomNum}`,
+        description: "Semi-private female room with shared toilet T-274",
+        isActive: true,
+      },
+    });
+  }
+
+  // Group 7: S-Pvt Bed-F (277-279) - 3 rooms, shared toilet T-277
+  for (let roomNum = 277; roomNum <= 279; roomNum++) {
+    await prisma.room.upsert({
+      where: {
+        stationId_roomNumber: {
+          stationId: ward2.id,
+          roomNumber: roomNum.toString(),
+        },
+      },
+      update: {},
+      create: {
+        stationId: ward2.id,
+        roomNumber: roomNum.toString(),
+        roomType: RoomType.SEMI_PRIVATE_F,
+        displayName: `Semi-Private Bed Female ${roomNum}`,
+        description: "Semi-private female room with shared toilet T-277",
+        isActive: true,
+      },
+    });
+  }
+
+  // Group 8: S-Pvt Bed-M (280-282) - 3 rooms, shared toilet T-280
+  for (let roomNum = 280; roomNum <= 282; roomNum++) {
+    await prisma.room.upsert({
+      where: {
+        stationId_roomNumber: {
+          stationId: ward2.id,
+          roomNumber: roomNum.toString(),
+        },
+      },
+      update: {},
+      create: {
+        stationId: ward2.id,
+        roomNumber: roomNum.toString(),
+        roomType: RoomType.SEMI_PRIVATE_M,
+        displayName: `Semi-Private Bed Male ${roomNum}`,
+        description: "Semi-private male room with shared toilet T-280",
+        isActive: true,
+      },
+    });
+  }
+  console.log("✅ Ward-2: 27 rooms created (252-257, 258-265, 270-282)\n");
 
   // ============================================
-  // 5. CREATE WARD-3 ROOMS (301-358) - SECOND FLOOR
+  // 5. CREATE WARD-3 ROOMS (301-314, 351-358) - SECOND FLOOR
   // ============================================
-  console.log("🚪 Creating Ward-3 rooms (301-358)...");
+  console.log("🚪 Creating Ward-3 rooms (301-314, 351-358)...");
 
-  // Rooms 301-350: Private Rooms (like Ward-1)
-  for (let roomNum = 301; roomNum <= 350; roomNum++) {
-    const room = await prisma.room.upsert({
+  // Rooms 301-314: Private Rooms (14 rooms)
+  for (let roomNum = 301; roomNum <= 314; roomNum++) {
+    await prisma.room.upsert({
       where: {
         stationId_roomNumber: {
           stationId: ward3.id,
@@ -210,17 +308,15 @@ async function main() {
         roomNumber: roomNum.toString(),
         roomType: RoomType.PRIVATE_ROOM,
         displayName: `Private Room ${roomNum}`,
+        description: "Private room with bed and toilet",
         isActive: true,
       },
     });
-
-    // Devices are NOT created during seed - they are auto-created when they connect via MQTT
-    // Devices will be assigned to rooms later via admin panel Devices Dashboard
   }
 
-  // Rooms 351-354: General Ward with shared toilet T-001
+  // Rooms 351-354: General Ward (shared toilet T-001)
   for (let roomNum = 351; roomNum <= 354; roomNum++) {
-    const room = await prisma.room.upsert({
+    await prisma.room.upsert({
       where: {
         stationId_roomNumber: {
           stationId: ward3.id,
@@ -233,17 +329,15 @@ async function main() {
         roomNumber: roomNum.toString(),
         roomType: RoomType.GENERAL_WARD,
         displayName: `General Ward ${roomNum}`,
+        description: "General ward with shared toilet T-001",
         isActive: true,
       },
     });
-
-    // Devices are NOT created during seed - they are auto-created when they connect via MQTT
-    // Devices will be assigned to rooms later via admin panel Devices Dashboard
   }
 
-  // Rooms 355-358: General Ward with shared toilet T-002
+  // Rooms 355-358: General Ward (shared toilet T-002)
   for (let roomNum = 355; roomNum <= 358; roomNum++) {
-    const room = await prisma.room.upsert({
+    await prisma.room.upsert({
       where: {
         stationId_roomNumber: {
           stationId: ward3.id,
@@ -256,14 +350,14 @@ async function main() {
         roomNumber: roomNum.toString(),
         roomType: RoomType.GENERAL_WARD,
         displayName: `General Ward ${roomNum}`,
+        description: "General ward with shared toilet T-002",
         isActive: true,
       },
     });
-
-    // Devices are NOT created during seed - they are auto-created when they connect via MQTT
-    // Devices will be assigned to rooms later via admin panel Devices Dashboard
   }
-  console.log("✅ Ward-3: 58 rooms created (301-358)\n");
+  console.log(
+    "✅ Ward-3: 22 rooms created (301-314: 14 private, 351-358: 8 general)\n"
+  );
 
   // ============================================
   // 6. CREATE USERS
@@ -328,7 +422,7 @@ async function main() {
   // 7. ASSIGN USERS TO STATIONS
   // ============================================
   console.log("🔗 Assigning users to stations...");
-  
+
   // Assign HOUSE_NURSING (HN) to Ward-1 - all shifts (shift = null means all shifts)
   const existingHNAssignment = await prisma.userStationAssignment.findFirst({
     where: {
@@ -470,13 +564,17 @@ async function main() {
   console.log("📊 Summary:");
   console.log("   • Floors: 2 (First Floor, Second Floor)");
   console.log("   • Stations: 3 (Ward-1, Ward-2, Ward-3)");
-  console.log("   • Rooms: 109 total");
+  console.log("   • Rooms: 69 total");
   console.log("     - Ward-1: 20 private rooms (201-220)");
-  console.log("     - Ward-2: 31 rooms (252-282)");
-  console.log("     - Ward-3: 58 rooms (301-358)");
-  console.log("   • Devices: 0 (devices auto-created when connecting via MQTT)");
-  console.log("   • Ports: 0 (ports created with devices via MQTT)");
-  console.log("   • Users: 4 (Admin, House of Nursing, House Nursing, Shift-Incharge)");
+  console.log("     - Ward-2: 27 rooms (252-257, 258-265, 270-282)");
+  console.log("     - Ward-3: 22 rooms (301-314: private, 351-358: general)");
+  console.log(
+    "   • Devices: 0 (devices auto-created when connecting via MQTT)"
+  );
+  console.log("   • Ports: 0 (ports auto-created with devices)");
+  console.log(
+    "   • Users: 4 (Admin, House of Nursing, House Nursing, Shift-Incharge)"
+  );
   console.log("   • System Config: 6 shift settings");
   console.log("   • LED Indicator Config: 1 default configuration");
   console.log("\n📋 Default Login Credentials:");
@@ -492,6 +590,9 @@ async function main() {
   console.log("   SHIFT_INCHARGE (SI):");
   console.log("     Email: shift@ncs.com");
   console.log("     Password: shift123");
+  console.log("\n📝 Next Steps:");
+  console.log("   1. Assign devices to rooms via Devices Dashboard");
+  console.log("   2. Port IDs will auto-update to room-based format (B-201, T-201)");
   console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
 }
 
