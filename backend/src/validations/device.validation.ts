@@ -14,6 +14,18 @@ export const deviceGetSchema = z.object({
   }),
 });
 
+export const deviceUpdateSchema = z.object({
+  params: z.object({
+    deviceId: z.string().min(1, 'Device ID is required'),
+  }),
+  body: z.object({
+    roomId: z.string().uuid().nullable().optional(),
+    status: z.enum(['ACTIVE', 'INACTIVE', 'MAINTENANCE', 'RETIRED']).optional(),
+    displayName: z.string().optional(),
+    connectionStatus: z.enum(['ONLINE', 'OFFLINE', 'AP_MODE', 'CONNECTING']).optional(),
+  }),
+});
+
 export const deviceControlSchema = z.object({
   params: z.object({
     deviceId: z.string().min(1, 'Device ID is required'),

@@ -80,9 +80,12 @@ export class DeviceController {
       return reply.code(404).send({ error: "Device not found" });
     }
 
-    // Check access
-    if (stationIds.length > 0 && !stationIds.includes(device.room.stationId)) {
-      return reply.code(403).send({ error: "Access denied" });
+    // Check access - allow access if device has no room OR user has access to device's station
+    if (stationIds.length > 0) {
+      if (device.room && !stationIds.includes(device.room.stationId)) {
+        return reply.code(403).send({ error: "Access denied" });
+      }
+      // If device has no room, allow access (devices without rooms are visible to all)
     }
 
     return { device };
@@ -95,16 +98,24 @@ export class DeviceController {
     const user = (request as any).user;
     const stationIds = await getUserAccessibleStations(user.id, user.role);
 
+    const where: any = {
+      connectionStatus: "ONLINE",
+    };
+
+    // Handle RBAC: Filter by station if user has limited access
+    if (stationIds.length > 0) {
+      where.OR = [
+        { room: { stationId: { in: stationIds } } },
+        { roomId: null }, // Include unassigned devices
+      ];
+    }
+
+    where.lastSeenAt = {
+      gte: new Date(Date.now() - 5 * 60 * 1000), // Last 5 minutes
+    };
+
     const devices = await prisma.device.findMany({
-      where: {
-        connectionStatus: "ONLINE",
-        lastSeenAt: {
-          gte: new Date(Date.now() - 5 * 60 * 1000), // Last 5 minutes
-        },
-        room: {
-          stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
-        },
-      },
+      where,
       include: {
         room: {
           include: {
@@ -130,21 +141,21 @@ export class DeviceController {
     const { deviceId, roomId, status, totalPorts, displayName } =
       (request.body as any) || {};
 
-    // Validate required fields
-    if (!deviceId || !roomId) {
+    // Validate required fields - deviceId is required, roomId is optional
+    if (!deviceId) {
       return reply.code(400).send({
         error: "Missing required fields",
-        message: "deviceId and roomId are required",
+        message: "deviceId is required",
       });
     }
 
-    // Validate deviceId format (D-{room number} or D-{room number}{letter})
-    const deviceIdPattern = /^D-\d+[A-Z]?$/;
+    // Validate deviceId format - accept IMEI format (alphanumeric, 8+ chars) or D-{room} format
+    const deviceIdPattern = /^(D-\d+[A-Z]?|[A-Z0-9]{8,50})$/;
     if (!deviceIdPattern.test(deviceId)) {
       return reply.code(400).send({
         error: "Invalid device ID format",
         message:
-          "Device ID must follow format D-{room number} (e.g., D-201, D-201A)",
+          "Device ID must be IMEI format (8-50 alphanumeric chars, e.g., NCSABCDE) or D-{room number} format (e.g., D-201)",
       });
     }
 
@@ -160,27 +171,30 @@ export class DeviceController {
       });
     }
 
-    // Verify room exists
-    const room = await prisma.room.findUnique({
-      where: { id: roomId },
-      include: {
-        station: true,
-      },
-    });
-
-    if (!room) {
-      return reply.code(404).send({
-        error: "Room not found",
-        message: `Room with ID ${roomId} does not exist`,
+    // Verify room exists if roomId is provided
+    let room = null;
+    if (roomId) {
+      room = await prisma.room.findUnique({
+        where: { id: roomId },
+        include: {
+          station: true,
+        },
       });
+
+      if (!room) {
+        return reply.code(404).send({
+          error: "Room not found",
+          message: `Room with ID ${roomId} does not exist`,
+        });
+      }
     }
 
-    // Create device
+    // Create device (roomId is optional)
     const device = await prisma.device.create({
       data: {
         deviceId,
-        roomId,
-        displayName: displayName || `Device for Room ${room.roomNumber}`,
+        roomId: roomId || null,
+        displayName: displayName || (room ? `Device for Room ${room.roomNumber}` : `Device ${deviceId}`),
         totalPorts: totalPorts || 6,
         status: status || "ACTIVE",
         connectionStatus: "OFFLINE",
@@ -227,15 +241,15 @@ export class DeviceController {
       // Process each device
       for (const deviceData of devices) {
         try {
-          // Validate device ID format
-          const deviceIdPattern = /^D-\d+[A-Z]?$/;
+          // Validate device ID format - accept IMEI or D-{room} format
+          const deviceIdPattern = /^(D-\d+[A-Z]?|[A-Z0-9]{8,50})$/;
           if (
             !deviceData.deviceId ||
             !deviceIdPattern.test(deviceData.deviceId)
           ) {
             results.failed.push({
               deviceId: deviceData.deviceId || "UNKNOWN",
-              error: "Invalid device ID format (must be D-{room number})",
+              error: "Invalid device ID format (IMEI format or D-{room number})",
             });
             continue;
           }
@@ -253,34 +267,29 @@ export class DeviceController {
             continue;
           }
 
-          // Verify room exists
-          if (!deviceData.roomId) {
-            results.failed.push({
-              deviceId: deviceData.deviceId,
-              error: "roomId is required",
+          // Verify room exists if roomId is provided (roomId is optional)
+          let room = null;
+          if (deviceData.roomId) {
+            room = await prisma.room.findUnique({
+              where: { id: deviceData.roomId },
             });
-            continue;
+
+            if (!room) {
+              results.failed.push({
+                deviceId: deviceData.deviceId,
+                error: `Room not found: ${deviceData.roomId}`,
+              });
+              continue;
+            }
           }
 
-          const room = await prisma.room.findUnique({
-            where: { id: deviceData.roomId },
-          });
-
-          if (!room) {
-            results.failed.push({
-              deviceId: deviceData.deviceId,
-              error: `Room not found: ${deviceData.roomId}`,
-            });
-            continue;
-          }
-
-          // Create device
+          // Create device (roomId is optional)
           const device = await prisma.device.create({
             data: {
               deviceId: deviceData.deviceId,
-              roomId: deviceData.roomId,
+              roomId: deviceData.roomId || null,
               displayName:
-                deviceData.displayName || `Device for Room ${room.roomNumber}`,
+                deviceData.displayName || (room ? `Device for Room ${room.roomNumber}` : `Device ${deviceData.deviceId}`),
               totalPorts: deviceData.totalPorts || 6,
               status: deviceData.status || "ACTIVE",
               connectionStatus: "OFFLINE",
@@ -310,6 +319,161 @@ export class DeviceController {
         message: error.message || "An unexpected error occurred",
       });
     }
+  }
+
+  /**
+   * Update device (assign room, update status, etc.)
+   * When room is assigned, updates all portIds to use roomNumber format
+   */
+  static async update(request: FastifyRequest, reply: FastifyReply) {
+    const { deviceId } = request.params as any;
+    const { roomId, status, displayName, connectionStatus } =
+      (request.body as any) || {};
+
+    const device = await prisma.device.findUnique({
+      where: { deviceId },
+      include: {
+        ports: true,
+      },
+    });
+
+    if (!device) {
+      return reply.code(404).send({
+        error: "Device not found",
+        message: `Device ${deviceId} does not exist in the database`,
+      });
+    }
+
+    const updateData: any = {};
+    if (status) updateData.status = status;
+    if (displayName) updateData.displayName = displayName;
+    if (connectionStatus) updateData.connectionStatus = connectionStatus;
+
+    let room = null;
+    let shouldUpdatePortIds = false;
+
+    // Handle room assignment
+    if (roomId !== undefined) {
+      if (roomId === null) {
+        // Unassign room
+        updateData.roomId = null;
+      } else {
+        // Assign/change room
+        room = await prisma.room.findUnique({
+          where: { id: roomId },
+        });
+
+        if (!room) {
+          return reply.code(404).send({
+            error: "Room not found",
+            message: `Room with ID ${roomId} does not exist`,
+          });
+        }
+
+        // Only update portIds if room is being assigned (was null) or changed
+        if (!device.roomId || device.roomId !== roomId) {
+          shouldUpdatePortIds = true;
+        }
+        updateData.roomId = roomId;
+      }
+    } else if (device.roomId && !room) {
+      // If roomId not provided but device has a room, get it for portId update check
+      room = await prisma.room.findUnique({
+        where: { id: device.roomId },
+      });
+    }
+
+    // Update device
+    const updatedDevice = await prisma.device.update({
+      where: { deviceId },
+      data: updateData,
+      include: {
+        room: {
+          include: {
+            station: {
+              include: {
+                floor: true,
+              },
+            },
+          },
+        },
+        ports: {
+          where: { isActive: true },
+        },
+      },
+    });
+
+    // Update portIds if room was assigned/changed
+    if (shouldUpdatePortIds && room) {
+      // Fetch ports after device update to ensure we have the latest data
+      const ports = await prisma.devicePort.findMany({
+        where: { deviceId: device.id },
+      });
+
+      // Update each port's portId and roomId
+      // Use format: B-{roomNumber} or T-{roomNumber} (add sequence if conflict)
+      for (const port of ports) {
+        const prefix = port.portType === "TOILET" ? "T" : "B";
+        const basePortId = `${prefix}-${room.roomNumber}`;
+
+        // Check if base portId already exists for a different port
+        let finalPortId = basePortId;
+        let sequence = 1;
+        while (true) {
+          const existing = await prisma.devicePort.findFirst({
+            where: {
+              portId: finalPortId,
+              id: { not: port.id },
+            },
+          });
+
+          if (!existing) break;
+          finalPortId = `${basePortId}-${sequence}`;
+          sequence++;
+        }
+
+        // Update port with new portId and roomId
+        await prisma.devicePort.update({
+          where: { id: port.id },
+          data: {
+            portId: finalPortId,
+            roomId: room.id,
+          },
+        });
+      }
+    } else if (roomId === null && device.roomId) {
+      // If room was unassigned, reset port roomIds but keep portIds (will be updated when reassigned)
+      await prisma.devicePort.updateMany({
+        where: { deviceId: device.id },
+        data: { roomId: null },
+      });
+    }
+
+    // Fetch updated device with refreshed ports
+    const finalDevice = await prisma.device.findUnique({
+      where: { deviceId },
+      include: {
+        room: {
+          include: {
+            station: {
+              include: {
+                floor: true,
+              },
+            },
+          },
+        },
+        ports: {
+          where: { isActive: true },
+          orderBy: { portNumber: "asc" },
+        },
+      },
+    });
+
+    return {
+      success: true,
+      message: "Device updated successfully",
+      device: finalDevice,
+    };
   }
 
   /**

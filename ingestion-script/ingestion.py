@@ -113,7 +113,7 @@ class DatabaseManager:
         try:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute(
-                    "SELECT id, \"deviceId\", \"roomId\", \"connectionStatus\", \"ipAddress\" FROM devices WHERE \"deviceId\" = %s",
+                    "SELECT id, \"deviceId\", \"roomId\", \"connectionStatus\", \"ipAddress\", \"testMode\" FROM devices WHERE \"deviceId\" = %s",
                     (device_id,)
                 )
                 result = cur.fetchone()
@@ -149,11 +149,12 @@ class DatabaseManager:
                 logger.info(f"[DEVICE_CREATE] Device {device_id} created successfully with DB ID: {device['id']}")
                 
                 # Create 6 ports for the device
-                # portId format: B-{deviceId}-{portNumber} or T-{deviceId}-{portNumber} (independent of room number, based on IMEI/DeviceID)
+                # portId format: Temporary format B-{deviceId}-{portNumber} or T-{deviceId}-{portNumber}
+                # Will be updated to B-{roomNumber} or T-{roomNumber} when device is assigned to a room via admin panel
                 for port_num in range(1, 7):
                     # Default: Units 1-4 are Beds, Units 5-6 are Toilets
                     port_type = 'TOILET' if port_num in [5, 6] else 'BED'
-                    # Use deviceId (IMEI) instead of room number for portId generation
+                    # Temporary portId using deviceId - will be updated when room is assigned
                     port_prefix = 'T' if port_type == 'TOILET' else 'B'
                     port_id = f"{port_prefix}-{device_id}-{port_num}"
                     
@@ -454,6 +455,11 @@ class HTTPFallbackService:
         """Process unit data and create/update events"""
         device = self.db.find_device_by_device_id(device_id)
         if not device:
+            return
+        
+        # Check if device is in Test Mode - skip event processing
+        if device.get('testMode') is True:
+            logger.debug(f"[HTTP_FALLBACK] Device {device_id} is in TEST MODE - skipping event data insertion")
             return
         
         port = self.db.find_port_by_device_and_unit(device['id'], unit_id)
@@ -802,25 +808,45 @@ class MQTTIngestionService:
         
         logger.debug(f"[STATUS] Device {device_id} - IP: {ip_address}, NTP: {ntp_value}, Mode: {m_value}")
         
+        # Firmware spec: m = 1 -> Active Mode, m = 0 -> Test Mode
+        if m_value is None:
+            # If "m" not present, assume Active Mode (m=1) to allow data insertion
+            # Use False here; DB update will preserve previous value via COALESCE
+            test_mode = False
+            is_test_mode = False
+        else:
+            test_mode = (m_value == 0)
+            is_test_mode = (m_value == 0)
+        
+        # Log mode changes for debugging
+        if m_value is not None:
+            mode_str = "TEST" if test_mode else "ACTIVE"
+            logger.info(f"[STATUS] Device {device_id} mode: {mode_str} (m={m_value})")
+        
+        # Check if device is in Test Mode - skip database insertions
+        if is_test_mode:
+            logger.info(f"[STATUS] Device {device_id} is in TEST MODE (m=0) - skipping database insertions")
+            # Still send NTP timestamp if needed (for device sync)
+            if ntp_value == 0:
+                logger.info(f"[STATUS] Device {device_id} has NTP=0 (not synced), sending Unix timestamp to control topic")
+                self._send_timestamp_to_device(device_id)
+            # Still update basic device status (connection, IP, testMode flag) but don't create heartbeat records
+            logger.debug(f"[STATUS] Updating device {device_id} basic status only (connection, IP, testMode)")
+            self.db.update_device_status(device_id, 'ONLINE', ip_address, ntp_synced, test_mode)
+            # Record heartbeat for monitoring (connection tracking) but don't insert to database
+            self.heartbeat_monitor.record_heartbeat(device_id, ip_address)
+            logger.debug(f"[STATUS] Status processed for device {device_id} (TEST MODE - no data inserted)")
+            return
+        
+        # Active Mode (m=1) - proceed with normal database operations
+        logger.debug(f"[STATUS] Device {device_id} is in ACTIVE MODE (m=1) - processing data normally")
+        
         # Check if NTP is not synced (ntp = 0) and send Unix timestamp
         if ntp_value == 0:
             logger.info(f"[STATUS] Device {device_id} has NTP=0 (not synced), sending Unix timestamp to control topic")
             self._send_timestamp_to_device(device_id)
         elif ntp_value == 1:
             logger.debug(f"[STATUS] Device {device_id} has NTP=1 (synced)")
-        
-        # Firmware spec: m = 1 -> Active Mode, m = 0 -> Test Mode
-        if m_value is None:
-            # If "m" not present, keep existing testMode flag (don't override)
-            # Use False here; DB update will preserve previous value via COALESCE
-            test_mode = False
-        else:
-            test_mode = (m_value == 0)
-        
-        # Log mode changes for debugging
-        if m_value is not None:
-            mode_str = "TEST" if test_mode else "ACTIVE"
-            logger.debug(f"[STATUS] Device {device_id} mode: {mode_str} (m={m_value})")
         
         # Update device status with test mode
         logger.debug(f"[STATUS] Updating device {device_id} status in database")
@@ -829,7 +855,7 @@ class MQTTIngestionService:
         # Record heartbeat
         self.heartbeat_monitor.record_heartbeat(device_id, ip_address)
         
-        # Create heartbeat record with test mode
+        # Create heartbeat record with test mode (only in Active Mode)
         metadata = {
             'topic': topic,
             'relayStatus': data.get('rs'),
@@ -847,7 +873,7 @@ class MQTTIngestionService:
             metadata
         )
         
-        logger.debug(f"[STATUS] Status update processed for device {device_id}")
+        logger.debug(f"[STATUS] Status update processed and inserted into database for device {device_id}")
     
     def _process_event_message(self, topic: str, topic_info: Dict, data: Dict, timestamp: datetime):
         """Process unit event message (CALL/RESET)"""
@@ -865,6 +891,11 @@ class MQTTIngestionService:
             if not device:
                 logger.warning(f"[EVENT] Failed to auto-create device {device_id}, skipping event processing")
                 return
+        
+        # Check if device is in Test Mode - skip all event processing and database operations
+        if device.get('testMode') is True:
+            logger.info(f"[EVENT] Device {device_id} is in TEST MODE (testMode=true) - skipping all event data processing and database insertions")
+            return
         
         # Find port
         port = self.db.find_port_by_device_and_unit(device['id'], unit_num)
@@ -888,9 +919,9 @@ class MQTTIngestionService:
         is_active = status == 1
         event_type = 'CALL' if is_active else 'RESET'
         
-        logger.info(f"[EVENT] Device {device_id}, Unit {unit_num} ({port_type}): {event_type} at {event_timestamp}")
+        logger.info(f"[EVENT] Device {device_id}, Unit {unit_num} ({port_type}): {event_type} at {event_timestamp} (ACTIVE MODE)")
         
-        # Update port state
+        # Update port state (only in Active Mode)
         logger.debug(f"[EVENT] Updating port state for device {device_id}, unit {unit_num}")
         self.db.update_port_state(
             port['id'],

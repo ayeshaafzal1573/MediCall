@@ -199,7 +199,7 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
             <option value="">-- Select Device --</option>
             {devices.map((device) => (
               <option key={device.id} value={device.deviceId}>
-                {device.deviceId} - {device.room?.roomNumber} (
+                {device.deviceId} - {device.room?.roomNumber || "No Room"} (
                 {device.connectionStatus}){" "}
                 {device.ipAddress ? `- ${device.ipAddress}` : ""}
               </option>
@@ -438,7 +438,7 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
               <div>
                 <span className="text-gray-600">Room:</span>
                 <span className="ml-2 font-medium">
-                  {selectedDevice.room?.roomNumber}
+                  {selectedDevice.room?.roomNumber || "Not Assigned"}
                 </span>
               </div>
               <div>

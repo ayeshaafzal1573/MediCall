@@ -4,6 +4,7 @@ import { requireAdmin } from "../middleware/rbac.middleware";
 import {
   deviceListSchema,
   deviceGetSchema,
+  deviceUpdateSchema,
   deviceControlSchema,
 } from "../validations/device.validation";
 import { DeviceController } from "../controllers/device.controller";
@@ -96,6 +97,25 @@ export default async function deviceRoutes(fastify: FastifyInstance) {
       ],
     },
     DeviceController.bulkCreate
+  );
+
+  // Update device (ADMIN only)
+  fastify.put(
+    "/:deviceId",
+    {
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: "Unauthorized" });
+          }
+        },
+        requireAdmin,
+        validate(deviceUpdateSchema),
+      ],
+    },
+    DeviceController.update
   );
 
   // Send control/configuration command to device (ADMIN only)

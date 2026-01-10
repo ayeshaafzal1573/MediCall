@@ -88,15 +88,15 @@ export enum ConnectionStatus {
 export interface Device {
   id: string;
   deviceId: string;
-  roomId: string;
+  roomId: string | null; // Optional - device can exist without room assignment
   displayName?: string;
   totalPorts: number;
   status: DeviceStatus;
   connectionStatus: ConnectionStatus;
   ipAddress?: string;
   lastSeenAt?: string;
-  testMode?: boolean; // NEW: Test mode field (0=test, 1=active)
-  room?: Room;
+  testMode?: boolean; // Test mode field (0=test, 1=active)
+  room?: Room | null; // Optional - device may not have room assigned
   ports?: DevicePort[];
 }
 
