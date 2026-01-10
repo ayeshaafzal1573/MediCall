@@ -110,52 +110,8 @@ async function main() {
       },
     });
 
-    // Create Device for this room
-    const device = await prisma.device.upsert({
-      where: { deviceId: `D-${roomNum}` },
-      update: {},
-      create: {
-        deviceId: `D-${roomNum}`,
-        roomId: room.id,
-        displayName: `Device for Room ${roomNum}`,
-        totalPorts: 6,
-        status: "ACTIVE",
-        connectionStatus: "OFFLINE",
-        testMode: false,
-      },
-    });
-
-    // Create Bed Port (Port 1)
-    await prisma.devicePort.upsert({
-      where: { portId: `B-${roomNum}` },
-      update: {},
-      create: {
-        deviceId: device.id,
-        portNumber: 1,
-        portId: `B-${roomNum}`,
-        portType: "BED",
-        displayName: `Bed ${roomNum}`,
-        mqttTopic: `ah/2/NCS/D-${roomNum}/1/t`,
-        isActive: true,
-        isShared: false,
-      },
-    });
-
-    // Create Toilet Port (Port 2)
-    await prisma.devicePort.upsert({
-      where: { portId: `T-${roomNum}` },
-      update: {},
-      create: {
-        deviceId: device.id,
-        portNumber: 2,
-        portId: `T-${roomNum}`,
-        portType: "TOILET",
-        displayName: `Toilet ${roomNum}`,
-        mqttTopic: `ah/2/NCS/D-${roomNum}/2/t`,
-        isActive: true,
-        isShared: false,
-      },
-    });
+    // Devices are NOT created during seed - they are auto-created when they connect via MQTT
+    // Devices will be assigned to rooms later via admin panel Devices Dashboard
   }
   console.log("✅ Ward-1: 20 private rooms created (201-220)\n");
 
@@ -183,52 +139,8 @@ async function main() {
       },
     });
 
-    const device = await prisma.device.upsert({
-      where: { deviceId: `D-${roomNum}` },
-      update: {},
-      create: {
-        deviceId: `D-${roomNum}`,
-        roomId: room.id,
-        displayName: `Device for Room ${roomNum}`,
-        totalPorts: 6,
-        status: "ACTIVE",
-        connectionStatus: "OFFLINE",
-      },
-    });
-
-    // Bed port
-    await prisma.devicePort.upsert({
-      where: { portId: `B-${roomNum}` },
-      update: {},
-      create: {
-        deviceId: device.id,
-        portNumber: 1,
-        portId: `B-${roomNum}`,
-        portType: "BED",
-        displayName: `Bed ${roomNum}`,
-        mqttTopic: `ah/2/NCS/D-${roomNum}/1/t`,
-        isActive: true,
-      },
-    });
-
-    // Only room 252 has the shared toilet port
-    if (roomNum === 252) {
-      await prisma.devicePort.upsert({
-        where: { portId: "T-252" },
-        update: {},
-        create: {
-          deviceId: device.id,
-          portNumber: 2,
-          portId: "T-252",
-          portType: "TOILET",
-          displayName: "Shared Toilet 252-254",
-          mqttTopic: `ah/2/NCS/D-252/2/t`,
-          isActive: true,
-          isShared: true,
-          sharedToiletId: "T-252",
-        },
-      });
-    }
+    // Devices are NOT created during seed - they are auto-created when they connect via MQTT
+    // Devices will be assigned to rooms later via admin panel Devices Dashboard
   }
 
   // Rooms 255-257: Semi-Private Male with shared toilet T-255
@@ -250,48 +162,8 @@ async function main() {
       },
     });
 
-    const device = await prisma.device.upsert({
-      where: { deviceId: `D-${roomNum}` },
-      update: {},
-      create: {
-        deviceId: `D-${roomNum}`,
-        roomId: room.id,
-        totalPorts: 6,
-        status: "ACTIVE",
-        connectionStatus: "OFFLINE",
-      },
-    });
-
-    await prisma.devicePort.upsert({
-      where: { portId: `B-${roomNum}` },
-      update: {},
-      create: {
-        deviceId: device.id,
-        portNumber: 1,
-        portId: `B-${roomNum}`,
-        portType: "BED",
-        displayName: `Bed ${roomNum}`,
-        mqttTopic: `ah/2/NCS/D-${roomNum}/1/t`,
-        isActive: true,
-      },
-    });
-
-    if (roomNum === 255) {
-      await prisma.devicePort.upsert({
-        where: { portId: "T-255" },
-        update: {},
-        create: {
-          deviceId: device.id,
-          portNumber: 2,
-          portId: "T-255",
-          portType: "TOILET",
-          displayName: "Shared Toilet 255-257",
-          mqttTopic: `ah/2/NCS/D-255/2/t`,
-          isActive: true,
-          isShared: true,
-        },
-      });
-    }
+    // Devices are NOT created during seed - they are auto-created when they connect via MQTT
+    // Devices will be assigned to rooms later via admin panel Devices Dashboard
   }
 
   // Rooms 258-282: General Ward Female (simplified - every 3rd room has shared toilet)
@@ -313,49 +185,8 @@ async function main() {
       },
     });
 
-    const device = await prisma.device.upsert({
-      where: { deviceId: `D-${roomNum}` },
-      update: {},
-      create: {
-        deviceId: `D-${roomNum}`,
-        roomId: room.id,
-        totalPorts: 6,
-        status: "ACTIVE",
-        connectionStatus: "OFFLINE",
-      },
-    });
-
-    await prisma.devicePort.upsert({
-      where: { portId: `B-${roomNum}` },
-      update: {},
-      create: {
-        deviceId: device.id,
-        portNumber: 1,
-        portId: `B-${roomNum}`,
-        portType: "BED",
-        displayName: `Bed ${roomNum}`,
-        mqttTopic: `ah/2/NCS/D-${roomNum}/1/t`,
-        isActive: true,
-      },
-    });
-
-    // Every room divisible by 3 gets a shared toilet
-    if (roomNum % 3 === 0) {
-      await prisma.devicePort.upsert({
-        where: { portId: `T-${roomNum}` },
-        update: {},
-        create: {
-          deviceId: device.id,
-          portNumber: 2,
-          portId: `T-${roomNum}`,
-          portType: "TOILET",
-          displayName: `Shared Toilet ${roomNum}`,
-          mqttTopic: `ah/2/NCS/D-${roomNum}/2/t`,
-          isActive: true,
-          isShared: true,
-        },
-      });
-    }
+    // Devices are NOT created during seed - they are auto-created when they connect via MQTT
+    // Devices will be assigned to rooms later via admin panel Devices Dashboard
   }
   console.log("✅ Ward-2: 31 rooms created (252-282)\n");
 
@@ -383,45 +214,8 @@ async function main() {
       },
     });
 
-    const device = await prisma.device.upsert({
-      where: { deviceId: `D-${roomNum}` },
-      update: {},
-      create: {
-        deviceId: `D-${roomNum}`,
-        roomId: room.id,
-        totalPorts: 6,
-        status: "ACTIVE",
-        connectionStatus: "OFFLINE",
-      },
-    });
-
-    await prisma.devicePort.upsert({
-      where: { portId: `B-${roomNum}` },
-      update: {},
-      create: {
-        deviceId: device.id,
-        portNumber: 1,
-        portId: `B-${roomNum}`,
-        portType: "BED",
-        displayName: `Bed ${roomNum}`,
-        mqttTopic: `ah/2/NCS/D-${roomNum}/1/t`,
-        isActive: true,
-      },
-    });
-
-    await prisma.devicePort.upsert({
-      where: { portId: `T-${roomNum}` },
-      update: {},
-      create: {
-        deviceId: device.id,
-        portNumber: 2,
-        portId: `T-${roomNum}`,
-        portType: "TOILET",
-        displayName: `Toilet ${roomNum}`,
-        mqttTopic: `ah/2/NCS/D-${roomNum}/2/t`,
-        isActive: true,
-      },
-    });
+    // Devices are NOT created during seed - they are auto-created when they connect via MQTT
+    // Devices will be assigned to rooms later via admin panel Devices Dashboard
   }
 
   // Rooms 351-354: General Ward with shared toilet T-001
@@ -443,49 +237,8 @@ async function main() {
       },
     });
 
-    const device = await prisma.device.upsert({
-      where: { deviceId: `D-${roomNum}` },
-      update: {},
-      create: {
-        deviceId: `D-${roomNum}`,
-        roomId: room.id,
-        totalPorts: 6,
-        status: "ACTIVE",
-        connectionStatus: "OFFLINE",
-      },
-    });
-
-    await prisma.devicePort.upsert({
-      where: { portId: `B-${roomNum}` },
-      update: {},
-      create: {
-        deviceId: device.id,
-        portNumber: 1,
-        portId: `B-${roomNum}`,
-        portType: "BED",
-        displayName: `Bed ${roomNum}`,
-        mqttTopic: `ah/2/NCS/D-${roomNum}/1/t`,
-        isActive: true,
-      },
-    });
-
-    // Only room 351 gets T-001
-    if (roomNum === 351) {
-      await prisma.devicePort.upsert({
-        where: { portId: "T-001" },
-        update: {},
-        create: {
-          deviceId: device.id,
-          portNumber: 2,
-          portId: "T-001",
-          portType: "TOILET",
-          displayName: "Shared Toilet T-001",
-          mqttTopic: `ah/2/NCS/D-351/2/t`,
-          isActive: true,
-          isShared: true,
-        },
-      });
-    }
+    // Devices are NOT created during seed - they are auto-created when they connect via MQTT
+    // Devices will be assigned to rooms later via admin panel Devices Dashboard
   }
 
   // Rooms 355-358: General Ward with shared toilet T-002
@@ -507,48 +260,8 @@ async function main() {
       },
     });
 
-    const device = await prisma.device.upsert({
-      where: { deviceId: `D-${roomNum}` },
-      update: {},
-      create: {
-        deviceId: `D-${roomNum}`,
-        roomId: room.id,
-        totalPorts: 6,
-        status: "ACTIVE",
-        connectionStatus: "OFFLINE",
-      },
-    });
-
-    await prisma.devicePort.upsert({
-      where: { portId: `B-${roomNum}` },
-      update: {},
-      create: {
-        deviceId: device.id,
-        portNumber: 1,
-        portId: `B-${roomNum}`,
-        portType: "BED",
-        displayName: `Bed ${roomNum}`,
-        mqttTopic: `ah/2/NCS/D-${roomNum}/1/t`,
-        isActive: true,
-      },
-    });
-
-    if (roomNum === 355) {
-      await prisma.devicePort.upsert({
-        where: { portId: "T-002" },
-        update: {},
-        create: {
-          deviceId: device.id,
-          portNumber: 2,
-          portId: "T-002",
-          portType: "TOILET",
-          displayName: "Shared Toilet T-002",
-          mqttTopic: `ah/2/NCS/D-355/2/t`,
-          isActive: true,
-          isShared: true,
-        },
-      });
-    }
+    // Devices are NOT created during seed - they are auto-created when they connect via MQTT
+    // Devices will be assigned to rooms later via admin panel Devices Dashboard
   }
   console.log("✅ Ward-3: 58 rooms created (301-358)\n");
 
@@ -761,8 +474,8 @@ async function main() {
   console.log("     - Ward-1: 20 private rooms (201-220)");
   console.log("     - Ward-2: 31 rooms (252-282)");
   console.log("     - Ward-3: 58 rooms (301-358)");
-  console.log("   • Devices: 109 (1 per room)");
-  console.log("   • Ports: 218+ (beds + toilets)");
+  console.log("   • Devices: 0 (devices auto-created when connecting via MQTT)");
+  console.log("   • Ports: 0 (ports created with devices via MQTT)");
   console.log("   • Users: 4 (Admin, House of Nursing, House Nursing, Shift-Incharge)");
   console.log("   • System Config: 6 shift settings");
   console.log("   • LED Indicator Config: 1 default configuration");

@@ -116,49 +116,46 @@ class DatabaseManager:
                     "SELECT id, \"deviceId\", \"roomId\", \"connectionStatus\", \"ipAddress\" FROM devices WHERE \"deviceId\" = %s",
                     (device_id,)
                 )
-                return cur.fetchone()
+                result = cur.fetchone()
+                if result:
+                    logger.debug(f"[DB] Found device {device_id} in database")
+                else:
+                    logger.debug(f"[DB] Device {device_id} not found in database")
+                return result
         except Exception as e:
-            logger.error(f"Error finding device {device_id}: {e}")
+            logger.error(f"[DB] Error finding device {device_id}: {e}", exc_info=True)
             return None
         finally:
             self.return_connection(conn)
     
     def auto_create_device(self, device_id: str, ip_address: str = None) -> Optional[Dict]:
-        """Auto-create device when it connects via MQTT (devices are independent)"""
+        """Auto-create device when it connects via MQTT (devices are independent, no room assignment)"""
         conn = self.get_connection()
         try:
+            logger.info(f"[DEVICE_CREATE] Auto-creating device with IMEI/DeviceID: {device_id}")
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                # Get first available room (device must have a room - can be reassigned later via admin)
-                cur.execute("""
-                    SELECT id, "stationId", "roomNumber" FROM rooms 
-                    WHERE "isActive" = true 
-                    ORDER BY "roomNumber" ASC 
-                    LIMIT 1
-                """)
-                room = cur.fetchone()
+                # Create device WITHOUT room assignment - room will be assigned later via admin panel
+                # Device ID is IMEI (from MQTT topic) - independent of room number
+                logger.info(f"[DEVICE_CREATE] Creating device {device_id} without room assignment (will be assigned via admin panel)")
                 
-                if not room:
-                    # If no rooms exist, device cannot be created (roomId is required in schema)
-                    logger.warning(f"Cannot auto-create device {device_id}: No rooms available. Please run seed script first.")
-                    return None
-                
-                # Create device (assigned to first available room - can be reassigned later via admin panel)
                 cur.execute("""
                     INSERT INTO devices (id, "deviceId", "roomId", "totalPorts", status, "connectionStatus", 
                                        "mqttTopicPrefix", "firmwareVersion", "ipAddress", "testMode", "createdAt", "updatedAt")
-                    VALUES (gen_random_uuid(), %s, %s, 6, 'ACTIVE', 'ONLINE', 'ah/2/NCS', 'V1.4.2', %s, false, NOW(), NOW())
+                    VALUES (gen_random_uuid(), %s, NULL, 6, 'ACTIVE', 'ONLINE', 'ah/2/NCS', 'V1.4.2', %s, false, NOW(), NOW())
                     RETURNING id, "deviceId", "roomId", "connectionStatus", "ipAddress", "testMode"
-                """, (device_id, room['id'], ip_address))
+                """, (device_id, ip_address))
                 
                 device = cur.fetchone()
+                logger.info(f"[DEVICE_CREATE] Device {device_id} created successfully with DB ID: {device['id']}")
                 
                 # Create 6 ports for the device
-                # portId format: B-{roomNumber}-{portNumber} or T-{roomNumber}-{portNumber}
-                room_number = room['roomNumber']
+                # portId format: B-{deviceId}-{portNumber} or T-{deviceId}-{portNumber} (independent of room number, based on IMEI/DeviceID)
                 for port_num in range(1, 7):
                     # Default: Units 1-4 are Beds, Units 5-6 are Toilets
                     port_type = 'TOILET' if port_num in [5, 6] else 'BED'
-                    port_id = f"{'T' if port_type == 'TOILET' else 'B'}-{room_number}-{port_num}"
+                    # Use deviceId (IMEI) instead of room number for portId generation
+                    port_prefix = 'T' if port_type == 'TOILET' else 'B'
+                    port_id = f"{port_prefix}-{device_id}-{port_num}"
                     
                     cur.execute("""
                         INSERT INTO device_ports (id, "deviceId", "portNumber", "portId", "portType", 
@@ -167,13 +164,14 @@ class DatabaseManager:
                         ON CONFLICT DO NOTHING
                     """, (device['id'], port_num, port_id, port_type, 
                           f"ah/2/NCS/{device_id}/{port_num}/t"))
+                    logger.debug(f"[DEVICE_CREATE] Created port {port_num} ({port_type}) with portId: {port_id}")
                 
                 conn.commit()
-                # Device auto-created silently
+                logger.info(f"[DEVICE_CREATE] Device {device_id} and all 6 ports created successfully")
                 return device
                 
         except Exception as e:
-            logger.error(f"Error auto-creating device {device_id}: {e}")
+            logger.error(f"[DEVICE_CREATE] Error auto-creating device {device_id}: {e}", exc_info=True)
             conn.rollback()
             return None
         finally:
@@ -206,9 +204,14 @@ class DatabaseManager:
                     """,
                     (connection_status, connection_status, connection_status, connection_status, ip_address, test_mode, ntp_synced, device_id)
                 )
+                rows_affected = cur.rowcount
                 conn.commit()
+                if rows_affected > 0:
+                    logger.debug(f"[DB] Updated device {device_id} status: connection={connection_status}, IP={ip_address}, NTP={ntp_synced}, testMode={test_mode}")
+                else:
+                    logger.warning(f"[DB] No device found to update for deviceId: {device_id}")
         except Exception as e:
-            logger.error(f"[ERROR] Error updating device status for {device_id}: {e}")
+            logger.error(f"[DB] Error updating device status for {device_id}: {e}", exc_info=True)
             conn.rollback()
         finally:
             self.return_connection(conn)
@@ -472,9 +475,10 @@ class HTTPFallbackService:
             event_timestamp
         )
         
-        # Get room and station
+        # Get room and station (device may not have room assigned yet)
         room_station = self.db.get_device_room_station(device['id'])
         if not room_station:
+            logger.warning(f"[HTTP_FALLBACK] Device {device_id} has no room assigned - cannot process event. Please assign device to a room via admin panel.")
             return
         
         room_id, station_id = room_station
@@ -582,8 +586,8 @@ class HeartbeatMonitor:
             
             # If device just came back online, stop HTTP fallback
             if was_offline:
+                logger.info(f"[HEARTBEAT] Device {device_id} came back online, stopping HTTP fallback")
                 self.http_fallback.stop_fallback(device_id)
-                logger.info(f"Device {device_id} came back online")
         else:
             self.device_heartbeats[device_id] = DeviceHeartbeat(
                 device_id=device_id,
@@ -629,14 +633,15 @@ class HeartbeatMonitor:
             if time_since_last > timeout_delta:
                 # Device timeout detected
                 heartbeat.is_online = False
+                logger.warning(f"[HEARTBEAT] Device {device_id} offline (no heartbeat for {time_since_last.total_seconds():.0f}s)")
                 self.db.update_device_status(device_id, 'OFFLINE', heartbeat.ip_address, False)
-                logger.warning(f"Device {device_id} offline (no heartbeat for {time_since_last.total_seconds():.0f}s)")
                 
                 # Start HTTP fallback if IP is available
                 if heartbeat.ip_address:
+                    logger.info(f"[HEARTBEAT] Starting HTTP fallback for device {device_id} at IP {heartbeat.ip_address}")
                     self.http_fallback.start_fallback(device_id, heartbeat.ip_address)
                 else:
-                    pass  # Device has no IP, skipping HTTP fallback
+                    logger.warning(f"[HEARTBEAT] Device {device_id} has no IP address, skipping HTTP fallback")
 
 
 class MQTTIngestionService:
@@ -659,16 +664,30 @@ class MQTTIngestionService:
     def _on_connect(self, client, userdata, flags, rc):
         """MQTT connection callback"""
         if rc == 0:
-            logger.info("Connected to MQTT broker")
+            logger.info(f"[MQTT] Connected to MQTT broker at {LOCAL_BROKER_URL}:{LOCAL_BROKER_PORT}")
             # Subscribe to topics
-            client.subscribe(STATUS_TOPIC_PATTERN)
-            client.subscribe(EVENT_TOPIC_PATTERN)
+            logger.info(f"[MQTT] Subscribing to status topic pattern: {STATUS_TOPIC_PATTERN}")
+            status_result = client.subscribe(STATUS_TOPIC_PATTERN)
+            if status_result[0] == mqtt.MQTT_ERR_SUCCESS:
+                logger.info(f"[MQTT] Successfully subscribed to status topics (QoS: {status_result[1]})")
+            else:
+                logger.error(f"[MQTT] Failed to subscribe to status topics, error code: {status_result[0]}")
+            
+            logger.info(f"[MQTT] Subscribing to event topic pattern: {EVENT_TOPIC_PATTERN}")
+            event_result = client.subscribe(EVENT_TOPIC_PATTERN)
+            if event_result[0] == mqtt.MQTT_ERR_SUCCESS:
+                logger.info(f"[MQTT] Successfully subscribed to event topics (QoS: {event_result[1]})")
+            else:
+                logger.error(f"[MQTT] Failed to subscribe to event topics, error code: {event_result[0]}")
         else:
-            logger.error(f"[ERROR] Failed to connect to MQTT broker, return code {rc}")
+            logger.error(f"[MQTT] Failed to connect to MQTT broker, return code {rc}")
     
     def _on_disconnect(self, client, userdata, rc):
         """MQTT disconnection callback"""
-        logger.warning(f"Disconnected from MQTT broker")
+        if rc != 0:
+            logger.warning(f"[MQTT] Unexpected disconnection from MQTT broker (return code: {rc})")
+        else:
+            logger.info(f"[MQTT] Disconnected from MQTT broker")
     
     def _on_message(self, client, userdata, msg):
         """MQTT message callback"""
@@ -677,20 +696,27 @@ class MQTTIngestionService:
             payload = json.loads(msg.payload.decode('utf-8'))
             timestamp = datetime.now()
             
+            logger.debug(f"[MQTT] Received message on topic: {topic}, payload: {payload}")
+            
             # Parse topic
             topic_info = self._parse_topic(topic)
             if not topic_info:
+                logger.warning(f"[MQTT] Unable to parse topic format: {topic}")
                 return
+            
+            logger.debug(f"[MQTT] Parsed topic info: {topic_info}")
             
             if topic_info['type'] == 'status':
                 self._process_status_message(topic, topic_info, payload, timestamp)
             elif topic_info['type'] == 'event':
                 self._process_event_message(topic, topic_info, payload, timestamp)
+            else:
+                logger.warning(f"[MQTT] Unknown topic type: {topic_info.get('type')} for topic: {topic}")
         
         except json.JSONDecodeError as e:
-            logger.error(f"[ERROR] Failed to parse JSON from topic {msg.topic}: {e}")
+            logger.error(f"[MQTT] Failed to parse JSON from topic {msg.topic}: {e}, payload: {msg.payload.decode('utf-8', errors='ignore')}")
         except Exception as e:
-            logger.error(f"[ERROR] Error processing message from {msg.topic}: {e}")
+            logger.error(f"[MQTT] Error processing message from {msg.topic}: {e}", exc_info=True)
     
     def _parse_topic(self, topic: str) -> Optional[Dict]:
         """Parse MQTT topic to extract device ID and type"""
@@ -698,11 +724,13 @@ class MQTTIngestionService:
         prefix_parts = MQTT_TOPIC_PREFIX.split('/')
         
         if len(parts) < len(prefix_parts) + 2:
+            logger.debug(f"[PARSE] Topic too short: {topic}")
             return None
         
         # Check prefix
         for i, part in enumerate(prefix_parts):
             if parts[i] != part:
+                logger.debug(f"[PARSE] Topic prefix mismatch at position {i}: expected '{part}', got '{parts[i]}' in topic: {topic}")
                 return None
         
         device_id_index = len(prefix_parts)
@@ -710,35 +738,77 @@ class MQTTIngestionService:
         
         # Status topic: .../<DeviceID>/s
         if len(parts) == device_id_index + 2 and parts[device_id_index + 1] == 's':
+            logger.debug(f"[PARSE] Parsed status topic: device_id={device_id}")
             return {'type': 'status', 'device_id': device_id}
         
         # Event topic: .../<DeviceID>/<UnitNum>/t
         if len(parts) == device_id_index + 3 and parts[device_id_index + 2] == 't':
             try:
                 unit_num = int(parts[device_id_index + 1])
+                logger.debug(f"[PARSE] Parsed event topic: device_id={device_id}, unit_num={unit_num}")
                 return {'type': 'event', 'device_id': device_id, 'unit_num': unit_num}
             except ValueError:
+                logger.warning(f"[PARSE] Invalid unit number '{parts[device_id_index + 1]}' in topic: {topic}")
                 return None
         
+        logger.debug(f"[PARSE] Unknown topic format: {topic}")
         return None
+    
+    def _send_timestamp_to_device(self, device_id: str):
+        """Send Unix timestamp to device control topic when NTP is not synced"""
+        try:
+            # Build control topic: ah/2/NCS/<DeviceID>/x
+            control_topic = f"{MQTT_TOPIC_PREFIX}/{device_id}/x"
+            
+            # Get current Unix timestamp
+            unix_timestamp = int(time.time())
+            
+            # Prepare payload
+            payload = {"ts": unix_timestamp}
+            payload_json = json.dumps(payload)
+            
+            # Publish to control topic
+            result = self.client.publish(control_topic, payload_json, qos=0)
+            
+            if result.rc == mqtt.MQTT_ERR_SUCCESS:
+                logger.info(f"[NTP_SYNC] Sent Unix timestamp {unix_timestamp} to device {device_id} control topic: {control_topic}")
+            else:
+                logger.error(f"[NTP_SYNC] Failed to send timestamp to device {device_id}, MQTT error code: {result.rc}")
+        except Exception as e:
+            logger.error(f"[NTP_SYNC] Error sending timestamp to device {device_id}: {e}", exc_info=True)
     
     def _process_status_message(self, topic: str, topic_info: Dict, data: Dict, timestamp: datetime):
         """Process status/heartbeat message"""
         device_id = topic_info['device_id']
         
+        logger.debug(f"[STATUS] Received status message from device {device_id} on topic {topic}")
+        
         # Find device
         device = self.db.find_device_by_device_id(device_id)
         if not device:
             # Auto-create device for testing (dummy devices)
+            logger.info(f"[STATUS] Device {device_id} not found in database, attempting auto-creation...")
             ip_address = data.get('ip', None)
             device = self.db.auto_create_device(device_id, ip_address)
             if not device:
+                logger.warning(f"[STATUS] Failed to auto-create device {device_id}, skipping status processing")
                 return
         
         # Parse payload: {ip, rs, ab, at, ntp, m}
         ip_address = data.get('ip')
-        ntp_synced = data.get('ntp') == 1
+        ntp_value = data.get('ntp')
+        ntp_synced = ntp_value == 1
         m_value = data.get('m')
+        
+        logger.debug(f"[STATUS] Device {device_id} - IP: {ip_address}, NTP: {ntp_value}, Mode: {m_value}")
+        
+        # Check if NTP is not synced (ntp = 0) and send Unix timestamp
+        if ntp_value == 0:
+            logger.info(f"[STATUS] Device {device_id} has NTP=0 (not synced), sending Unix timestamp to control topic")
+            self._send_timestamp_to_device(device_id)
+        elif ntp_value == 1:
+            logger.debug(f"[STATUS] Device {device_id} has NTP=1 (synced)")
+        
         # Firmware spec: m = 1 -> Active Mode, m = 0 -> Test Mode
         if m_value is None:
             # If "m" not present, keep existing testMode flag (don't override)
@@ -750,9 +820,10 @@ class MQTTIngestionService:
         # Log mode changes for debugging
         if m_value is not None:
             mode_str = "TEST" if test_mode else "ACTIVE"
-            logger.debug(f"Device {device_id} mode: {mode_str} (m={m_value})")
+            logger.debug(f"[STATUS] Device {device_id} mode: {mode_str} (m={m_value})")
         
         # Update device status with test mode
+        logger.debug(f"[STATUS] Updating device {device_id} status in database")
         self.db.update_device_status(device_id, 'ONLINE', ip_address, ntp_synced, test_mode)
         
         # Record heartbeat
@@ -776,25 +847,32 @@ class MQTTIngestionService:
             metadata
         )
         
-        # Status update processed silently
+        logger.debug(f"[STATUS] Status update processed for device {device_id}")
     
     def _process_event_message(self, topic: str, topic_info: Dict, data: Dict, timestamp: datetime):
         """Process unit event message (CALL/RESET)"""
         device_id = topic_info['device_id']
         unit_num = topic_info['unit_num']
         
+        logger.debug(f"[EVENT] Received event message from device {device_id}, unit {unit_num} on topic {topic}")
+        
         # Find device
         device = self.db.find_device_by_device_id(device_id)
         if not device:
             # Auto-create device for testing (dummy devices)
+            logger.info(f"[EVENT] Device {device_id} not found in database, attempting auto-creation...")
             device = self.db.auto_create_device(device_id)
             if not device:
+                logger.warning(f"[EVENT] Failed to auto-create device {device_id}, skipping event processing")
                 return
         
         # Find port
         port = self.db.find_port_by_device_and_unit(device['id'], unit_num)
         if not port:
+            logger.warning(f"[EVENT] Port not found for device {device_id}, unit {unit_num}")
             return
+        
+        logger.debug(f"[EVENT] Found port {port.get('portId')} for device {device_id}, unit {unit_num}")
         
         # Parse payload: {lt, s, t}
         # Note: 't' is Unix timestamp in UTC from hardware
@@ -810,7 +888,10 @@ class MQTTIngestionService:
         is_active = status == 1
         event_type = 'CALL' if is_active else 'RESET'
         
+        logger.info(f"[EVENT] Device {device_id}, Unit {unit_num} ({port_type}): {event_type} at {event_timestamp}")
+        
         # Update port state
+        logger.debug(f"[EVENT] Updating port state for device {device_id}, unit {unit_num}")
         self.db.update_port_state(
             port['id'],
             port_type,
@@ -818,9 +899,10 @@ class MQTTIngestionService:
             event_timestamp
         )
         
-        # Get room and station
+        # Get room and station (device may not have room assigned yet)
         room_station = self.db.get_device_room_station(device['id'])
         if not room_station:
+            logger.warning(f"[EVENT] Device {device_id} has no room assigned - cannot create event. Please assign device to a room via admin panel.")
             return
         
         room_id, station_id = room_station
@@ -829,8 +911,10 @@ class MQTTIngestionService:
         priority = 'HIGH' if port_type == 'TOILET' else 'NORMAL'
         shift = self._get_current_shift()
         
+        logger.debug(f"[EVENT] Creating/updating call event: type={event_type}, priority={priority}, shift={shift}")
+        
         # Create or update event
-        self.db.create_or_update_call_event(
+        event_id = self.db.create_or_update_call_event(
             port['id'],  # Use port UUID (device_ports.id), not portId string
             device['id'],
             room_id,
@@ -842,7 +926,10 @@ class MQTTIngestionService:
             was_offline=False
         )
         
-        # Event processed silently
+        if event_id:
+            logger.info(f"[EVENT] Event {event_type} processed successfully for device {device_id}, unit {unit_num}, event ID: {event_id}")
+        else:
+            logger.warning(f"[EVENT] Failed to create/update event for device {device_id}, unit {unit_num}")
     
     def _get_current_shift(self) -> str:
         """Get current shift based on time"""
@@ -864,27 +951,37 @@ class MQTTIngestionService:
     
     def start(self):
         """Start the ingestion service"""
+        logger.info("=" * 60)
         logger.info("Starting MQTT Ingestion Service...")
+        logger.info(f"[CONFIG] Database URL: {DATABASE_URL.split('@')[1] if '@' in DATABASE_URL else 'configured'}")
+        logger.info(f"[CONFIG] MQTT Broker: {LOCAL_BROKER_URL}:{LOCAL_BROKER_PORT}")
+        logger.info(f"[CONFIG] Topic Prefix: {MQTT_TOPIC_PREFIX}")
+        logger.info(f"[CONFIG] Heartbeat Timeout: {HEARTBEAT_TIMEOUT_SECONDS}s")
+        logger.info("=" * 60)
         
         # Start heartbeat monitor
+        logger.info("[MONITOR] Starting heartbeat monitor...")
         self.heartbeat_monitor.start_monitoring()
         
         # Connect to MQTT broker
         try:
+            logger.info(f"[MQTT] Connecting to MQTT broker at {LOCAL_BROKER_URL}:{LOCAL_BROKER_PORT}...")
             self.client.connect(LOCAL_BROKER_URL, LOCAL_BROKER_PORT, 60)
             self.client.loop_start()
-            logger.info("Ingestion service started")
+            logger.info("[SYSTEM] MQTT Ingestion Service started successfully")
         except Exception as e:
-            logger.error(f"[ERROR] Failed to start ingestion service: {e}")
+            logger.error(f"[SYSTEM] Failed to start ingestion service: {e}", exc_info=True)
             raise
     
     def stop(self):
         """Stop the ingestion service"""
-        logger.info("Stopping MQTT Ingestion Service...")
+        logger.info("[SYSTEM] Stopping MQTT Ingestion Service...")
+        logger.info("[MONITOR] Stopping heartbeat monitor...")
+        self.heartbeat_monitor.stop_monitoring()
+        logger.info("[MQTT] Disconnecting from MQTT broker...")
         self.client.loop_stop()
         self.client.disconnect()
-        self.heartbeat_monitor.stop_monitoring()
-        logger.info("Ingestion service stopped")
+        logger.info("[SYSTEM] MQTT Ingestion Service stopped")
 
 
 def main():

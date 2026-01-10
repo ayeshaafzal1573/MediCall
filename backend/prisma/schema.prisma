@@ -128,10 +128,11 @@ enum PortType {
 
 /// Device represents a physical hardware unit installed in a room
 /// Architecture: Typically 1 Device = 1 Room, but supports 2 Devices per Room (rare case)
+/// Devices can exist without room assignment initially - assigned later via admin panel
 model Device {
   id            String       @id @default(uuid())
-  deviceId      String       @unique @db.VarChar(50) // "D-201", "D-202", etc. (Device for Room 201)
-  roomId        String       // Room assignment (supports multiple devices per room)
+  deviceId      String       @unique @db.VarChar(50) // IMEI/DeviceID from MQTT topic (e.g., "NCSABCDE")
+  roomId        String?      // Room assignment (optional - assigned via admin panel)
   displayName   String?      @db.VarChar(100) // Custom display name (renamed)
   manufacturer  String?      @db.VarChar(100)
   model         String?      @db.VarChar(100)
@@ -178,7 +179,7 @@ model Device {
   updatedAt     DateTime     @updatedAt
 
   // Relations
-  room          Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  room          Room?        @relation(fields: [roomId], references: [id], onDelete: Cascade)
   ports         DevicePort[] // Multiple ports (beds/toilets) on this device
   events        CallEvent[]  // Events from ports on this device
   history       DeviceHistory[]
