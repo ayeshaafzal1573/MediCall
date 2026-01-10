@@ -1,8 +1,9 @@
 // User Types
 export enum UserRole {
-  ADMIN = "ADMIN",
-  MANAGER = "MANAGER",
-  SHIFT_INCHARGE = "SHIFT_INCHARGE",
+  ADMIN = "ADMIN", // Super user - full system access
+  HOUSE_OF_NURSING = "HOUSE_OF_NURSING", // HON - All wards & all shifts
+  HOUSE_NURSING = "HOUSE_NURSING", // HN - 1 ward assigned & all shifts
+  SHIFT_INCHARGE = "SHIFT_INCHARGE", // SI - Only assigned ward & shift
 }
 
 export interface User {
@@ -88,15 +89,15 @@ export enum ConnectionStatus {
 export interface Device {
   id: string;
   deviceId: string;
-  roomId: string;
+  roomId: string | null; // Optional - device can exist without room assignment
   displayName?: string;
   totalPorts: number;
   status: DeviceStatus;
   connectionStatus: ConnectionStatus;
   ipAddress?: string;
   lastSeenAt?: string;
-  testMode?: boolean; // NEW: Test mode field (0=test, 1=active)
-  room?: Room;
+  testMode?: boolean; // Test mode field (0=test, 1=active)
+  room?: Room | null; // Optional - device may not have room assigned
   ports?: DevicePort[];
 }
 

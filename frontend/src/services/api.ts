@@ -160,8 +160,8 @@ class ApiService {
     return this.request<{ devices: Device[] }>("/api/devices");
   }
 
-  async getDevice(deviceId: string): Promise<Device> {
-    return this.request<Device>(`/api/devices/${deviceId}`);
+  async getDevice(deviceId: string): Promise<{ device: Device }> {
+    return this.request<{ device: Device }>(`/api/devices/${deviceId}`);
   }
 
   async getOnlineDevices(): Promise<{ devices: Device[] }> {
@@ -170,7 +170,7 @@ class ApiService {
 
   async createDevice(deviceData: {
     deviceId: string;
-    roomId: string;
+    roomId?: string | null; // Optional - device can be created without room assignment
     displayName?: string;
     totalPorts?: number;
     status?: string;
@@ -179,6 +179,24 @@ class ApiService {
       "/api/devices",
       {
         method: "POST",
+        body: JSON.stringify(deviceData),
+      }
+    );
+  }
+
+  async updateDevice(
+    deviceId: string,
+    deviceData: {
+      roomId?: string | null; // Optional - can assign/unassign room
+      displayName?: string;
+      status?: string;
+      connectionStatus?: string;
+    }
+  ): Promise<{ success: boolean; message: string; device: Device }> {
+    return this.request<{ success: boolean; message: string; device: Device }>(
+      `/api/devices/${deviceId}`,
+      {
+        method: "PUT",
         body: JSON.stringify(deviceData),
       }
     );

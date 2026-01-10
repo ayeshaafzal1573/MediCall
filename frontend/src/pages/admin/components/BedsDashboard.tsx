@@ -67,12 +67,12 @@ const BedsDashboard: React.FC = () => {
   const [selectedRoomId, setSelectedRoomId] = useState("");
   const [formData, setFormData] = useState({
     deviceId: "",
+    roomId: "", // Add roomId to formData
     portNumber: 1,
     portId: "",
     portType: "BED" as "BED" | "TOILET",
     displayName: "",
     mqttTopic: "",
-    isActive: true,
     notes: "",
   });
 
@@ -165,7 +165,6 @@ const BedsDashboard: React.FC = () => {
         deviceId: formData.deviceId,
         roomId: selectedRoomId, // Send the selected room ID
         portType: formData.portType,
-        isActive: formData.isActive,
       };
 
       // Only include optional fields if they have values
@@ -186,11 +185,50 @@ const BedsDashboard: React.FC = () => {
       }
 
       await apiService.createBed(bedData);
+
+      // Also assign the device to this room if it's not already assigned
+      const selectedDevice = devices.find((d) => d.id === formData.deviceId);
+      if (selectedDevice && selectedDevice.roomId !== selectedRoomId) {
+        try {
+          await apiService.updateDevice(selectedDevice.deviceId, {
+            roomId: selectedRoomId,
+          });
+          console.log(
+            `Device ${selectedDevice.deviceId} assigned to room ${selectedRoomId}`
+          );
+        } catch (err) {
+          console.error("Error assigning device to room:", err);
+          // Don't fail the bed creation if device assignment fails
+        }
+      }
+
+      // Send MQTT command to configure port type on the device
+      if (selectedDevice) {
+        try {
+          const portTypeValue = formData.portType === "BED" ? "b" : "t";
+          await apiService.sendDeviceControl(selectedDevice.deviceId, {
+            lt: {
+              [formData.portNumber.toString()]: portTypeValue,
+            },
+          });
+          console.log(
+            `MQTT command sent: Configure port ${formData.portNumber} as ${formData.portType} (${portTypeValue})`
+          );
+        } catch (err) {
+          console.error("Error sending MQTT location type command:", err);
+          // Don't fail the bed creation if MQTT command fails
+          showError(
+            "Bed created but MQTT command failed. Please use Device Control Panel to configure port type."
+          );
+        }
+      }
+
       setShowCreateModal(false);
       resetForm();
       setSelectedStationId("");
       setSelectedRoomId("");
       fetchBeds();
+      fetchDevices(); // Refresh devices to show updated room assignment
     } catch (error: any) {
       console.error("Error creating bed:", error);
       showError(error.message || "Failed to create bed");
@@ -235,10 +273,49 @@ const BedsDashboard: React.FC = () => {
         ...formData,
         roomId: selectedRoomId, // Send the selected room ID
       });
+
+      // Also assign the device to this room if it's not already assigned
+      const selectedDevice = devices.find((d) => d.id === formData.deviceId);
+      if (selectedDevice && selectedDevice.roomId !== selectedRoomId) {
+        try {
+          await apiService.updateDevice(selectedDevice.deviceId, {
+            roomId: selectedRoomId,
+          });
+          console.log(
+            `Device ${selectedDevice.deviceId} assigned to room ${selectedRoomId}`
+          );
+        } catch (err) {
+          console.error("Error assigning device to room:", err);
+          // Don't fail the bed update if device assignment fails
+        }
+      }
+
+      // Send MQTT command to configure port type on the device
+      if (selectedDevice) {
+        try {
+          const portTypeValue = formData.portType === "BED" ? "b" : "t";
+          await apiService.sendDeviceControl(selectedDevice.deviceId, {
+            lt: {
+              [formData.portNumber.toString()]: portTypeValue,
+            },
+          });
+          console.log(
+            `MQTT command sent: Configure port ${formData.portNumber} as ${formData.portType} (${portTypeValue})`
+          );
+        } catch (err) {
+          console.error("Error sending MQTT location type command:", err);
+          // Don't fail the bed update if MQTT command fails
+          showError(
+            "Bed updated but MQTT command failed. Please use Device Control Panel to configure port type."
+          );
+        }
+      }
+
       setShowEditModal(false);
       setSelectedBed(null);
       resetForm();
       fetchBeds();
+      fetchDevices(); // Refresh devices to show updated room assignment
     } catch (error: any) {
       console.error("Error updating bed:", error);
       showError(error.message || "Failed to update bed");
@@ -279,12 +356,12 @@ const BedsDashboard: React.FC = () => {
     }
     setFormData({
       deviceId: bed.deviceId,
+      roomId: bed.roomId || "",
       portNumber: bed.portNumber,
       portId: bed.portId,
       portType: bed.portType,
       displayName: bed.displayName || "",
       mqttTopic: bed.mqttTopic || "",
-      isActive: bed.isActive,
       notes: bed.notes || "",
     });
     setShowEditModal(true);
@@ -293,12 +370,12 @@ const BedsDashboard: React.FC = () => {
   const resetForm = () => {
     setFormData({
       deviceId: "",
+      roomId: "",
       portNumber: 1,
       portId: "",
       portType: "BED",
       displayName: "",
       mqttTopic: "",
-      isActive: true,
       notes: "",
     });
   };
@@ -455,13 +532,10 @@ const BedsDashboard: React.FC = () => {
                     Display Name
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Device
+                    Device ID
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Room/Station
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Status
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Actions
@@ -524,17 +598,6 @@ const BedsDashboard: React.FC = () => {
                             bed.device?.room?.station?.name}
                         </div>
                       )}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span
-                        className={`px-2 py-1 text-xs font-medium rounded-full ${
-                          bed.isActive
-                            ? "bg-green-100 text-green-800"
-                            : "bg-red-100 text-red-800"
-                        }`}
-                      >
-                        {bed.isActive ? "Active" : "Inactive"}
-                      </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <div className="flex items-center gap-2">
@@ -639,28 +702,33 @@ const BedsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, deviceId: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  disabled={!selectedRoomId}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
                 >
                   <option value="">Select Device</option>
-                  {devices.map((device) => (
-                    <option key={device.id} value={device.id}>
-                      {device.deviceId} - Room{" "}
-                      {device.room?.roomNumber || "N/A"}
-                    </option>
-                  ))}
+                  {devices
+                    .filter((device) => device.roomId === selectedRoomId)
+                    .map((device) => {
+                      const activePorts =
+                        device.ports?.filter((p: any) => p.isActive !== false)
+                          .length || 0;
+                      const totalPorts = device.totalPorts || 6;
+                      return (
+                        <option key={device.id} value={device.id}>
+                          {device.deviceId} ({activePorts}/{totalPorts} ports)
+                        </option>
+                      );
+                    })}
                 </select>
                 <p className="text-xs text-gray-500 mt-1">
-                  Select the device for this bed
+                  Shows devices in selected room with active ports count
                 </p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Port Number *
                 </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="20"
+                <select
                   value={formData.portNumber}
                   onChange={(e) =>
                     setFormData({
@@ -668,11 +736,26 @@ const BedsDashboard: React.FC = () => {
                       portNumber: parseInt(e.target.value, 10),
                     })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                />
+                  disabled={!formData.deviceId}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
+                >
+                  {[1, 2, 3, 4, 5, 6].map((portNum) => {
+                    const selectedDevice = devices.find(
+                      (d) => d.id === formData.deviceId
+                    );
+                    const isPortAssigned = selectedDevice?.ports?.some(
+                      (p: any) => p.portNumber === portNum
+                    );
+                    return (
+                      <option key={portNum} value={portNum}>
+                        Port {portNum}{" "}
+                        {isPortAssigned ? "(Assigned)" : "(Available)"}
+                      </option>
+                    );
+                  })}
+                </select>
                 <p className="text-xs text-gray-500 mt-1">
-                  Port 1 for bed, Port 2+ for toilets. Leave empty for
-                  auto-assignment.
+                  Select port number - shows assigned/available status
                 </p>
               </div>
               <div>
@@ -709,23 +792,6 @@ const BedsDashboard: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
                   placeholder="e.g., Bed 1, Main Toilet"
                 />
-              </div>
-              <div className="flex items-center">
-                <input
-                  type="checkbox"
-                  id="isActive"
-                  checked={formData.isActive}
-                  onChange={(e) =>
-                    setFormData({ ...formData, isActive: e.target.checked })
-                  }
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
-                <label
-                  htmlFor="isActive"
-                  className="ml-2 text-sm text-gray-700"
-                >
-                  Active
-                </label>
               </div>
               <div className="flex justify-end gap-3 pt-4">
                 <button
@@ -825,38 +891,65 @@ const BedsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, deviceId: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  disabled={!selectedRoomId}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
                 >
                   <option value="">Select Device</option>
-                  {devices.map((device) => (
-                    <option key={device.id} value={device.id}>
-                      {device.deviceId} - Room{" "}
-                      {device.room?.roomNumber || "N/A"}
-                    </option>
-                  ))}
+                  {devices
+                    .filter(
+                      (device) =>
+                        device.roomId === selectedRoomId ||
+                        device.roomId === null
+                    )
+                    .map((device) => {
+                      const activePorts =
+                        device.ports?.filter((p: any) => p.isActive !== false)
+                          .length || 0;
+                      const totalPorts = device.totalPorts || 6;
+                      return (
+                        <option key={device.id} value={device.id}>
+                          {device.deviceId} ({activePorts}/{totalPorts} ports)
+                        </option>
+                      );
+                    })}
                 </select>
                 <p className="text-xs text-gray-500 mt-1">
-                  Select the device for this bed
+                  Shows devices in room and unassigned devices
                 </p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Port Number *
                 </label>
-                <input
-                  type="number"
-                  min="1"
+                <select
                   value={formData.portNumber}
                   onChange={(e) =>
                     setFormData({
                       ...formData,
-                      portNumber: parseInt(e.target.value) || 1,
+                      portNumber: parseInt(e.target.value, 10),
                     })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                />
+                  disabled={!formData.deviceId}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
+                >
+                  {[1, 2, 3, 4, 5, 6].map((portNum) => {
+                    const selectedDevice = devices.find(
+                      (d) => d.id === formData.deviceId
+                    );
+                    const isPortAssigned = selectedDevice?.ports?.some(
+                      (p: any) =>
+                        p.portNumber === portNum && p.id !== selectedBed?.id
+                    );
+                    return (
+                      <option key={portNum} value={portNum}>
+                        Port {portNum}{" "}
+                        {isPortAssigned ? "(Assigned)" : "(Available)"}
+                      </option>
+                    );
+                  })}
+                </select>
                 <p className="text-xs text-gray-500 mt-1">
-                  Port 1 for bed, Port 2+ for toilets
+                  Select port number - shows assigned/available status
                 </p>
               </div>
               <div>
@@ -889,23 +982,6 @@ const BedsDashboard: React.FC = () => {
                   }
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
                 />
-              </div>
-              <div className="flex items-center">
-                <input
-                  type="checkbox"
-                  id="isActiveEdit"
-                  checked={formData.isActive}
-                  onChange={(e) =>
-                    setFormData({ ...formData, isActive: e.target.checked })
-                  }
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
-                <label
-                  htmlFor="isActiveEdit"
-                  className="ml-2 text-sm text-gray-700"
-                >
-                  Active
-                </label>
               </div>
               <div className="flex justify-end gap-3 pt-4">
                 <button

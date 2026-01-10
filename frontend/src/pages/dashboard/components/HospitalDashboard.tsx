@@ -207,16 +207,14 @@ const HospitalDashboard: React.FC = () => {
   // Combine nav items based on user role
   const navItems =
     user?.role === "ADMIN"
-      ? adminNavItems // ADMIN users only see admin tabs
-      : regularNavItems.filter((item) => {
-          // SHIFT_INCHARGE can see Overview, LED, Frequency, and Response Time
-          if (user?.role === "SHIFT_INCHARGE") {
-            return ["overview", "LED", "frequency", "response"].includes(
-              item.key
-            );
-          }
-          return true; // MANAGER sees all regular tabs
-        });
+      ? [...regularNavItems, ...adminNavItems] // ADMIN (Super User) sees all dashboards
+      : user?.role === "HOUSE_OF_NURSING" || user?.role === "HOUSE_NURSING"
+      ? regularNavItems // HON/HN see all regular dashboards (all wards or assigned ward)
+      : user?.role === "SHIFT_INCHARGE" // SI sees filtered dashboards (assigned ward & shift)
+      ? regularNavItems.filter((item) =>
+          ["overview", "LED", "frequency", "response"].includes(item.key)
+        )
+      : regularNavItems;
 
   // Sync activeTab with URL location changes
   useEffect(() => {
@@ -243,13 +241,10 @@ const HospitalDashboard: React.FC = () => {
   // Set default tab based on user role (only on initial load)
   const hasSetDefaultTab = useRef(false);
   useEffect(() => {
-    if (
-      !hasSetDefaultTab.current &&
-      user?.role === "ADMIN" &&
-      activeTab === "overview"
-    ) {
-      setActiveTab("beds");
-      navigate("/dashboard/beds");
+    if (!hasSetDefaultTab.current && user?.role && activeTab === "overview") {
+      // All roles default to overview now
+      setActiveTab("overview");
+      navigate("/dashboard/overview");
       hasSetDefaultTab.current = true;
     }
   }, [user?.role, activeTab, navigate]);
@@ -259,10 +254,12 @@ const HospitalDashboard: React.FC = () => {
     switch (role) {
       case "ADMIN":
         return "SA"; // Super Admin
+      case "HOUSE_OF_NURSING":
+        return "HON"; // House of Nursing
+      case "HOUSE_NURSING":
+        return "HN"; // House Nursing
       case "SHIFT_INCHARGE":
         return "SI"; // Shift Incharge
-      case "MANAGER":
-        return "MN"; // Manager
       default:
         return role.substring(0, 2).toUpperCase();
     }
@@ -300,7 +297,10 @@ const HospitalDashboard: React.FC = () => {
           )}
         </div>
 
-        <nav className="flex-1 overflow-y-auto py-2">
+        <nav
+          className="flex-1 py-1 overflow-y-auto scrollbar-hide"
+          style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+        >
           <ul className="space-y-1 px-2">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -338,15 +338,9 @@ const HospitalDashboard: React.FC = () => {
 
         {/* Bottom section */}
         <div className="mt-auto border-t border-gray-200 bg-white">
-          {/* Connection Status */}
-          <div className="p-3">
-            {!sidebarCollapsed && (
-              <div className="text-xs font-medium text-gray-500 mb-2 px-2">
-                WebSocket Connection
-              </div>
-            )}
+          <div className="p-2">
             <div
-              className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm cursor-default transition-colors ${
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm cursor-default transition-colors ${
                 sidebarCollapsed ? "justify-center px-2" : ""
               } ${
                 wsConnected
@@ -379,7 +373,7 @@ const HospitalDashboard: React.FC = () => {
             <div className="relative">
               <button
                 onClick={() => setShowUserMenu(!showUserMenu)}
-                className={`w-full p-4 border-t border-gray-200 hover:bg-gray-50 transition-colors cursor-pointer ${
+                className={`w-full p-3 border-t border-gray-200 hover:bg-gray-50 transition-colors cursor-pointer ${
                   sidebarCollapsed ? "flex justify-center" : ""
                 }`}
               >
@@ -431,7 +425,7 @@ const HospitalDashboard: React.FC = () => {
           {/* Collapse/Expand Toggle */}
           <button
             onClick={toggleSidebar}
-            className="w-full py-3 border-t border-gray-200 flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-colors"
+            className="w-full py-2 border-t border-gray-200 flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-colors"
             title={
               sidebarCollapsed
                 ? "Expand Sidebar (Ctrl+B)"
