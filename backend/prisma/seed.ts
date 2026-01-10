@@ -1,4 +1,4 @@
-import { PrismaClient, RoomType } from "@prisma/client";
+import { PrismaClient, RoomType, PortType } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
@@ -360,7 +360,113 @@ async function main() {
   );
 
   // ============================================
-  // 6. CREATE USERS
+  // 6. CREATE BEDS AND TOILETS FOR ALL ROOMS (deviceId = null)
+  // ============================================
+  console.log("🛏️  Creating beds and toilets for all rooms...");
+
+  const allRooms = await prisma.room.findMany();
+  let bedCount = 0;
+  let toiletCount = 0;
+
+  for (const room of allRooms) {
+    // Create Bed for each room (deviceId = null)
+    await prisma.devicePort.upsert({
+      where: { portId: `B-${room.roomNumber}` },
+      update: {},
+      create: {
+        deviceId: null, // No device assigned yet
+        roomId: room.id,
+        portNumber: 1, // Bed is typically port 1
+        portId: `B-${room.roomNumber}`,
+        portType: PortType.BED,
+        displayName: `Bed - Room ${room.roomNumber}`,
+        mqttTopic: "", // Will be set when device is assigned
+        isActive: true,
+      },
+    });
+    bedCount++;
+
+    // Create Toilet based on room grouping
+    let toiletPortId: string;
+    let toiletDisplayName: string;
+
+    // Check if this is a private room (has its own toilet)
+    if (
+      room.roomType === "PRIVATE_ROOM" ||
+      (parseInt(room.roomNumber) >= 300 && parseInt(room.roomNumber) <= 314)
+    ) {
+      // Private room - individual toilet
+      toiletPortId = `T-${room.roomNumber}`;
+      toiletDisplayName = `Toilet - Room ${room.roomNumber}`;
+    } else {
+      // Shared toilet logic based on room groupings
+      const roomNum = parseInt(room.roomNumber);
+
+      // Ward-2 shared toilet mappings
+      if (roomNum >= 252 && roomNum <= 254) {
+        toiletPortId = "T-252";
+        toiletDisplayName = "Shared Toilet T-252 (Rooms 252-254)";
+      } else if (roomNum >= 255 && roomNum <= 257) {
+        toiletPortId = "T-255";
+        toiletDisplayName = "Shared Toilet T-255 (Rooms 255-257)";
+      } else if (roomNum >= 258 && roomNum <= 261) {
+        toiletPortId = "T-258";
+        toiletDisplayName = "Shared Toilet T-258 (Rooms 258-261)";
+      } else if (roomNum >= 262 && roomNum <= 265) {
+        toiletPortId = "T-262";
+        toiletDisplayName = "Shared Toilet T-262 (Rooms 262-265)";
+      } else if (roomNum >= 270 && roomNum <= 273) {
+        toiletPortId = "T-270";
+        toiletDisplayName = "Shared Toilet T-270 (Rooms 270-273)";
+      } else if (roomNum >= 274 && roomNum <= 276) {
+        toiletPortId = "T-274";
+        toiletDisplayName = "Shared Toilet T-274 (Rooms 274-276)";
+      } else if (roomNum >= 277 && roomNum <= 279) {
+        toiletPortId = "T-277";
+        toiletDisplayName = "Shared Toilet T-277 (Rooms 277-279)";
+      } else if (roomNum >= 280 && roomNum <= 282) {
+        toiletPortId = "T-280";
+        toiletDisplayName = "Shared Toilet T-280 (Rooms 280-282)";
+      } else if (roomNum >= 351 && roomNum <= 354) {
+        toiletPortId = "T-001";
+        toiletDisplayName = "Shared Toilet T-001 (Rooms 351-354)";
+      } else if (roomNum >= 355 && roomNum <= 358) {
+        toiletPortId = "T-002";
+        toiletDisplayName = "Shared Toilet T-002 (Rooms 355-358)";
+      } else {
+        // Default individual toilet
+        toiletPortId = `T-${room.roomNumber}`;
+        toiletDisplayName = `Toilet - Room ${room.roomNumber}`;
+      }
+    }
+
+    // Create toilet (will not duplicate if already exists due to shared toilets)
+    const existingToilet = await prisma.devicePort.findUnique({
+      where: { portId: toiletPortId },
+    });
+
+    if (!existingToilet) {
+      await prisma.devicePort.create({
+        data: {
+          deviceId: null, // No device assigned yet
+          roomId: room.id,
+          portNumber: 2, // Toilet is typically port 2
+          portId: toiletPortId,
+          portType: PortType.TOILET,
+          displayName: toiletDisplayName,
+          mqttTopic: "", // Will be set when device is assigned
+          isActive: true,
+        },
+      });
+      toiletCount++;
+    }
+  }
+
+  console.log(`✅ Beds created: ${bedCount} beds (deviceId = null)`);
+  console.log(`✅ Toilets created: ${toiletCount} toilets (deviceId = null)\n`);
+
+  // ============================================
+  // 7. CREATE USERS
   // ============================================
   console.log("👤 Creating users...");
   const adminPassword = await bcrypt.hash("admin123", 10);
@@ -419,7 +525,7 @@ async function main() {
   console.log("✅ Users created\n");
 
   // ============================================
-  // 7. ASSIGN USERS TO STATIONS
+  // 8. ASSIGN USERS TO STATIONS
   // ============================================
   console.log("🔗 Assigning users to stations...");
 
@@ -467,7 +573,7 @@ async function main() {
   console.log("✅ User station assignments created\n");
 
   // ============================================
-  // 8. CREATE SYSTEM CONFIG
+  // 9. CREATE SYSTEM CONFIG
   // ============================================
   console.log("⚙️  Creating system configuration...");
   await prisma.systemConfig.upsert({
@@ -538,7 +644,7 @@ async function main() {
   console.log("✅ System configuration created\n");
 
   // ============================================
-  // 9. CREATE LED INDICATOR CONFIGURATION
+  // 10. CREATE LED INDICATOR CONFIGURATION
   // ============================================
   console.log("🎨 Creating LED indicator configuration...");
   await prisma.lEDIndicatorConfig.upsert({
@@ -568,10 +674,9 @@ async function main() {
   console.log("     - Ward-1: 20 private rooms (201-220)");
   console.log("     - Ward-2: 27 rooms (252-257, 258-265, 270-282)");
   console.log("     - Ward-3: 22 rooms (301-314: private, 351-358: general)");
-  console.log(
-    "   • Devices: 0 (devices auto-created when connecting via MQTT)"
-  );
-  console.log("   • Ports: 0 (ports auto-created with devices)");
+  console.log(`   • Beds: ${bedCount} (all with deviceId = null)`);
+  console.log(`   • Toilets: ${toiletCount} (all with deviceId = null)`);
+  console.log("   • Devices: 0 (created when devices connect via MQTT)");
   console.log(
     "   • Users: 4 (Admin, House of Nursing, House Nursing, Shift-Incharge)"
   );
@@ -591,8 +696,9 @@ async function main() {
   console.log("     Email: shift@ncs.com");
   console.log("     Password: shift123");
   console.log("\n📝 Next Steps:");
-  console.log("   1. Assign devices to rooms via Devices Dashboard");
-  console.log("   2. Port IDs will auto-update to room-based format (B-201, T-201)");
+  console.log("   1. Connect devices via MQTT (devices will be auto-created)");
+  console.log("   2. Assign beds/toilets to devices via Beds Dashboard");
+  console.log("   3. Configure port types via MQTT (Location Type command)");
   console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
 }
 

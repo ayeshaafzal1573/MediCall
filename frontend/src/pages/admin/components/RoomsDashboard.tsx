@@ -312,7 +312,7 @@ const RoomsDashboard: React.FC = () => {
                   </th>
                   {hasAnyPorts && (
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Ports
+                      Active Ports
                     </th>
                   )}
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -371,7 +371,18 @@ const RoomsDashboard: React.FC = () => {
                     </td>
                     {hasAnyPorts && (
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {room.ports?.length || 0}
+                        {(() => {
+                          const activePorts =
+                            room.ports?.filter((p: any) => p.isActive !== false)
+                              .length || 0;
+                          // Calculate expected total ports based on devices in room
+                          // Each device typically has 6 ports
+                          const totalExpectedPorts =
+                            (room.devices?.length || 0) * 6;
+                          return totalExpectedPorts > 0
+                            ? `${activePorts} / ${totalExpectedPorts}`
+                            : activePorts;
+                        })()}
                       </td>
                     )}
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">

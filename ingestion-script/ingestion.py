@@ -129,14 +129,15 @@ class DatabaseManager:
             self.return_connection(conn)
     
     def auto_create_device(self, device_id: str, ip_address: str = None) -> Optional[Dict]:
-        """Auto-create device when it connects via MQTT (devices are independent, no room assignment)"""
+        """Auto-create device when it connects via MQTT (NO ports, NO room assignment)"""
         conn = self.get_connection()
         try:
             logger.info(f"[DEVICE_CREATE] Auto-creating device with IMEI/DeviceID: {device_id}")
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                # Create device WITHOUT room assignment - room will be assigned later via admin panel
-                # Device ID is IMEI (from MQTT topic) - independent of room number
-                logger.info(f"[DEVICE_CREATE] Creating device {device_id} without room assignment (will be assigned via admin panel)")
+                # Create device WITHOUT room assignment and WITHOUT ports
+                # Room assignment will be done via admin panel
+                # Ports (beds/toilets) are pre-seeded and will be assigned to this device via admin panel
+                logger.info(f"[DEVICE_CREATE] Creating device {device_id} (NO room, NO ports - admin will assign)")
                 
                 cur.execute("""
                     INSERT INTO devices (id, "deviceId", "roomId", "totalPorts", status, "connectionStatus", 
@@ -147,28 +148,10 @@ class DatabaseManager:
                 
                 device = cur.fetchone()
                 logger.info(f"[DEVICE_CREATE] Device {device_id} created successfully with DB ID: {device['id']}")
-                
-                # Create 6 ports for the device
-                # portId format: Temporary format B-{deviceId}-{portNumber} or T-{deviceId}-{portNumber}
-                # Will be updated to B-{roomNumber} or T-{roomNumber} when device is assigned to a room via admin panel
-                for port_num in range(1, 7):
-                    # Default: Units 1-4 are Beds, Units 5-6 are Toilets
-                    port_type = 'TOILET' if port_num in [5, 6] else 'BED'
-                    # Temporary portId using deviceId - will be updated when room is assigned
-                    port_prefix = 'T' if port_type == 'TOILET' else 'B'
-                    port_id = f"{port_prefix}-{device_id}-{port_num}"
-                    
-                    cur.execute("""
-                        INSERT INTO device_ports (id, "deviceId", "portNumber", "portId", "portType", 
-                                                 "mqttTopic", "isActive", "createdAt", "updatedAt")
-                        VALUES (gen_random_uuid(), %s, %s, %s, %s, %s, true, NOW(), NOW())
-                        ON CONFLICT DO NOTHING
-                    """, (device['id'], port_num, port_id, port_type, 
-                          f"ah/2/NCS/{device_id}/{port_num}/t"))
-                    logger.debug(f"[DEVICE_CREATE] Created port {port_num} ({port_type}) with portId: {port_id}")
+                logger.info(f"[DEVICE_CREATE] ⚠️  NO PORTS CREATED - Beds/toilets are pre-seeded, admin will assign them to this device")
+                logger.info(f"[DEVICE_CREATE] ⚠️  NO ROOM ASSIGNED - Admin will assign device to room via Devices Dashboard")
                 
                 conn.commit()
-                logger.info(f"[DEVICE_CREATE] Device {device_id} and all 6 ports created successfully")
                 return device
                 
         except Exception as e:
@@ -177,6 +160,7 @@ class DatabaseManager:
             return None
         finally:
             self.return_connection(conn)
+    
     
     def update_device_status(
         self,

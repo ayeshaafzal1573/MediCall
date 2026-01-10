@@ -198,44 +198,29 @@ model Device {
 /// Each device has multiple ports (6+) that can be configured as beds or toilets
 model DevicePort {
   id            String       @id @default(uuid())
-  deviceId      String       // Reference to parent device
+  deviceId      String?      // Reference to parent device (optional - beds/toilets can be pre-created without device)
   roomId        String?      // Room this specific port is assigned to (can differ from device's main room)
   portNumber    Int          // Port number on device (1, 2, 3, etc.)
   portId        String       @unique @db.VarChar(50) // "B-201", "T-201", etc. (nomenclature identifier)
   portType      PortType     // BED or TOILET
-  displayName   String?      @db.VarChar(100) // Custom display name (renamed)
-  
-  // Port State (from EEPROM)
-  isCallActive  Boolean      @default(false) // Current call state (LED ON/OFF)
-  relayActivated Boolean     @default(false) // Relay state
-  lastStateChange DateTime?  // Last state change timestamp
-  
-  // MQTT Topic
-  mqttTopic     String?      @db.VarChar(500) // e.g., "ah/2/NCS/D-201/1/t"
-  
-  // Shared Toilet Support (for toilets serving multiple rooms)
-  isShared       Boolean      @default(false) // True if this toilet is shared by multiple rooms
-  servesRooms    String[]     // Array of room IDs this shared toilet serves (e.g., ["room1-id", "room2-id"])
-  sharedToiletId String?      @db.VarChar(50) // Reference to shared toilet portId (T-252, T-001, etc.)
-  
+  displayName   String?      @db.VarChar(100) // Custom display name (e.g., "Bed - Room 201")
+  mqttTopic     String?      @db.VarChar(200) // MQTT topic for this port (e.g., "ah/2/NCS/{deviceId}/{portNumber}/t")
   isActive      Boolean      @default(true)
   notes         String?      @db.Text
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
   // Relations
-  device        Device       @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  room          Room?        @relation(fields: [roomId], references: [id], onDelete: SetNull)
-  events        CallEvent[]
+  device        Device?      @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  room          Room?        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  events        CallEvent[]  // Events from this specific port
 
-  @@unique([deviceId, portNumber]) // One port number per device
   @@map("device_ports")
   @@index([deviceId])
   @@index([roomId])
   @@index([portId])
   @@index([portType])
   @@index([isActive])
-  @@index([isCallActive])
 }
 
 /// DeviceHistory tracks all device movements between rooms (audit trail)

@@ -63,7 +63,7 @@ const autoAssignPortNumber = async (
 
 // Validation schemas with optional auto-generated fields
 const createBedSchema = z.object({
-  deviceId: z.string().uuid(),
+  deviceId: z.string().uuid().optional(), // Optional - beds can exist without device initially
   roomId: z.string().uuid(), // Room ID for this port
   portNumber: z.number().int().min(1).max(20).optional(), // Now optional (auto-assigned), max 20
   portId: z.string().optional(), // Now optional (auto-generated)
@@ -75,7 +75,7 @@ const createBedSchema = z.object({
 });
 
 const updateBedSchema = z.object({
-  deviceId: z.string().uuid().optional(),
+  deviceId: z.string().uuid().optional().nullable(), // Can be null or undefined
   roomId: z.string().uuid().optional(), // Room ID can be updated
   portNumber: z.number().int().min(1).max(20).optional(),
   portType: z.enum(["BED", "TOILET"]).optional(),
@@ -116,12 +116,12 @@ const bedRoutes: FastifyPluginAsync = async (fastify) => {
         },
         orderBy: [
           {
-            device: {
-              deviceId: "asc",
+            room: {
+              roomNumber: "asc", // Group by room number (201, 202, etc.)
             },
           },
           {
-            portNumber: "asc",
+            portType: "asc", // BED comes before TOILET alphabetically
           },
         ],
       });
@@ -178,38 +178,52 @@ const bedRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.status(404).send({ error: "Room not found" });
       }
 
-      // Verify device exists
-      const device = await prisma.device.findUnique({
-        where: { id: inputData.deviceId },
-      });
+      // Verify device exists (only if deviceId provided)
+      let device = null;
+      if (inputData.deviceId) {
+        device = await prisma.device.findUnique({
+          where: { id: inputData.deviceId },
+        });
 
-      if (!device) {
-        return reply.status(404).send({ error: "Device not found" });
+        if (!device) {
+          return reply.status(404).send({ error: "Device not found" });
+        }
       }
 
-      // Auto-assign port number if not provided
-      const portNumber =
-        inputData.portNumber ??
-        (await autoAssignPortNumber(inputData.deviceId, inputData.portType));
+      // Auto-assign port number if not provided AND deviceId is provided
+      let portNumber = inputData.portNumber;
+      if (!portNumber && inputData.deviceId) {
+        portNumber = await autoAssignPortNumber(
+          inputData.deviceId,
+          inputData.portType
+        );
+      } else if (!portNumber) {
+        // If no deviceId and no portNumber, default to 1
+        portNumber = 1;
+      }
 
       // Auto-generate portId based on SELECTED room (not device's room)
       const portId =
         inputData.portId ??
         (await generatePortId(room.roomNumber, inputData.portType));
 
-      // Auto-generate MQTT topic if not provided
-      const mqttTopic =
-        inputData.mqttTopic ?? generateMqttTopic(device.deviceId, portNumber);
+      // Auto-generate MQTT topic if not provided AND device exists
+      let mqttTopic = inputData.mqttTopic;
+      if (!mqttTopic && device) {
+        mqttTopic = generateMqttTopic(device.deviceId, portNumber);
+      } else if (!mqttTopic) {
+        mqttTopic = ""; // Empty topic for unassigned beds
+      }
 
       // Create the bed/port with all required fields properly assigned
       const bed = await prisma.devicePort.create({
         data: {
-          deviceId: inputData.deviceId,
+          deviceId: inputData.deviceId || null, // Can be null for pre-seeded beds
           roomId: inputData.roomId, // Store the selected room
           portNumber: portNumber, // Guaranteed to be number
           portId: portId, // Guaranteed to be string
           portType: inputData.portType,
-          mqttTopic: mqttTopic, // Guaranteed to be string
+          mqttTopic: mqttTopic, // Can be empty string for unassigned
           displayName: inputData.displayName,
           isActive: inputData.isActive,
           notes: inputData.notes,

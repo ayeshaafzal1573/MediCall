@@ -24,6 +24,8 @@ const DevicesDashboard: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
   const [showAssignRoomModal, setShowAssignRoomModal] = useState(false);
   const [assignRoomData, setAssignRoomData] = useState({
     roomId: "",
@@ -128,10 +130,15 @@ const DevicesDashboard: React.FC = () => {
       setAssignRoomData({ roomId: "" });
       setSelectedDevice(null);
       fetchDevices();
-      alert("Room assigned successfully! Port IDs have been updated.");
+      // Show success modal instead of alert
+      setSuccessMessage(
+        "Room assigned successfully! Port IDs have been updated."
+      );
+      setShowSuccessModal(true);
     } catch (error: any) {
       console.error("Error assigning room:", error);
-      alert(error.message || "Failed to assign room");
+      setErrorMessage(error.message || "Failed to assign room");
+      setShowErrorModal(true);
     }
   };
 
@@ -139,7 +146,9 @@ const DevicesDashboard: React.FC = () => {
   const filteredDevices = devices.filter(
     (device) =>
       device.deviceId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (device.room?.roomNumber || "").toLowerCase().includes(searchQuery.toLowerCase())
+      (device.room?.roomNumber || "")
+        .toLowerCase()
+        .includes(searchQuery.toLowerCase())
   );
 
   const getConnectionStatusColor = (status: string) => {
@@ -242,7 +251,7 @@ const DevicesDashboard: React.FC = () => {
                     IP Address
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Ports
+                    Active Ports
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Actions
@@ -303,22 +312,22 @@ const DevicesDashboard: React.FC = () => {
                       {device.ipAddress || "N/A"}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {device.totalPorts || 6} ports
+                      {device.ports?.filter((p: any) => p.isActive !== false)
+                        .length || 0}{" "}
+                      / {device.totalPorts || 6}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <div className="flex items-center gap-3">
-                        {!device.room && (
-                          <button
-                            onClick={() => {
-                              setSelectedDevice(device);
-                              setShowAssignRoomModal(true);
-                            }}
-                            className="text-orange-600 hover:text-orange-800 text-xs font-medium cursor-pointer"
-                            title="Assign Room"
-                          >
-                            Assign Room
-                          </button>
-                        )}
+                        <button
+                          onClick={() => {
+                            setSelectedDevice(device);
+                            setShowAssignRoomModal(true);
+                          }}
+                          className="text-orange-600 hover:text-orange-800 text-xs font-medium cursor-pointer"
+                          title={device.room ? "Change Room" : "Assign Room"}
+                        >
+                          {device.room ? "Change Room" : "Assign Room"}
+                        </button>
                         <button
                           onClick={() => handleDeviceClick(device)}
                           className="text-[#0D5A96] hover:text-[#0a4a7a] flex items-center gap-1 cursor-pointer"
@@ -412,7 +421,8 @@ const DevicesDashboard: React.FC = () => {
                   placeholder="e.g., NCSABCDE or D-201"
                 />
                 <p className="text-xs text-gray-500 mt-1">
-                  IMEI format (8-50 alphanumeric chars, e.g., NCSABCDE) or D-{"{Room Number}"} format (e.g., D-201)
+                  IMEI format (8-50 alphanumeric chars, e.g., NCSABCDE) or D-
+                  {"{Room Number}"} format (e.g., D-201)
                 </p>
               </div>
               <div>
@@ -426,7 +436,9 @@ const DevicesDashboard: React.FC = () => {
                   }
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
                 >
-                  <option value="">-- No Room Assignment (Assign Later) --</option>
+                  <option value="">
+                    -- No Room Assignment (Assign Later) --
+                  </option>
                   {rooms.map((room) => (
                     <option key={room.id} value={room.id}>
                       Room {room.roomNumber} - {room.station?.name || "N/A"} (
@@ -435,7 +447,8 @@ const DevicesDashboard: React.FC = () => {
                   ))}
                 </select>
                 <p className="text-xs text-gray-500 mt-1">
-                  Device can be assigned to a room later via admin panel. Room assignment will update port IDs automatically.
+                  Device can be assigned to a room later via admin panel. Room
+                  assignment will update port IDs automatically.
                 </p>
               </div>
               <div>
@@ -542,7 +555,8 @@ const DevicesDashboard: React.FC = () => {
                   ))}
                 </select>
                 <p className="text-xs text-gray-500 mt-1">
-                  Assigning a room will automatically update all port IDs to use room number format (B-{"{roomNumber}"} or T-{"{roomNumber}"})
+                  Assigning a room will automatically update all port IDs to use
+                  room number format (B-{"{roomNumber}"} or T-{"{roomNumber}"})
                 </p>
               </div>
               <div className="flex justify-end gap-3 pt-4">
@@ -587,6 +601,33 @@ const DevicesDashboard: React.FC = () => {
               <button
                 onClick={() => setShowErrorModal(false)}
                 className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Success Modal */}
+      {showSuccessModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-semibold text-green-600">Success</h3>
+              <button
+                onClick={() => setShowSuccessModal(false)}
+                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-gray-600 mb-6">{successMessage}</p>
+            <div className="flex justify-end">
+              <button
+                onClick={() => setShowSuccessModal(false)}
+                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors cursor-pointer"
               >
                 OK
               </button>
