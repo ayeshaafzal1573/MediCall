@@ -1,5 +1,13 @@
 import React, { useState, useEffect } from "react";
-import { Users, UserPlus, Edit, Trash2, Upload, Search, X } from "lucide-react";
+import {
+  UserPlus,
+  Edit,
+  Trash2,
+  Search,
+  X,
+  Download,
+  Upload,
+} from "lucide-react";
 import { apiService } from "../../../services/api";
 import { useAuth } from "../../auth/hooks/useAuth";
 import type { User } from "../../../types";
@@ -53,7 +61,7 @@ const StaffManagementDashboard: React.FC = () => {
 
   const handleCreateUser = async (): Promise<void> => {
     try {
-      await apiService.createUser(formData);
+      await apiService.createUser(formData as any);
       setShowCreateModal(false);
       setFormData({
         email: "",
@@ -124,6 +132,33 @@ const StaffManagementDashboard: React.FC = () => {
     setShowEditModal(true);
   };
 
+  const handleExportExcel = () => {
+    const data = filteredUsers.map((u) => ({
+      Name: u.name,
+      Email: u.email,
+      Role: u.role,
+      Shift: (u as any).shift || "-",
+      "Assigned Stations":
+        u.stationAssignments && u.stationAssignments.length > 0
+          ? u.stationAssignments.map((a) => a.station?.name || "N/A").join(", ")
+          : "-",
+    }));
+
+    const headers = Object.keys(data[0] || {});
+    const csvContent =
+      headers.join(",") +
+      "\n" +
+      data
+        .map((row) => headers.map((h) => row[h as keyof typeof row]).join(","))
+        .join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `staff_${new Date().toISOString().split("T")[0]}.csv`;
+    link.click();
+  };
+
   const handleImportExcel = () => {
     const input = document.createElement("input");
     input.type = "file";
@@ -168,6 +203,13 @@ const StaffManagementDashboard: React.FC = () => {
                   Add New Staff
                 </button>
               )}
+              <button
+                onClick={handleExportExcel}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors cursor-pointer flex items-center gap-2"
+              >
+                <Download className="w-4 h-4" />
+                Export Excel
+              </button>
               <button
                 onClick={handleImportExcel}
                 className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
@@ -235,12 +277,13 @@ const StaffManagementDashboard: React.FC = () => {
                         className={`px-2 py-1 text-xs font-medium rounded-full ${
                           u.role === "ADMIN"
                             ? "bg-red-100 text-red-800"
-                            : u.role === "MANAGER"
+                            : u.role === "HOUSE_OF_NURSING" ||
+                              u.role === "HOUSE_NURSING"
                             ? "bg-blue-100 text-blue-800"
                             : "bg-green-100 text-green-800"
                         }`}
                       >
-                        {u.role}
+                        {u.role.replace(/_/g, " ")}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -352,7 +395,10 @@ const StaffManagementDashboard: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                 >
                   {user?.role === "ADMIN" && (
-                    <option value="MANAGER">MANAGER</option>
+                    <>
+                      <option value="HOUSE_OF_NURSING">HOUSE OF NURSING</option>
+                      <option value="HOUSE_NURSING">HOUSE NURSING</option>
+                    </>
                   )}
                   <option value="SHIFT_INCHARGE">SHIFT_INCHARGE</option>
                 </select>
@@ -494,7 +540,10 @@ const StaffManagementDashboard: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                 >
                   {user?.role === "ADMIN" && (
-                    <option value="MANAGER">MANAGER</option>
+                    <>
+                      <option value="HOUSE_OF_NURSING">HOUSE OF NURSING</option>
+                      <option value="HOUSE_NURSING">HOUSE NURSING</option>
+                    </>
                   )}
                   <option value="SHIFT_INCHARGE">SHIFT_INCHARGE</option>
                 </select>

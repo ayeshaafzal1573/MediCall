@@ -1,18 +1,16 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Settings,
   Send,
   CheckCircle,
   XCircle,
   Loader,
-  AlertCircle,
   RefreshCw,
   Power,
-  ToggleLeft,
-  ToggleRight,
 } from "lucide-react";
 import { apiService } from "../../../services/api";
 import type { Device } from "../../../types";
+import { websocketService } from "../../../services/websocket";
 
 type ControlCommand = "lt" | "rb" | "tst" | "rst";
 
@@ -46,22 +44,195 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
 
   // Remote Reset Bed (rb) state
   const [resetUnit, setResetUnit] = useState<number>(1);
+  const [resetAllUnits, setResetAllUnits] = useState(false);
 
-  // Test Mode (tst) state
-  const [testMode, setTestMode] = useState<number>(0);
+  // Test Mode (tst) state - simplified
+  const [testModeEnabled, setTestModeEnabled] = useState(false);
+  const [isTogglingTestMode, setIsTogglingTestMode] = useState(false);
+
+  // Call and Reset tracking for test mode
+  const [callStates, setCallStates] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: false,
+    4: false,
+    5: false,
+    6: false,
+  });
+  const [resetStates, setResetStates] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: false,
+    4: false,
+    5: false,
+    6: false,
+  });
+
+  // Success message positioning
+  const [showSuccessToast, setShowSuccessToast] = useState(false);
+  const [successToastMessage, setSuccessToastMessage] = useState("");
 
   // Restart (rst) state
   const [restartConfirm, setRestartConfirm] = useState(false);
 
+  // Auto-disable test mode when leaving a device or closing panel
+  const testModeEnabledRef = useRef(testModeEnabled);
+  useEffect(() => {
+    testModeEnabledRef.current = testModeEnabled;
+  }, [testModeEnabled]);
+
+  // Track which device we've already initialized test mode for
+  const initializedDeviceRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const currentId = selectedDeviceId;
+    return () => {
+      if (testModeEnabledRef.current && currentId) {
+        apiService
+          .sendDeviceControl(currentId, { tst: 0 })
+          .catch((err) =>
+            console.error(
+              `Failed to auto-disable test mode for ${currentId}:`,
+              err
+            )
+          );
+      }
+    };
+  }, [selectedDeviceId]);
   useEffect(() => {
     fetchDevices();
   }, []);
 
+  // Load ports when devices array updates (needed for port configuration)
   useEffect(() => {
-    if (selectedDeviceId) {
+    if (selectedDeviceId && devices.length > 0) {
       loadDevicePorts();
     }
-  }, [selectedDeviceId]);
+  }, [selectedDeviceId, devices]);
+
+  // Initialize test mode ONLY once per device selection (not on every devices update)
+  // This prevents the stale database value from overwriting local state after button clicks
+  useEffect(() => {
+    if (
+      selectedDeviceId &&
+      devices.length > 0 &&
+      initializedDeviceRef.current !== selectedDeviceId
+    ) {
+      const device = devices.find((d) => d.deviceId === selectedDeviceId);
+      if (device && device.testMode !== undefined) {
+        setTestModeEnabled(Number(device.testMode) === 1);
+        initializedDeviceRef.current = selectedDeviceId;
+      }
+    }
+  }, [selectedDeviceId, devices]); // Now it's safe to include devices
+
+  // Listen for MQTT messages to update call/reset states in test mode
+  // Inside DeviceControlPanel component, update the useEffect that uses selectedDevice
+  useEffect(() => {
+    if (!selectedDeviceId) return;
+
+    // Only set up MQTT listener if we have a selected device ID
+    const handleMQTTMessage = (message: any) => {
+      if (message.type !== "MQTT_MESSAGE" || !message.topicInfo) return;
+
+      const { type, deviceId, unitNum } = message.topicInfo;
+
+      // Only process events for the selected device
+      if (deviceId !== selectedDeviceId) return;
+
+      // Only process event messages (CALL/RESET)
+      if (type !== "event") return;
+
+      const data = message.data || {};
+      const status = data.s;
+      const isActive = status === 1;
+
+      // Update call states
+      if (isActive) {
+        setCallStates((prev) => ({
+          ...prev,
+          [unitNum]: true,
+        }));
+
+        // Auto-clear call state after 2 seconds
+        setTimeout(() => {
+          setCallStates((prev) => ({
+            ...prev,
+            [unitNum]: false,
+          }));
+        }, 2000);
+      } else {
+        // Reset event
+        setResetStates((prev) => ({
+          ...prev,
+          [unitNum]: true,
+        }));
+
+        // Also clear the call state for this port
+        setCallStates((prev) => ({
+          ...prev,
+          [unitNum]: false,
+        }));
+
+        // Auto-clear reset state after 2 seconds
+        setTimeout(() => {
+          setResetStates((prev) => ({
+            ...prev,
+            [unitNum]: false,
+          }));
+        }, 2000);
+      }
+    };
+
+    // Subscribe to websocket messages only when test mode is enabled
+    if (testModeEnabled) {
+      const unsubscribe = websocketService.on(
+        "MQTT_MESSAGE",
+        handleMQTTMessage
+      );
+      return () => unsubscribe();
+    }
+  }, [selectedDeviceId, testModeEnabled]);
+
+  const loadDeviceTestMode = () => {
+    const device = devices.find((d) => d.deviceId === selectedDeviceId);
+    if (device && device.testMode !== undefined) {
+      setTestModeEnabled(Number(device.testMode) === 1);
+    }
+  };
+  const showSuccessMessage = (message: string) => {
+    setSuccessToastMessage(message);
+    setShowSuccessToast(true);
+    setTimeout(() => {
+      setShowSuccessToast(false);
+    }, 3000);
+  };
+
+  const handleResetAllUnits = async () => {
+    if (!selectedDeviceId) return;
+
+    setLoading(true);
+    setActiveCommand("rb");
+
+    try {
+      // Send reset commands one by one with 500ms delay
+      for (let unit = 1; unit <= 6; unit++) {
+        await apiService.sendDeviceControl(selectedDeviceId, { rb: unit });
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+
+      showSuccessMessage("All units reset successfully");
+      fetchDevices();
+    } catch (error: any) {
+      setResult({
+        success: false,
+        error: error.message || "Failed to reset all units",
+      });
+    } finally {
+      setLoading(false);
+      setActiveCommand(null);
+    }
+  };
 
   const fetchDevices = async () => {
     try {
@@ -125,10 +296,6 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
           payload.rb = resetUnit;
           break;
 
-        case "tst":
-          payload.tst = testMode;
-          break;
-
         case "rst":
           if (!restartConfirm) {
             setResult({
@@ -155,10 +322,18 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
 
       // Reset form states after successful command
       if (response.success) {
+        // Show success toast instead of inline message
+        showSuccessMessage(
+          response.message ||
+            `Command sent successfully (${command.toUpperCase()})`
+        );
+
         if (command === "rst") {
           setRestartConfirm(false);
         }
-        // Refresh devices to get updated data
+        // Clear result after showing toast
+        setResult(null);
+
         setTimeout(() => {
           fetchDevices();
         }, 1000);
@@ -177,7 +352,17 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
   const selectedDevice = devices.find((d) => d.deviceId === selectedDeviceId);
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-6 relative">
+      {/* Success Toast */}
+      {showSuccessToast && (
+        <div className="fixed top-4 right-4 z-50 animate-slide-in">
+          <div className="bg-green-600 text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-3">
+            <CheckCircle className="w-5 h-5" />
+            <span className="font-medium">{successToastMessage}</span>
+          </div>
+        </div>
+      )}
+
       <div className="bg-white rounded-lg shadow-lg p-6">
         <div className="flex items-center gap-3 mb-6">
           <Settings className="w-6 h-6 text-[#0D5A96]" />
@@ -286,32 +471,59 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
             </button>
           </div>
 
-          {/* 2. Remote Reset Bed (rb) */}
+          {/* 2. Remote Reset Unit (rb) */}
           <div className="border border-gray-200 rounded-lg p-4">
             <h3 className="text-lg font-semibold text-gray-800 mb-4">
               2. Remote Reset Unit
             </h3>
             <p className="text-sm text-gray-600 mb-4">
-              Remotely reset a specific unit (1-6)
+              Remotely reset specific unit(s) or all units
             </p>
-            <div className="flex items-center gap-4 mb-4">
-              <label className="text-sm font-medium text-gray-700">
-                Unit Number:
-              </label>
-              <select
-                value={resetUnit}
-                onChange={(e) => setResetUnit(parseInt(e.target.value, 10))}
-                className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+
+            {/* All Units Checkbox */}
+            <div className="flex items-center gap-2 mb-4">
+              <input
+                type="checkbox"
+                id="resetAll"
+                checked={resetAllUnits}
+                onChange={(e) => setResetAllUnits(e.target.checked)}
+                className="w-4 h-4 text-[#0D5A96] border-gray-300 rounded focus:ring-[#0D5A96]"
+              />
+              <label
+                htmlFor="resetAll"
+                className="text-sm font-medium text-gray-700"
               >
-                {[1, 2, 3, 4, 5, 6].map((num) => (
-                  <option key={num} value={num}>
-                    Unit {num}
-                  </option>
-                ))}
-              </select>
+                Reset All Units (1-6)
+              </label>
             </div>
+
+            {!resetAllUnits && (
+              <div className="flex items-center gap-4 mb-4">
+                <label className="text-sm font-medium text-gray-700">
+                  Unit Number:
+                </label>
+                <select
+                  value={resetUnit}
+                  onChange={(e) => setResetUnit(parseInt(e.target.value, 10))}
+                  className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                >
+                  {[1, 2, 3, 4, 5, 6].map((num) => (
+                    <option key={num} value={num}>
+                      Unit {num}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <button
-              onClick={() => handleSendCommand("rb")}
+              onClick={() => {
+                if (resetAllUnits) {
+                  handleResetAllUnits();
+                } else {
+                  handleSendCommand("rb");
+                }
+              }}
               disabled={loading && activeCommand === "rb"}
               className="flex items-center gap-2 px-4 py-2 bg-[#EB9606] text-white rounded-lg hover:bg-[#d48805] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
@@ -320,8 +532,14 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
               ) : (
                 <RefreshCw className="w-4 h-4" />
               )}
-              Reset Unit {resetUnit}
+              {resetAllUnits ? "Reset All Units" : `Reset Unit ${resetUnit}`}
             </button>
+
+            {resetAllUnits && (
+              <p className="mt-2 text-xs text-gray-500">
+                Units will be reset one by one with 500ms interval
+              </p>
+            )}
           </div>
 
           {/* 3. Test Mode (tst) */}
@@ -329,62 +547,216 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
             <h3 className="text-lg font-semibold text-gray-800 mb-4">
               3. Test Mode
             </h3>
-            <p className="text-sm text-gray-600 mb-2">
-              Control device test mode (affects hardware operation)
+            <p className="text-sm text-gray-600 mb-4">
+              Enable or disable device test mode for hardware testing
             </p>
-            <p className="text-xs text-gray-500 mb-4">
-              OFF (0) = Test Mode | ON (1) = Active Mode
-            </p>
-            {selectedDevice?.testMode !== undefined && (
+
+            {selectedDevice && (
               <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                 <p className="text-sm text-blue-800">
                   <span className="font-semibold">Current Mode:</span>{" "}
-                  {selectedDevice.testMode ? (
-                    <span className="text-green-600 font-bold">Active (1)</span>
+                  {testModeEnabled ? (
+                    <span className="text-green-600 font-bold">Enabled</span>
                   ) : (
-                    <span className="text-orange-600 font-bold">Test (0)</span>
+                    <span className="text-orange-600 font-bold">Disabled</span>
                   )}
                 </p>
               </div>
             )}
-            <div className="flex items-center gap-4 mb-4">
-              <span className="text-sm font-medium text-gray-700">
-                Set Mode:
-              </span>
+
+            <div className="flex items-center gap-3 mb-4">
               <button
-                type="button"
-                onClick={() => setTestMode(testMode === 0 ? 1 : 0)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors ${
-                  testMode === 1
-                    ? "bg-green-500 text-white"
-                    : "bg-gray-200 text-gray-700"
-                }`}
+                onClick={async () => {
+                  if (isTogglingTestMode) return;
+
+                  setIsTogglingTestMode(true);
+                  setTestModeEnabled(true);
+                  setActiveCommand("tst");
+                  setLoading(true);
+
+                  try {
+                    const response = await apiService.sendDeviceControl(
+                      selectedDeviceId,
+                      { tst: 1 }
+                    );
+
+                    if (response.success) {
+                      showSuccessMessage("Test mode enabled successfully");
+                      await fetchDevices();
+                    } else {
+                      setResult({
+                        success: false,
+                        error: response.error || "Failed to enable test mode",
+                      });
+                      setTestModeEnabled(false);
+                    }
+                  } catch (error: any) {
+                    setResult({
+                      success: false,
+                      error: error.message || "Failed to enable test mode",
+                    });
+                    setTestModeEnabled(false);
+                  } finally {
+                    setLoading(false);
+                    setActiveCommand(null);
+                    setIsTogglingTestMode(false);
+                  }
+                }}
+                disabled={
+                  isTogglingTestMode || (loading && activeCommand === "tst")
+                }
+                className="flex items-center gap-2 px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {testMode === 1 ? (
-                  <>
-                    <ToggleRight className="w-5 h-5" />
-                    ON (Active)
-                  </>
+                {isTogglingTestMode && testModeEnabled ? (
+                  <Loader className="w-4 h-4 animate-spin" />
                 ) : (
-                  <>
-                    <ToggleLeft className="w-5 h-5" />
-                    OFF (Test)
-                  </>
+                  <Power className="w-4 h-4" />
                 )}
+                Enable
+              </button>
+
+              <button
+                onClick={async () => {
+                  if (isTogglingTestMode) return;
+
+                  setIsTogglingTestMode(true);
+                  setTestModeEnabled(false);
+                  setActiveCommand("tst");
+                  setLoading(true);
+
+                  // Clear call and reset states when disabling
+                  setCallStates({
+                    1: false,
+                    2: false,
+                    3: false,
+                    4: false,
+                    5: false,
+                    6: false,
+                  });
+                  setResetStates({
+                    1: false,
+                    2: false,
+                    3: false,
+                    4: false,
+                    5: false,
+                    6: false,
+                  });
+
+                  try {
+                    const response = await apiService.sendDeviceControl(
+                      selectedDeviceId,
+                      { tst: 0 }
+                    );
+
+                    if (response.success) {
+                      showSuccessMessage("Test mode disabled successfully");
+                      await fetchDevices();
+                    } else {
+                      setResult({
+                        success: false,
+                        error: response.error || "Failed to disable test mode",
+                      });
+                      setTestModeEnabled(true);
+                    }
+                  } catch (error: any) {
+                    setResult({
+                      success: false,
+                      error: error.message || "Failed to disable test mode",
+                    });
+                    setTestModeEnabled(true);
+                  } finally {
+                    setLoading(false);
+                    setActiveCommand(null);
+                    setIsTogglingTestMode(false);
+                  }
+                }}
+                disabled={
+                  isTogglingTestMode || (loading && activeCommand === "tst")
+                }
+                className="flex items-center gap-2 px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isTogglingTestMode && !testModeEnabled ? (
+                  <Loader className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Power className="w-4 h-4" />
+                )}
+                Disable
               </button>
             </div>
-            <button
-              onClick={() => handleSendCommand("tst")}
-              disabled={loading && activeCommand === "tst"}
-              className="flex items-center gap-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading && activeCommand === "tst" ? (
-                <Loader className="w-4 h-4 animate-spin" />
-              ) : (
-                <Power className="w-4 h-4" />
-              )}
-              {testMode === 1 ? "Enable Active Mode" : "Enable Test Mode"}
-            </button>
+
+            {/* Call and Reset Testing UI - Only visible when test mode is enabled */}
+            {selectedDeviceId && testModeEnabled && (
+              <div className="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                <h4 className="text-sm font-semibold text-gray-700 mb-3">
+                  Test Mode Status Monitor
+                </h4>
+                <p className="text-xs text-gray-500 mb-4">
+                  These indicators show real-time call and reset events from the
+                  device in test mode
+                </p>
+
+                {/* Call Row */}
+                <div className="mb-4">
+                  <p className="text-xs font-medium text-gray-600 mb-2">
+                    Call Ports:
+                  </p>
+                  <div className="grid grid-cols-6 gap-2">
+                    {[1, 2, 3, 4, 5, 6].map((port) => (
+                      <div
+                        key={`call-${port}`}
+                        className={`p-3 rounded-lg border-2 transition-all ${
+                          callStates[port]
+                            ? "bg-green-500 border-green-600 text-white"
+                            : "bg-white border-gray-300 text-gray-700"
+                        }`}
+                      >
+                        <div className="text-center">
+                          <div className="text-xs font-semibold mb-1">
+                            Port {port}
+                          </div>
+                          {callStates[port] && (
+                            <CheckCircle className="w-4 h-4 mx-auto" />
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Reset Row */}
+                <div>
+                  <p className="text-xs font-medium text-gray-600 mb-2">
+                    Reset Ports:
+                  </p>
+                  <div className="grid grid-cols-6 gap-2">
+                    {[1, 2, 3, 4, 5, 6].map((port) => (
+                      <div
+                        key={`reset-${port}`}
+                        className={`p-3 rounded-lg border-2 transition-all ${
+                          resetStates[port]
+                            ? "bg-blue-500 border-blue-600 text-white"
+                            : "bg-white border-gray-300 text-gray-700"
+                        }`}
+                      >
+                        <div className="text-center">
+                          <div className="text-xs font-semibold mb-1">
+                            Port {port}
+                          </div>
+                          {resetStates[port] && (
+                            <CheckCircle className="w-4 h-4 mx-auto" />
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <p className="mt-3 text-xs text-gray-500 italic">
+                  * Indicators update automatically when calls/resets are
+                  received from the device
+                </p>
+              </div>
+            )}
           </div>
 
           {/* 4. Restart (rst) */}
@@ -457,16 +829,10 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
                 <span className="text-gray-600">Test Mode:</span>
                 <span
                   className={`ml-2 font-bold ${
-                    selectedDevice.testMode
-                      ? "text-green-600"
-                      : "text-orange-600"
+                    testModeEnabled ? "text-green-600" : "text-orange-600"
                   }`}
                 >
-                  {selectedDevice.testMode !== undefined
-                    ? selectedDevice.testMode
-                      ? "Active (1)"
-                      : "Test (0)"
-                    : "Unknown"}
+                  {testModeEnabled ? "Enabled" : "Disabled"}
                 </span>
               </div>
               <div>
