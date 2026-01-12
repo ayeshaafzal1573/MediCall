@@ -11,6 +11,7 @@ import {
 import { apiService } from "../../../services/api";
 import type { Device } from "../../../types";
 import { websocketService } from "../../../services/websocket";
+import SearchableDropdown from "../../../components/SearchableDropdown";
 
 type ControlCommand = "lt" | "rb" | "tst" | "rst";
 
@@ -194,12 +195,6 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
     }
   }, [selectedDeviceId, testModeEnabled]);
 
-  const loadDeviceTestMode = () => {
-    const device = devices.find((d) => d.deviceId === selectedDeviceId);
-    if (device && device.testMode !== undefined) {
-      setTestModeEnabled(Number(device.testMode) === 1);
-    }
-  };
   const showSuccessMessage = (message: string) => {
     setSuccessToastMessage(message);
     setShowSuccessToast(true);
@@ -376,20 +371,21 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
           <label className="block text-sm font-semibold text-gray-700 mb-2">
             Select Device
           </label>
-          <select
+          <SearchableDropdown
+            options={devices.map((device) => ({
+              value: device.deviceId,
+              label: `${device.deviceId} - ${
+                device.room?.roomNumber || "No Room"
+              }`,
+              sublabel: `(${device.connectionStatus})${
+                device.ipAddress ? ` - ${device.ipAddress}` : ""
+              }`,
+            }))}
             value={selectedDeviceId}
-            onChange={(e) => setSelectedDeviceId(e.target.value)}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent"
-          >
-            <option value="">-- Select Device --</option>
-            {devices.map((device) => (
-              <option key={device.id} value={device.deviceId}>
-                {device.deviceId} - {device.room?.roomNumber || "No Room"} (
-                {device.connectionStatus}){" "}
-                {device.ipAddress ? `- ${device.ipAddress}` : ""}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => setSelectedDeviceId(value)}
+            placeholder="-- Select Device --"
+            emptyMessage="No devices found"
+          />
         </div>
 
         {/* Result Message */}

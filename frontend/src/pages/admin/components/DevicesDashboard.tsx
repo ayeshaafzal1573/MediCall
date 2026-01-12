@@ -17,6 +17,7 @@ import {
 import { apiService } from "../../../services/api";
 import type { Device } from "../../../types";
 import DeviceControlPanel from "./DeviceControlPanel";
+import SearchableDropdown from "../../../components/SearchableDropdown";
 
 const DevicesDashboard: React.FC = () => {
   const [devices, setDevices] = useState<Device[]>([]);
@@ -522,23 +523,22 @@ const DevicesDashboard: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Select Room (Optional)
                 </label>
-                <select
+                <SearchableDropdown
+                  options={rooms.map((room) => ({
+                    value: room.id,
+                    label: `Room ${room.roomNumber} - ${
+                      room.station?.name || "N/A"
+                    }`,
+                    sublabel: `(${room.roomType})`,
+                  }))}
                   value={formData.roomId}
-                  onChange={(e) =>
-                    setFormData({ ...formData, roomId: e.target.value })
+                  onChange={(value) =>
+                    setFormData({ ...formData, roomId: value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                >
-                  <option value="">
-                    -- No Room Assignment (Assign Later) --
-                  </option>
-                  {rooms.map((room) => (
-                    <option key={room.id} value={room.id}>
-                      Room {room.roomNumber} - {room.station?.name || "N/A"} (
-                      {room.roomType})
-                    </option>
-                  ))}
-                </select>
+                  placeholder="-- No Room Assignment (Assign Later) --"
+                  allowClear
+                  emptyMessage="No rooms found"
+                />
                 <p className="text-xs text-gray-500 mt-1">
                   Device can be assigned to a room later via admin panel. Room
                   assignment will update port IDs automatically.
@@ -640,21 +640,20 @@ const DevicesDashboard: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Select Room
                 </label>
-                <select
+                <SearchableDropdown
+                  options={rooms.map((room) => ({
+                    value: room.id,
+                    label: `Room ${room.roomNumber} - ${
+                      room.station?.name || "N/A"
+                    }`,
+                    sublabel: `(${room.roomType})`,
+                  }))}
                   value={assignRoomData.roomId}
-                  onChange={(e) =>
-                    setAssignRoomData({ roomId: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                >
-                  <option value="">-- Unassign Room --</option>
-                  {rooms.map((room) => (
-                    <option key={room.id} value={room.id}>
-                      Room {room.roomNumber} - {room.station?.name || "N/A"} (
-                      {room.roomType})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(value) => setAssignRoomData({ roomId: value })}
+                  placeholder="-- Unassign Room --"
+                  allowClear
+                  emptyMessage="No rooms found"
+                />
                 <p className="text-xs text-gray-500 mt-1">
                   Assigning a room will automatically update all port IDs to use
                   room number format (B-{"{roomNumber}"} or T-{"{roomNumber}"})

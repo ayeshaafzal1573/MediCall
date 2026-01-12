@@ -436,23 +436,6 @@ const StationsDashboard: React.FC = () => {
                   placeholder="Optional description"
                 />
               </div>
-              <div className="flex items-center">
-                <input
-                  type="checkbox"
-                  id="isActive"
-                  checked={formData.isActive}
-                  onChange={(e) =>
-                    setFormData({ ...formData, isActive: e.target.checked })
-                  }
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
-                <label
-                  htmlFor="isActive"
-                  className="ml-2 text-sm text-gray-700"
-                >
-                  Active
-                </label>
-              </div>
               <div className="flex justify-end gap-3 pt-4">
                 <button
                   onClick={() => {
@@ -551,23 +534,6 @@ const StationsDashboard: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
                   rows={3}
                 />
-              </div>
-              <div className="flex items-center">
-                <input
-                  type="checkbox"
-                  id="isActiveEdit"
-                  checked={formData.isActive}
-                  onChange={(e) =>
-                    setFormData({ ...formData, isActive: e.target.checked })
-                  }
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
-                <label
-                  htmlFor="isActiveEdit"
-                  className="ml-2 text-sm text-gray-700"
-                >
-                  Active
-                </label>
               </div>
               <div className="flex justify-end gap-3 pt-4">
                 <button

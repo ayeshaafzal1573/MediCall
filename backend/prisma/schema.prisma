@@ -56,14 +56,25 @@ model Station {
   @@index([name])
 }
 
-/// RoomType enum for standardized room types based on hospital nomenclature
-enum RoomType {
-  PRIVATE_ROOM      // "Pvt. Room" - Private room with single bed + toilet
-  SEMI_PRIVATE_M    // "S-Pvt Bed-M" - Semi-private bed for male patients
-  SEMI_PRIVATE_F    // "S-Pvt Bed-F" - Semi-private bed for female patients
-  GENERAL_WARD_M    // "GW-M" - General ward for male patients
-  GENERAL_WARD_F    // "GW-F" - General ward for female patients
-  GENERAL_WARD      // "General Ward" - General ward (unspecified)
+/// RoomTypeConfig stores configurable room types for the hospital
+/// Replaces the static enum with a dynamic, database-driven approach
+model RoomTypeConfig {
+  id          String   @id @default(uuid())
+  code        String   @unique @db.VarChar(50) // e.g., "PRIVATE_ROOM", "GW_M"
+  name        String   @db.VarChar(100) // e.g., "Private Room"
+  shortName   String?  @db.VarChar(20) // e.g., "Pvt. Room" - for display on LED screens
+  description String?  @db.VarChar(255)
+  isDefault   Boolean  @default(false) // Default room types from seed
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  rooms Room[]
+
+  @@map("room_type_configs")
+  @@index([code])
+  @@index([isActive])
 }
 
 /// Room represents a patient room within a station
@@ -71,7 +82,7 @@ model Room {
   id          String   @id @default(uuid())
   stationId   String
   roomNumber  String   @db.VarChar(20) // "201", "202", "301", etc.
-  roomType    RoomType // Enum: PRIVATE_ROOM, SEMI_PRIVATE_M, etc.
+  roomTypeId  String   // Reference to RoomTypeConfig
   displayName String?  @db.VarChar(100) // Custom display name (renamed)
   description String?  @db.VarChar(255)
   isActive    Boolean  @default(true)
@@ -80,6 +91,7 @@ model Room {
 
   // Relations
   station           Station            @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  roomType          RoomTypeConfig     @relation(fields: [roomTypeId], references: [id])
   devices           Device[]           // Devices in this room (typically 1, but supports 2)
   ports             DevicePort[]       // Ports assigned to this room (can be from any device)
   events            CallEvent[]
@@ -90,7 +102,7 @@ model Room {
   @@map("rooms")
   @@index([stationId])
   @@index([roomNumber])
-  @@index([roomType])
+  @@index([roomTypeId])
 }
 
 // ============================================

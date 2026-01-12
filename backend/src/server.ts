@@ -80,9 +80,11 @@ async function build() {
   const roomRoutes = await import("./routes/room.routes");
   const bedRoutes = await import("./routes/bed.routes");
   const floorRoutes = await import("./routes/floor.routes");
+  const roomTypeRoutes = await import("./routes/roomType.routes");
   await fastify.register(roomRoutes.default, { prefix: "/api/rooms" });
   await fastify.register(bedRoutes.default, { prefix: "/api/beds" });
   await fastify.register(floorRoutes.default, { prefix: "/api/floors" });
+  await fastify.register(roomTypeRoutes.default, { prefix: "/api/room-types" });
 
   // WebSocket endpoint
   fastify.get("/ws", { websocket: true }, (connection, req) => {

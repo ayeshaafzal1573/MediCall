@@ -1,16 +1,8 @@
 import React, { useState, useEffect } from "react";
-import {
-  Bed,
-  Upload,
-  Search,
-  Plus,
-  Edit,
-  Trash2,
-  Download,
-  X,
-} from "lucide-react";
+import { Upload, Search, Plus, Edit, Trash2, Download, X } from "lucide-react";
 import { apiService } from "../../../services/api";
 import * as XLSX from "xlsx";
+import SearchableDropdown from "../../../components/SearchableDropdown";
 
 interface BedPort {
   id: string;
@@ -653,42 +645,39 @@ const BedsDashboard: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Station *
                 </label>
-                <select
+                <SearchableDropdown
+                  options={stations.map((station) => ({
+                    value: station.id,
+                    label: `${station.name}`,
+                    sublabel: `- Floor ${station.floor?.floorNumber || "N/A"}`,
+                  }))}
                   value={selectedStationId}
-                  onChange={(e) => {
-                    setSelectedStationId(e.target.value);
+                  onChange={(value) => {
+                    setSelectedStationId(value);
                     setSelectedRoomId(""); // Reset room when station changes
                   }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                >
-                  <option value="">Select Station</option>
-                  {stations.map((station) => (
-                    <option key={station.id} value={station.id}>
-                      {station.name} - Floor{" "}
-                      {station.floor?.floorNumber || "N/A"}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Select Station"
+                  emptyMessage="No stations found"
+                />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Room *
                 </label>
-                <select
-                  value={selectedRoomId}
-                  onChange={(e) => setSelectedRoomId(e.target.value)}
-                  disabled={!selectedStationId}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
-                >
-                  <option value="">Select Room</option>
-                  {rooms
+                <SearchableDropdown
+                  options={rooms
                     .filter((room) => room.stationId === selectedStationId)
-                    .map((room) => (
-                      <option key={room.id} value={room.id}>
-                        Room {room.roomNumber} - {room.roomType}
-                      </option>
-                    ))}
-                </select>
+                    .map((room) => ({
+                      value: room.id,
+                      label: `Room ${room.roomNumber}`,
+                      sublabel: `- ${room.roomType}`,
+                    }))}
+                  value={selectedRoomId}
+                  onChange={(value) => setSelectedRoomId(value)}
+                  disabled={!selectedStationId}
+                  placeholder="Select Room"
+                  emptyMessage="No rooms found in this station"
+                />
                 <p className="text-xs text-gray-500 mt-1">
                   Select a station first to see available rooms
                 </p>
@@ -697,29 +686,28 @@ const BedsDashboard: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Device *
                 </label>
-                <select
-                  value={formData.deviceId}
-                  onChange={(e) =>
-                    setFormData({ ...formData, deviceId: e.target.value })
-                  }
-                  disabled={!selectedRoomId}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
-                >
-                  <option value="">Select Device</option>
-                  {devices
+                <SearchableDropdown
+                  options={devices
                     .filter((device) => device.roomId === selectedRoomId)
                     .map((device) => {
                       const activePorts =
                         device.ports?.filter((p: any) => p.isActive !== false)
                           .length || 0;
                       const totalPorts = device.totalPorts || 6;
-                      return (
-                        <option key={device.id} value={device.id}>
-                          {device.deviceId} ({activePorts}/{totalPorts} ports)
-                        </option>
-                      );
+                      return {
+                        value: device.id,
+                        label: device.deviceId,
+                        sublabel: `(${activePorts}/${totalPorts} ports)`,
+                      };
                     })}
-                </select>
+                  value={formData.deviceId}
+                  onChange={(value) =>
+                    setFormData({ ...formData, deviceId: value })
+                  }
+                  disabled={!selectedRoomId}
+                  placeholder="Select Device"
+                  emptyMessage="No devices found in this room"
+                />
                 <p className="text-xs text-gray-500 mt-1">
                   Shows devices in selected room with active ports count
                 </p>
@@ -838,46 +826,43 @@ const BedsDashboard: React.FC = () => {
                 <label className="block text-xs font-medium text-gray-700 mb-1">
                   Station *
                 </label>
-                <select
+                <SearchableDropdown
+                  options={stations.map((station) => ({
+                    value: station.id,
+                    label: `${station.name}`,
+                    sublabel: `- Floor ${station.floor?.floorNumber || "N/A"}`,
+                  }))}
                   value={selectedStationId}
-                  onChange={(e) => {
-                    setSelectedStationId(e.target.value);
+                  onChange={(value) => {
+                    setSelectedStationId(value);
                     setSelectedRoomId(""); // Reset room when station changes
                     setFormData({ ...formData, deviceId: "" }); // Reset device
                   }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                >
-                  <option value="">Select Station</option>
-                  {stations.map((station) => (
-                    <option key={station.id} value={station.id}>
-                      {station.name} - Floor{" "}
-                      {station.floor?.floorNumber || "N/A"}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Select Station"
+                  emptyMessage="No stations found"
+                />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Room *
                 </label>
-                <select
+                <SearchableDropdown
+                  options={rooms
+                    .filter((room) => room.stationId === selectedStationId)
+                    .map((room) => ({
+                      value: room.id,
+                      label: `Room ${room.roomNumber}`,
+                      sublabel: `- ${room.roomType}`,
+                    }))}
                   value={selectedRoomId}
-                  onChange={(e) => {
-                    setSelectedRoomId(e.target.value);
+                  onChange={(value) => {
+                    setSelectedRoomId(value);
                     setFormData({ ...formData, deviceId: "" }); // Reset device when room changes
                   }}
                   disabled={!selectedStationId}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
-                >
-                  <option value="">Select Room</option>
-                  {rooms
-                    .filter((room) => room.stationId === selectedStationId)
-                    .map((room) => (
-                      <option key={room.id} value={room.id}>
-                        Room {room.roomNumber} - {room.roomType}
-                      </option>
-                    ))}
-                </select>
+                  placeholder="Select Room"
+                  emptyMessage="No rooms found in this station"
+                />
                 <p className="text-xs text-gray-500 mt-1">
                   Select a station first to see available rooms
                 </p>
@@ -886,16 +871,8 @@ const BedsDashboard: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Device *
                 </label>
-                <select
-                  value={formData.deviceId}
-                  onChange={(e) =>
-                    setFormData({ ...formData, deviceId: e.target.value })
-                  }
-                  disabled={!selectedRoomId}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
-                >
-                  <option value="">Select Device</option>
-                  {devices
+                <SearchableDropdown
+                  options={devices
                     .filter(
                       (device) =>
                         device.roomId === selectedRoomId ||
@@ -906,13 +883,20 @@ const BedsDashboard: React.FC = () => {
                         device.ports?.filter((p: any) => p.isActive !== false)
                           .length || 0;
                       const totalPorts = device.totalPorts || 6;
-                      return (
-                        <option key={device.id} value={device.id}>
-                          {device.deviceId} ({activePorts}/{totalPorts} ports)
-                        </option>
-                      );
+                      return {
+                        value: device.id,
+                        label: device.deviceId,
+                        sublabel: `(${activePorts}/${totalPorts} ports)`,
+                      };
                     })}
-                </select>
+                  value={formData.deviceId}
+                  onChange={(value) =>
+                    setFormData({ ...formData, deviceId: value })
+                  }
+                  disabled={!selectedRoomId}
+                  placeholder="Select Device"
+                  emptyMessage="No devices found"
+                />
                 <p className="text-xs text-gray-500 mt-1">
                   Shows devices in room and unassigned devices
                 </p>
