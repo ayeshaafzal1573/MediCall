@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { apiService } from "../../../services/api";
 import * as XLSX from "xlsx";
+import { exportTableToPDF } from "../../../utils/pdfExport";
+import { downloadRoomsTemplate } from "../../../utils/excelTemplates";
 import SearchableDropdown from "../../../components/SearchableDropdown";
 
 interface RoomType {
@@ -295,44 +297,54 @@ const RoomsDashboard: React.FC = () => {
                 roomTypeName?.toString().toLowerCase()
           );
 
+          const stationName = row.StationName || row.stationName;
+          const foundStation = stations.find(
+            (s) =>
+              s.name?.toLowerCase() === stationName?.toString().toLowerCase()
+          );
+
           return {
             roomNumber: (row.RoomNumber || row.roomNumber)?.toString(),
             roomTypeId: foundType?.id || roomTypes[0]?.id, // Default to first type if not found
             displayName: row.DisplayName || row.displayName || "",
             description: row.Description || row.description || "",
-            stationId: row.StationId || row.stationId,
+            stationId: foundStation?.id || row.StationId || row.stationId,
             isActive: row.IsActive !== undefined ? row.IsActive : true,
           };
         });
 
         if (roomsToImport.length === 0) {
-          alert("No valid data found in Excel file");
+          showToastMessage("No valid data found in Excel file", "error");
           return;
         }
 
         await apiService.bulkCreateRooms(roomsToImport);
-        alert(`Successfully imported ${roomsToImport.length} room(s)`);
+        showToastMessage(
+          `Successfully imported ${roomsToImport.length} room(s)`,
+          "success"
+        );
         fetchRooms();
       } catch (error: any) {
         console.error("Error importing Excel:", error);
-        alert("Failed to import Excel file. Please check the format.");
+        showToastMessage(
+          error.message ||
+            "Failed to import Excel file. Please check the format.",
+          "error"
+        );
       }
     };
     input.click();
   };
 
   const handleExportExcel = () => {
-    const dataToExport = rooms.map((room) => ({
-      RoomNumber: room.roomNumber,
-      RoomType: room.roomType?.name || "",
-      DisplayName: room.displayName || "",
-      Description: room.description || "",
-      StationId: room.stationId,
-      StationName: room.station?.name || "",
-      FloorName: room.station?.floor?.name || "",
-      FloorNumber: room.station?.floor?.floorNumber || "",
-      DeviceCount: room.devices?.length || 0,
-      IsActive: room.isActive,
+    // Export only displayed columns - no IDs or hidden data
+    const dataToExport = filteredRooms.map((room) => ({
+      "Room Number": room.roomNumber,
+      "Display Name": room.displayName || "-",
+      Type: room.roomType?.name || "-",
+      Station: room.station?.name || "N/A",
+      Floor: room.station?.floor?.name || "",
+      Devices: room.devices?.length || 0,
     }));
 
     const worksheet = XLSX.utils.json_to_sheet(dataToExport);
@@ -341,6 +353,32 @@ const RoomsDashboard: React.FC = () => {
     XLSX.writeFile(
       workbook,
       `rooms_${new Date().toISOString().split("T")[0]}.xlsx`
+    );
+  };
+
+  const handleExportPDF = () => {
+    const headers = [
+      "Room Number",
+      "Display Name",
+      "Type",
+      "Station",
+      "Floor",
+      "Devices",
+    ];
+    const data = filteredRooms.map((room) => [
+      room.roomNumber,
+      room.displayName || "-",
+      room.roomType?.name || "-",
+      room.station?.name || "N/A",
+      room.station?.floor?.name || "",
+      (room.devices?.length || 0).toString(),
+    ]);
+    exportTableToPDF(
+      "Rooms Management",
+      "Hospital Rooms List",
+      headers,
+      data,
+      "Rooms"
     );
   };
 
@@ -386,6 +424,13 @@ const RoomsDashboard: React.FC = () => {
                 Export Excel
               </button>
               <button
+                onClick={handleExportPDF}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                Export PDF
+              </button>
+              <button
                 onClick={handleImportExcel}
                 className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
               >
@@ -393,6 +438,14 @@ const RoomsDashboard: React.FC = () => {
                 Import Excel
               </button>
             </div>
+          </div>
+          <div className="flex justify-end mb-4">
+            <button
+              onClick={downloadRoomsTemplate}
+              className="text-sm text-[#0D5A96] hover:underline cursor-pointer"
+            >
+              Download Import Template
+            </button>
           </div>
 
           {/* Search Bar */}

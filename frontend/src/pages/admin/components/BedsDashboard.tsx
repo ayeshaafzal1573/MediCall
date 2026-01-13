@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import { Upload, Search, Plus, Edit, Trash2, Download, X } from "lucide-react";
 import { apiService } from "../../../services/api";
 import * as XLSX from "xlsx";
+import { exportTableToPDF } from "../../../utils/pdfExport";
+import { downloadBedsTemplate } from "../../../utils/excelTemplates";
 import SearchableDropdown from "../../../components/SearchableDropdown";
 
 interface BedPort {
@@ -78,6 +80,14 @@ const BedsDashboard: React.FC = () => {
   const showError = (message: string) => {
     setErrorMessage(message);
     setShowErrorModal(true);
+  };
+
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
+
+  const showSuccess = (message: string) => {
+    setSuccessMessage(message);
+    setShowSuccessModal(true);
   };
 
   const fetchBeds = async () => {
@@ -387,47 +397,61 @@ const BedsDashboard: React.FC = () => {
         const jsonData = XLSX.utils.sheet_to_json(worksheet);
 
         // Map Excel data to bed format
-        const bedsToImport = jsonData.map((row: any) => ({
-          deviceId: row.DeviceId || row.deviceId,
-          portNumber: parseInt(row.PortNumber || row.portNumber, 10),
-          portId: row.PortId || row.portId,
-          portType: (row.PortType || row.portType || "BED") as "BED" | "TOILET",
-          displayName: row.DisplayName || row.displayName || "",
-          mqttTopic: row.MqttTopic || row.mqttTopic || "",
-          isActive: row.IsActive !== undefined ? row.IsActive : true,
-          notes: row.Notes || row.notes || "",
-        }));
+        const bedsToImport = jsonData.map((row: any) => {
+          const deviceIdStr = (row.DeviceId || row.deviceId)?.toString();
+          const foundDevice = devices.find((d) => d.deviceId === deviceIdStr);
+
+          // Try to infer room from PortId if RoomNumber is missing
+          let roomNumber = (row.RoomNumber || row.roomNumber)?.toString();
+          if (!roomNumber && row.PortId) {
+            const parts = row.PortId.split("-");
+            if (parts.length > 1) roomNumber = parts[1];
+          }
+
+          const foundRoom = rooms.find(
+            (r) => r.roomNumber?.toString() === roomNumber
+          );
+
+          return {
+            deviceId: foundDevice?.id || null, // Allow null if device not found
+            roomId: foundRoom?.id || null,
+            portNumber: parseInt(row.PortNumber || row.portNumber, 10),
+            portId: (row.PortId || row.portId)?.toString(),
+            portType: (row.PortType || row.portType || "BED").toUpperCase(),
+            displayName: row.DisplayName || row.displayName || "",
+            isActive: row.IsActive !== undefined ? row.IsActive : true,
+          };
+        });
 
         if (bedsToImport.length === 0) {
-          alert("No valid data found in Excel file");
+          showError("No valid data found in Excel file");
           return;
         }
 
         await apiService.bulkCreateBeds(bedsToImport);
-        alert(`Successfully imported ${bedsToImport.length} bed(s)`);
+        showSuccess(`Successfully imported ${bedsToImport.length} bed(s)`);
         fetchBeds();
       } catch (error: any) {
         console.error("Error importing Excel:", error);
-        alert("Failed to import Excel file. Please check the format.");
+        showError(
+          error.message ||
+            "Failed to import Excel file. Please check the format."
+        );
       }
     };
     input.click();
   };
 
   const handleExportExcel = () => {
-    const dataToExport = beds.map((bed) => ({
-      DeviceId: bed.deviceId,
-      DeviceName: bed.device?.deviceId || "",
-      RoomNumber: bed.device?.room?.roomNumber || "",
-      StationName: bed.device?.room?.station?.name || "",
-      FloorName: bed.device?.room?.station?.floor?.name || "",
-      PortNumber: bed.portNumber,
-      PortId: bed.portId,
-      PortType: bed.portType,
-      DisplayName: bed.displayName || "",
-      MqttTopic: bed.mqttTopic || "",
-      Notes: bed.notes || "",
-      IsActive: bed.isActive,
+    // Export only displayed columns - no IDs or hidden data
+    const dataToExport = filteredBeds.map((bed) => ({
+      "Port ID": bed.portId,
+      "Port #": bed.portNumber,
+      Type: bed.portType,
+      "Display Name": bed.displayName || "-",
+      "Device ID": bed.device?.deviceId || "N/A",
+      Room: bed.room?.roomNumber || bed.device?.room?.roomNumber || "N/A",
+      Station: bed.room?.station?.name || bed.device?.room?.station?.name || "",
     }));
 
     const worksheet = XLSX.utils.json_to_sheet(dataToExport);
@@ -436,6 +460,36 @@ const BedsDashboard: React.FC = () => {
     XLSX.writeFile(
       workbook,
       `beds_${new Date().toISOString().split("T")[0]}.xlsx`
+    );
+  };
+
+  const handleExportPDF = () => {
+    const headers = [
+      "Port ID",
+      "Port #",
+      "Type",
+      "Display Name",
+      "Device ID",
+      "Room/Station",
+    ];
+    const data = filteredBeds.map((bed) => [
+      bed.portId,
+      bed.portNumber.toString(),
+      bed.portType,
+      bed.displayName || "-",
+      bed.device?.deviceId || "N/A",
+      `${bed.room?.roomNumber || bed.device?.room?.roomNumber || "N/A"}${
+        bed.room?.station?.name || bed.device?.room?.station?.name
+          ? ` (${bed.room?.station?.name || bed.device?.room?.station?.name})`
+          : ""
+      }`,
+    ]);
+    exportTableToPDF(
+      "Beds Management",
+      "Bed and Toilet Port Assignments",
+      headers,
+      data,
+      "Beds"
     );
   };
 
@@ -479,6 +533,13 @@ const BedsDashboard: React.FC = () => {
                 Export Excel
               </button>
               <button
+                onClick={handleExportPDF}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                Export PDF
+              </button>
+              <button
                 onClick={handleImportExcel}
                 className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
               >
@@ -486,6 +547,14 @@ const BedsDashboard: React.FC = () => {
                 Import Excel
               </button>
             </div>
+          </div>
+          <div className="flex justify-end mb-4">
+            <button
+              onClick={downloadBedsTemplate}
+              className="text-sm text-[#0D5A96] hover:underline cursor-pointer"
+            >
+              Download Import Template
+            </button>
           </div>
 
           {/* Search Bar */}
@@ -1032,6 +1101,26 @@ const BedsDashboard: React.FC = () => {
               <button
                 onClick={() => setShowErrorModal(false)}
                 className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Success Modal */}
+      {showSuccessModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-xl font-semibold mb-4 text-green-700">
+              Success
+            </h3>
+            <p className="text-gray-600 mb-6">{successMessage}</p>
+            <div className="flex justify-end">
+              <button
+                onClick={() => setShowSuccessModal(false)}
+                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors cursor-pointer"
               >
                 OK
               </button>

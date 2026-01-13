@@ -135,6 +135,87 @@ export class UserController {
   }
 
   /**
+   * Bulk create users
+   */
+  static async bulkCreate(request: FastifyRequest, reply: FastifyReply) {
+    const currentUser = (request as any).user;
+    const { users } = request.body as { users: any[] };
+
+    if (!users || !Array.isArray(users) || users.length === 0) {
+      return reply.code(400).send({ error: "No users provided" });
+    }
+
+    const results = {
+      created: 0,
+      failed: 0,
+      errors: [] as string[],
+    };
+
+    for (const userData of users) {
+      try {
+        const { email, password, name, role, stationIds, shift } = userData;
+
+        // Check if user already exists
+        const existingUser = await prisma.user.findUnique({
+          where: { email },
+        });
+
+        if (existingUser) {
+          results.failed++;
+          results.errors.push(`${email}: User already exists`);
+          continue;
+        }
+
+        // Hash password
+        const hashedPassword = await bcrypt.hash(
+          password || "Hospital@123",
+          10
+        );
+
+        // Create user
+        const newUser = await prisma.user.create({
+          data: {
+            email,
+            password: hashedPassword,
+            name,
+            role: role || "SHIFT_INCHARGE",
+            shift: shift || null,
+          },
+        });
+
+        // Assign stations if provided
+        if (stationIds && Array.isArray(stationIds) && stationIds.length > 0) {
+          await Promise.all(
+            stationIds.map((stationId: string) =>
+              prisma.userStationAssignment.create({
+                data: {
+                  userId: newUser.id,
+                  stationId,
+                  assignedBy: currentUser.id,
+                  isActive: true,
+                },
+              })
+            )
+          );
+        }
+
+        results.created++;
+      } catch (err: any) {
+        results.failed++;
+        results.errors.push(
+          `${userData.email || "Unknown"}: ${err.message || "Unknown error"}`
+        );
+      }
+    }
+
+    return {
+      success: results.created > 0,
+      message: `Created ${results.created} user(s), ${results.failed} failed`,
+      ...results,
+    };
+  }
+
+  /**
    * Update user
    */
   static async update(request: FastifyRequest, reply: FastifyReply) {

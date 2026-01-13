@@ -100,6 +100,51 @@ export class FloorController {
   }
 
   /**
+   * Bulk create floors
+   */
+  static async bulkCreate(request: FastifyRequest, reply: FastifyReply) {
+    try {
+      const { floors } = request.body as { floors: any[] };
+
+      if (!floors || !Array.isArray(floors) || floors.length === 0) {
+        return reply.code(400).send({ error: "No floors provided" });
+      }
+
+      const results = {
+        created: 0,
+        failed: 0,
+        errors: [] as string[],
+      };
+
+      for (const floorData of floors) {
+        try {
+          const data = createFloorSchema.parse({
+            floorNumber: floorData.floorNumber?.toString(),
+            name: floorData.name,
+            isActive: floorData.isActive ?? true,
+          });
+
+          await prisma.floor.create({ data });
+          results.created++;
+        } catch (err: any) {
+          results.failed++;
+          results.errors.push(
+            `Floor ${floorData.floorNumber}: ${err.message || "Unknown error"}`
+          );
+        }
+      }
+
+      return {
+        success: results.created > 0,
+        message: `Created ${results.created} floor(s), ${results.failed} failed`,
+        ...results,
+      };
+    } catch (error: any) {
+      return reply.code(500).send({ error: error.message });
+    }
+  }
+
+  /**
    * Update floor
    */
   static async update(request: FastifyRequest, reply: FastifyReply) {

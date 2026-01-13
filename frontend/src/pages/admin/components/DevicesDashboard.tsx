@@ -18,6 +18,9 @@ import { apiService } from "../../../services/api";
 import type { Device } from "../../../types";
 import DeviceControlPanel from "./DeviceControlPanel";
 import SearchableDropdown from "../../../components/SearchableDropdown";
+import * as XLSX from "xlsx";
+import { exportTableToPDF } from "../../../utils/pdfExport";
+import { downloadDevicesTemplate } from "../../../utils/excelTemplates";
 
 const DevicesDashboard: React.FC = () => {
   const [devices, setDevices] = useState<Device[]>([]);
@@ -70,15 +73,71 @@ const DevicesDashboard: React.FC = () => {
     }
   };
 
+  const showError = (message: string) => {
+    setErrorMessage(message);
+    setShowErrorModal(true);
+  };
+
+  const showSuccess = (message: string) => {
+    setSuccessMessage(message);
+    setShowSuccessModal(true);
+  };
+
   const handleImportExcel = () => {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = ".xlsx,.xls";
-    input.onchange = (e: any) => {
+    input.onchange = async (e: any) => {
       const file = e.target.files[0];
-      if (file) {
-        alert("Excel import functionality will be implemented soon");
-        // TODO: Implement Excel import
+      if (!file) return;
+
+      try {
+        const data = await file.arrayBuffer();
+        const workbook = XLSX.read(data);
+        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+        // Map Excel data to device format
+        const devicesToImport = jsonData.map((row: any) => {
+          const roomNumber = (row.RoomNumber || row.roomNumber)?.toString();
+          let roomId = null;
+          if (roomNumber) {
+            const room = rooms.find((r) => r.roomNumber === roomNumber);
+            if (room) {
+              roomId = room.id;
+            } else {
+              console.warn(
+                `Room number "${roomNumber}" not found for device "${
+                  row.DeviceId || row.deviceId
+                }". Device will be imported without a room.`
+              );
+            }
+          }
+
+          return {
+            deviceId: (row.DeviceId || row.deviceId)?.toString(),
+            roomId: roomId, // Use resolved roomId
+            totalPorts: parseInt(row.TotalPorts || row.totalPorts, 10) || 6,
+            isActive: row.IsActive !== undefined ? row.IsActive : true,
+          };
+        });
+
+        if (devicesToImport.length === 0) {
+          showError("No valid data found in Excel file");
+          return;
+        }
+
+        await apiService.bulkCreateDevices(devicesToImport);
+        showSuccess(
+          `Successfully imported ${devicesToImport.length} device(s)`
+        );
+        fetchDevices();
+      } catch (error: any) {
+        console.error("Error importing Excel:", error);
+        showError(
+          error.message ||
+            "Failed to import Excel file. Please check the format."
+        );
       }
     };
     input.click();
@@ -220,31 +279,53 @@ const DevicesDashboard: React.FC = () => {
   };
 
   const handleExportExcel = () => {
-    const data = filteredDevices.map((device) => ({
+    // Export only displayed columns - no IDs or hidden data
+    const dataToExport = getSortedDevices().map((device) => ({
       "Device ID": device.deviceId,
       Room: device.room?.roomNumber || "N/A",
       Station: device.room?.station?.name || "N/A",
       Connection: device.connectionStatus,
       "IP Address": device.ipAddress || "N/A",
       "Active Ports": `${
-        device.ports?.filter((p: any) => p.isActive).length || 0
-      }/${device.totalPorts}`,
-      Status: device.status,
+        device.ports?.filter((p: any) => p.isActive !== false).length || 0
+      }/${device.totalPorts || 6}`,
     }));
 
-    const headers = Object.keys(data[0] || {});
-    const csvContent =
-      headers.join(",") +
-      "\n" +
-      data
-        .map((row) => headers.map((h) => row[h as keyof typeof row]).join(","))
-        .join("\n");
+    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Devices");
+    XLSX.writeFile(
+      workbook,
+      `devices_${new Date().toISOString().split("T")[0]}.xlsx`
+    );
+  };
 
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `devices_${new Date().toISOString().split("T")[0]}.csv`;
-    link.click();
+  const handleExportPDF = () => {
+    const headers = [
+      "Device ID",
+      "Room",
+      "Station",
+      "Connection",
+      "IP Address",
+      "Active Ports",
+    ];
+    const data = getSortedDevices().map((device) => [
+      device.deviceId,
+      device.room?.roomNumber || "N/A",
+      device.room?.station?.name || "N/A",
+      device.connectionStatus,
+      device.ipAddress || "N/A",
+      `${device.ports?.filter((p: any) => p.isActive !== false).length || 0}/${
+        device.totalPorts || 6
+      }`,
+    ]);
+    exportTableToPDF(
+      "Devices Management",
+      "Nurse Calling Devices",
+      headers,
+      data,
+      "Devices"
+    );
   };
 
   const SortIcon = ({ field }: { field: string }) => {
@@ -284,6 +365,13 @@ const DevicesDashboard: React.FC = () => {
                 Export Excel
               </button>
               <button
+                onClick={handleExportPDF}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                Export PDF
+              </button>
+              <button
                 onClick={handleImportExcel}
                 className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
               >
@@ -291,6 +379,14 @@ const DevicesDashboard: React.FC = () => {
                 Import Excel
               </button>
             </div>
+          </div>
+          <div className="flex justify-end mb-4">
+            <button
+              onClick={downloadDevicesTemplate}
+              className="text-sm text-[#0D5A96] hover:underline cursor-pointer"
+            >
+              Download Import Template
+            </button>
           </div>
 
           {/* Search Bar */}

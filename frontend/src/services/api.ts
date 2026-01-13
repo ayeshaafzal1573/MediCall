@@ -620,6 +620,48 @@ class ApiService {
       method: "DELETE",
     });
   }
+
+  async bulkCreateFloors(
+    floors: any[]
+  ): Promise<{
+    success: boolean;
+    created: number;
+    failed: number;
+    errors: string[];
+    message: string;
+  }> {
+    return this.request<{
+      success: boolean;
+      created: number;
+      failed: number;
+      errors: string[];
+      message: string;
+    }>("/api/floors/bulk", {
+      method: "POST",
+      body: JSON.stringify({ floors }),
+    });
+  }
+
+  async bulkCreateUsers(
+    users: any[]
+  ): Promise<{
+    success: boolean;
+    created: number;
+    failed: number;
+    errors: string[];
+    message: string;
+  }> {
+    return this.request<{
+      success: boolean;
+      created: number;
+      failed: number;
+      errors: string[];
+      message: string;
+    }>("/api/users/bulk", {
+      method: "POST",
+      body: JSON.stringify({ users }),
+    });
+  }
 }
 
 export const apiService = new ApiService();

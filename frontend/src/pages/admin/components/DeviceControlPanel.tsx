@@ -68,6 +68,10 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
     5: false,
     6: false,
   });
+  // Port types from websocket messages (lt field: "b" = Bed, "t" = Toilet)
+  const [portTypesFromWS, setPortTypesFromWS] = useState<
+    Record<number, string>
+  >({});
 
   // Success message positioning
   const [showSuccessToast, setShowSuccessToast] = useState(false);
@@ -146,42 +150,38 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
 
       const data = message.data || {};
       const status = data.s;
+      const lt = data.lt; // Location type from websocket: "b" = Bed, "t" = Toilet
       const isActive = status === 1;
 
-      // Update call states
+      // Update port type from websocket message if available
+      if (lt) {
+        setPortTypesFromWS((prev) => ({
+          ...prev,
+          [unitNum]: lt,
+        }));
+      }
+
+      // Update call and reset states - persist until opposite action occurs
       if (isActive) {
+        // Call event - set call state to true, clear reset state
         setCallStates((prev) => ({
           ...prev,
           [unitNum]: true,
         }));
-
-        // Auto-clear call state after 2 seconds
-        setTimeout(() => {
-          setCallStates((prev) => ({
-            ...prev,
-            [unitNum]: false,
-          }));
-        }, 2000);
+        setResetStates((prev) => ({
+          ...prev,
+          [unitNum]: false,
+        }));
       } else {
-        // Reset event
+        // Reset event - set reset state to true, clear call state
         setResetStates((prev) => ({
           ...prev,
           [unitNum]: true,
         }));
-
-        // Also clear the call state for this port
         setCallStates((prev) => ({
           ...prev,
           [unitNum]: false,
         }));
-
-        // Auto-clear reset state after 2 seconds
-        setTimeout(() => {
-          setResetStates((prev) => ({
-            ...prev,
-            [unitNum]: false,
-          }));
-        }, 2000);
       }
     };
 
@@ -620,7 +620,7 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
                   setActiveCommand("tst");
                   setLoading(true);
 
-                  // Clear call and reset states when disabling
+                  // Clear call, reset, and port type states when disabling
                   setCallStates({
                     1: false,
                     2: false,
@@ -637,6 +637,7 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
                     5: false,
                     6: false,
                   });
+                  setPortTypesFromWS({});
 
                   try {
                     const response = await apiService.sendDeviceControl(
@@ -697,25 +698,48 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
                     Call Ports:
                   </p>
                   <div className="grid grid-cols-6 gap-2">
-                    {[1, 2, 3, 4, 5, 6].map((port) => (
-                      <div
-                        key={`call-${port}`}
-                        className={`p-3 rounded-lg border-2 transition-all ${
-                          callStates[port]
-                            ? "bg-green-500 border-green-600 text-white"
-                            : "bg-white border-gray-300 text-gray-700"
-                        }`}
-                      >
-                        <div className="text-center">
-                          <div className="text-xs font-semibold mb-1">
-                            Port {port}
+                    {[1, 2, 3, 4, 5, 6].map((port) => {
+                      // Get port type: first from websocket, fallback to device config
+                      const portType =
+                        portTypesFromWS[port] || locationTypes[port.toString()];
+                      const portTypeLabel =
+                        portType === "b"
+                          ? "Bed"
+                          : portType === "t"
+                          ? "Toilet"
+                          : "";
+
+                      return (
+                        <div
+                          key={`call-${port}`}
+                          className={`p-3 rounded-lg border-2 transition-all ${
+                            callStates[port]
+                              ? "bg-green-500 border-green-600 text-white"
+                              : "bg-white border-gray-300 text-gray-700"
+                          }`}
+                        >
+                          <div className="text-center">
+                            <div className="text-xs font-semibold mb-1">
+                              Port {port}
+                            </div>
+                            {portTypeLabel && (
+                              <div
+                                className={`text-[10px] mb-1 ${
+                                  callStates[port]
+                                    ? "text-green-100"
+                                    : "text-gray-500"
+                                }`}
+                              >
+                                ({portTypeLabel})
+                              </div>
+                            )}
+                            {callStates[port] && (
+                              <CheckCircle className="w-4 h-4 mx-auto" />
+                            )}
                           </div>
-                          {callStates[port] && (
-                            <CheckCircle className="w-4 h-4 mx-auto" />
-                          )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -725,31 +749,54 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
                     Reset Ports:
                   </p>
                   <div className="grid grid-cols-6 gap-2">
-                    {[1, 2, 3, 4, 5, 6].map((port) => (
-                      <div
-                        key={`reset-${port}`}
-                        className={`p-3 rounded-lg border-2 transition-all ${
-                          resetStates[port]
-                            ? "bg-blue-500 border-blue-600 text-white"
-                            : "bg-white border-gray-300 text-gray-700"
-                        }`}
-                      >
-                        <div className="text-center">
-                          <div className="text-xs font-semibold mb-1">
-                            Port {port}
+                    {[1, 2, 3, 4, 5, 6].map((port) => {
+                      // Get port type: first from websocket, fallback to device config
+                      const portType =
+                        portTypesFromWS[port] || locationTypes[port.toString()];
+                      const portTypeLabel =
+                        portType === "b"
+                          ? "Bed"
+                          : portType === "t"
+                          ? "Toilet"
+                          : "";
+
+                      return (
+                        <div
+                          key={`reset-${port}`}
+                          className={`p-3 rounded-lg border-2 transition-all ${
+                            resetStates[port]
+                              ? "bg-blue-500 border-blue-600 text-white"
+                              : "bg-white border-gray-300 text-gray-700"
+                          }`}
+                        >
+                          <div className="text-center">
+                            <div className="text-xs font-semibold mb-1">
+                              Port {port}
+                            </div>
+                            {portTypeLabel && (
+                              <div
+                                className={`text-[10px] mb-1 ${
+                                  resetStates[port]
+                                    ? "text-blue-100"
+                                    : "text-gray-500"
+                                }`}
+                              >
+                                ({portTypeLabel})
+                              </div>
+                            )}
+                            {resetStates[port] && (
+                              <CheckCircle className="w-4 h-4 mx-auto" />
+                            )}
                           </div>
-                          {resetStates[port] && (
-                            <CheckCircle className="w-4 h-4 mx-auto" />
-                          )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
 
                 <p className="mt-3 text-xs text-gray-500 italic">
-                  * Indicators update automatically when calls/resets are
-                  received from the device
+                  * Call status persists until reset is received for that port.
+                  Reset status persists until a new call is received.
                 </p>
               </div>
             )}
