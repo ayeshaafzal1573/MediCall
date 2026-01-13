@@ -1,9 +1,21 @@
 import React, { useState, useEffect } from "react";
-import { Users, UserPlus, Edit, Trash2, Upload, Search, X } from "lucide-react";
+import {
+  UserPlus,
+  Edit,
+  Trash2,
+  Search,
+  X,
+  Download,
+  Upload,
+} from "lucide-react";
 import { apiService } from "../../../services/api";
 import { useAuth } from "../../auth/hooks/useAuth";
 import type { User } from "../../../types";
 import { UserRole } from "../../../types";
+import * as XLSX from "xlsx";
+import { exportTableToPDF } from "../../../utils/pdfExport";
+import { downloadStaffTemplate } from "../../../utils/excelTemplates";
+import Toast from "../../../components/Toast";
 
 const StaffManagementDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -14,6 +26,13 @@ const StaffManagementDashboard: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showErrorModal, setShowErrorModal] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  // Auto-dismissing toast notification
+  const [showToast, setShowToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState("");
+  const [toastType, setToastType] = useState<"success" | "error">("success");
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [userToDelete, setUserToDelete] = useState<string | null>(null);
   const [formData, setFormData] = useState({
@@ -51,9 +70,26 @@ const StaffManagementDashboard: React.FC = () => {
     }
   };
 
+  const showError = (message: string) => {
+    setErrorMessage(message);
+    setShowErrorModal(true);
+  };
+
+  const showToastNotification = (
+    message: string,
+    type: "success" | "error" = "success"
+  ) => {
+    setToastMessage(message);
+    setToastType(type);
+    setShowToast(true);
+    setTimeout(() => {
+      setShowToast(false);
+    }, 4000);
+  };
+
   const handleCreateUser = async (): Promise<void> => {
     try {
-      await apiService.createUser(formData);
+      await apiService.createUser(formData as any);
       setShowCreateModal(false);
       setFormData({
         email: "",
@@ -124,15 +160,126 @@ const StaffManagementDashboard: React.FC = () => {
     setShowEditModal(true);
   };
 
+  const handleExportExcel = () => {
+    // Export only displayed columns - no IDs or hidden data
+    const dataToExport = filteredUsers.map((u) => ({
+      Name: u.name,
+      Email: u.email,
+      Role: u.role.replace(/_/g, " "),
+      Shift: (u as any).shift || "-",
+      "Assigned Stations":
+        u.stationAssignments && u.stationAssignments.length > 0
+          ? u.stationAssignments.map((a) => a.station?.name || "N/A").join(", ")
+          : "-",
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Staff");
+    XLSX.writeFile(
+      workbook,
+      `staff_${new Date().toISOString().split("T")[0]}.xlsx`
+    );
+  };
+
+  const handleExportPDF = () => {
+    const headers = ["Name", "Email", "Role", "Shift", "Assigned Stations"];
+    const data = filteredUsers.map((u) => [
+      u.name,
+      u.email,
+      u.role.replace(/_/g, " "),
+      (u as any).shift || "-",
+      u.stationAssignments && u.stationAssignments.length > 0
+        ? u.stationAssignments.map((a) => a.station?.name || "N/A").join(", ")
+        : "-",
+    ]);
+    exportTableToPDF(
+      "Staff Management",
+      "Hospital Staff Members",
+      headers,
+      data,
+      "Staff"
+    );
+  };
+
   const handleImportExcel = () => {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = ".xlsx,.xls";
-    input.onchange = (e: any) => {
+    input.onchange = async (e: any) => {
       const file = e.target.files[0];
-      if (file) {
-        alert("Excel import functionality will be implemented soon");
-        // TODO: Implement Excel import
+      if (!file) return;
+
+      try {
+        const data = await file.arrayBuffer();
+        const workbook = XLSX.read(data);
+        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+        // Map Excel data to staff format
+        const staffToImport = jsonData.map((row: any) => {
+          const stationNamesStr = row.StationNames || row.stationNames || "";
+          const stationNamesList = stationNamesStr
+            .toString()
+            .split(",")
+            .map((s: string) => s.trim())
+            .filter(Boolean);
+
+          const stationIds = stations
+            .filter((s) => stationNamesList.includes(s.name))
+            .map((s) => s.id);
+
+          return {
+            name: (row.Name || row.name || "").toString(),
+            email: (row.Email || row.email || "").toString(),
+            password: (
+              row.Password ||
+              row.password ||
+              "Hospital@123"
+            ).toString(),
+            role: (
+              row.Role ||
+              row.role ||
+              "SHIFT_INCHARGE"
+            ).toUpperCase() as any,
+            shift: (row.Shift || row.shift || "").toUpperCase(),
+            stationIds: stationIds,
+          };
+        });
+
+        if (staffToImport.length === 0) {
+          showToastNotification("No valid data found in Excel file", "error");
+          return;
+        }
+
+        // Use bulk API
+        const result = await apiService.bulkCreateUsers(staffToImport);
+
+        // Show appropriate toast based on results
+        if (result.created === 0) {
+          showToastNotification(
+            `Import failed. ${result.failed} user(s) could not be created.`,
+            "error"
+          );
+        } else if (result.failed > 0) {
+          showToastNotification(
+            `Partial import: ${result.created} created, ${result.failed} failed`,
+            "error"
+          );
+        } else {
+          showToastNotification(
+            `Successfully imported ${result.created} user(s)`,
+            "success"
+          );
+        }
+        fetchUsers();
+      } catch (error: any) {
+        console.error("Error importing Excel:", error);
+        showToastNotification(
+          error.message ||
+            "Failed to import Excel file. Please check the format.",
+          "error"
+        );
       }
     };
     input.click();
@@ -169,6 +316,20 @@ const StaffManagementDashboard: React.FC = () => {
                 </button>
               )}
               <button
+                onClick={handleExportExcel}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors cursor-pointer flex items-center gap-2"
+              >
+                <Download className="w-4 h-4" />
+                Export Excel
+              </button>
+              <button
+                onClick={handleExportPDF}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors cursor-pointer flex items-center gap-2"
+              >
+                <Download className="w-4 h-4" />
+                Export PDF
+              </button>
+              <button
                 onClick={handleImportExcel}
                 className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
               >
@@ -176,6 +337,14 @@ const StaffManagementDashboard: React.FC = () => {
                 Import Excel
               </button>
             </div>
+          </div>
+          <div className="flex justify-end mb-4">
+            <button
+              onClick={downloadStaffTemplate}
+              className="text-sm text-[#0D5A96] hover:underline cursor-pointer"
+            >
+              Download Import Template
+            </button>
           </div>
 
           {/* Search Bar */}
@@ -235,12 +404,13 @@ const StaffManagementDashboard: React.FC = () => {
                         className={`px-2 py-1 text-xs font-medium rounded-full ${
                           u.role === "ADMIN"
                             ? "bg-red-100 text-red-800"
-                            : u.role === "MANAGER"
+                            : u.role === "HOUSE_OF_NURSING" ||
+                              u.role === "HOUSE_NURSING"
                             ? "bg-blue-100 text-blue-800"
                             : "bg-green-100 text-green-800"
                         }`}
                       >
-                        {u.role}
+                        {u.role.replace(/_/g, " ")}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -352,7 +522,10 @@ const StaffManagementDashboard: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                 >
                   {user?.role === "ADMIN" && (
-                    <option value="MANAGER">MANAGER</option>
+                    <>
+                      <option value="HOUSE_OF_NURSING">HOUSE OF NURSING</option>
+                      <option value="HOUSE_NURSING">HOUSE NURSING</option>
+                    </>
                   )}
                   <option value="SHIFT_INCHARGE">SHIFT_INCHARGE</option>
                 </select>
@@ -494,7 +667,10 @@ const StaffManagementDashboard: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                 >
                   {user?.role === "ADMIN" && (
-                    <option value="MANAGER">MANAGER</option>
+                    <>
+                      <option value="HOUSE_OF_NURSING">HOUSE OF NURSING</option>
+                      <option value="HOUSE_NURSING">HOUSE NURSING</option>
+                    </>
                   )}
                   <option value="SHIFT_INCHARGE">SHIFT_INCHARGE</option>
                 </select>
@@ -608,6 +784,32 @@ const StaffManagementDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Error Modal */}
+      {showErrorModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-xl font-semibold mb-4 text-gray-900">Error</h3>
+            <p className="text-gray-600 mb-6">{errorMessage}</p>
+            <div className="flex justify-end">
+              <button
+                onClick={() => setShowErrorModal(false)}
+                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Toast Notification */}
+      <Toast
+        message={toastMessage}
+        type={toastType}
+        isVisible={showToast}
+        onClose={() => setShowToast(false)}
+      />
     </div>
   );
 };

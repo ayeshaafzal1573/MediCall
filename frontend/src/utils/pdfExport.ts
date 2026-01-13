@@ -1,8 +1,8 @@
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import type { CallEvent } from '../types';
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import type { CallEvent } from "../types";
 
-const BUTTON_COLOR = '#4F90C0'; // rgb(79, 144, 192)
+const BUTTON_COLOR = "#4F90C0"; // rgb(79, 144, 192)
 
 /**
  * Export Overview Dashboard data to PDF
@@ -24,10 +24,10 @@ export const exportOverviewToPDF = (
 
   // Header
   doc.setFillColor(79, 144, 192);
-  doc.rect(0, 0, pageWidth, 40, 'F');
+  doc.rect(0, 0, pageWidth, 40, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(24);
-  doc.text('Overview Dashboard Report', pageWidth / 2, 25, { align: 'center' });
+  doc.text("Overview Dashboard Report", pageWidth / 2, 25, { align: "center" });
 
   // Reset text color
   doc.setTextColor(0, 0, 0);
@@ -40,21 +40,21 @@ export const exportOverviewToPDF = (
 
   // Stats Section
   doc.setFontSize(16);
-  doc.text('Summary Statistics', 20, 85);
+  doc.text("Summary Statistics", 20, 85);
 
   const statsData = [
-    ['Metric', 'Value'],
-    ['Active Calls', stats.activeCalls.toString()],
-    ['Total Calls', stats.totalCallsToday.toString()],
-    ['Avg Response Time', `${stats.avgResponseTime} min`],
-    ['Completion Rate', `${stats.completionRate.toFixed(1)}%`],
+    ["Metric", "Value"],
+    ["Active Calls", stats.activeCalls.toString()],
+    ["Total Calls", stats.totalCallsToday.toString()],
+    ["Avg Response Time", `${stats.avgResponseTime} min`],
+    ["Completion Rate", `${stats.completionRate.toFixed(1)}%`],
   ];
 
   autoTable(doc, {
     head: [statsData[0]],
     body: statsData.slice(1),
     startY: 90,
-    theme: 'striped',
+    theme: "striped",
     headStyles: { fillColor: [79, 144, 192], textColor: 255 },
     styles: { fontSize: 10 },
     columnStyles: {
@@ -79,29 +79,47 @@ export const exportOverviewToPDF = (
     const tableData: string[][] = [];
 
     calls.slice(0, 100).forEach((call) => {
-      const location = call.station?.name || call.room?.displayName || 'N/A';
-      const room = call.room?.displayName || call.room?.roomNumber || 'N/A';
-      const priority = call.priority || 'NORMAL';
-      const status = call.status === 'PENDING' ? 'In Progress' : call.status;
-      const timestamp = new Date(call.timestamp).toLocaleString('en-US', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
+      const location = call.station?.name || call.room?.displayName || "N/A";
+      const room = call.room?.displayName || call.room?.roomNumber || "N/A";
+      const priority = call.priority || "NORMAL";
+      const status = call.status === "PENDING" ? "In Progress" : call.status;
+      const timestamp = new Date(call.timestamp).toLocaleString("en-US", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
       });
       const responseTime = call.responseTimeSeconds
-        ? `${Math.floor(call.responseTimeSeconds / 60)}m ${call.responseTimeSeconds % 60}s`
-        : '-';
+        ? `${Math.floor(call.responseTimeSeconds / 60)}m ${
+            call.responseTimeSeconds % 60
+          }s`
+        : "-";
 
-      tableData.push([location, room, priority, status, timestamp, responseTime]);
+      tableData.push([
+        location,
+        room,
+        priority,
+        status,
+        timestamp,
+        responseTime,
+      ]);
     });
 
     autoTable(doc, {
-      head: [['Location', 'Room', 'Priority', 'Status', 'Time Logged', 'Response Time']],
+      head: [
+        [
+          "Location",
+          "Room",
+          "Priority",
+          "Status",
+          "Time Logged",
+          "Response Time",
+        ],
+      ],
       body: tableData,
       startY: finalY + 20,
-      theme: 'striped',
+      theme: "striped",
       headStyles: { fillColor: [79, 144, 192], textColor: 255 },
       styles: { fontSize: 8 },
       columnStyles: {
@@ -115,11 +133,11 @@ export const exportOverviewToPDF = (
     });
   } else {
     doc.setFontSize(12);
-    doc.text('No calls found for this filter', 20, finalY + 10);
+    doc.text("No calls found for this filter", 20, finalY + 10);
   }
 
   // Save PDF
-  doc.save(`Overview_Dashboard_${new Date().toISOString().split('T')[0]}.pdf`);
+  doc.save(`Overview_Dashboard_${new Date().toISOString().split("T")[0]}.pdf`);
 };
 
 /**
@@ -147,10 +165,12 @@ export const exportResponseTimeToPDF = (
 
   // Header
   doc.setFillColor(79, 144, 192);
-  doc.rect(0, 0, pageWidth, 40, 'F');
+  doc.rect(0, 0, pageWidth, 40, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(24);
-  doc.text('Response Time Analysis Report', pageWidth / 2, 25, { align: 'center' });
+  doc.text("Response Time Analysis Report", pageWidth / 2, 25, {
+    align: "center",
+  });
 
   doc.setTextColor(0, 0, 0);
 
@@ -160,7 +180,7 @@ export const exportResponseTimeToPDF = (
 
   // Summary
   doc.setFontSize(16);
-  doc.text('Average Response Times', 20, 70);
+  doc.text("Average Response Times", 20, 70);
 
   const formatTime = (seconds: number): string => {
     const mins = Math.floor(seconds / 60);
@@ -169,18 +189,18 @@ export const exportResponseTimeToPDF = (
   };
 
   const summaryData = [
-    ['Shift', 'Average Response Time'],
-    ['All Shifts', formatTime(data.avgResponseTime)],
-    ['Morning', formatTime(data.responseTimeByShift.MORNING || 0)],
-    ['Evening', formatTime(data.responseTimeByShift.EVENING || 0)],
-    ['Night', formatTime(data.responseTimeByShift.NIGHT || 0)],
+    ["Shift", "Average Response Time"],
+    ["All Shifts", formatTime(data.avgResponseTime)],
+    ["Morning", formatTime(data.responseTimeByShift.MORNING || 0)],
+    ["Evening", formatTime(data.responseTimeByShift.EVENING || 0)],
+    ["Night", formatTime(data.responseTimeByShift.NIGHT || 0)],
   ];
 
   autoTable(doc, {
     head: [summaryData[0]],
     body: summaryData.slice(1),
     startY: 75,
-    theme: 'striped',
+    theme: "striped",
     headStyles: { fillColor: [79, 144, 192], textColor: 255 },
   });
 
@@ -189,7 +209,7 @@ export const exportResponseTimeToPDF = (
   // Trends
   if (data.trends.length > 0) {
     doc.setFontSize(16);
-    doc.text('Daily Trends', 20, finalY + 10);
+    doc.text("Daily Trends", 20, finalY + 10);
 
     const trendsData: string[][] = [];
 
@@ -204,16 +224,18 @@ export const exportResponseTimeToPDF = (
     });
 
     autoTable(doc, {
-      head: [['Date', 'Morning', 'Evening', 'Night', 'Total']],
+      head: [["Date", "Morning", "Evening", "Night", "Total"]],
       body: trendsData,
       startY: finalY + 20,
-      theme: 'striped',
+      theme: "striped",
       headStyles: { fillColor: [79, 144, 192], textColor: 255 },
       styles: { fontSize: 9 },
     });
   }
 
-  doc.save(`Response_Time_Analysis_${new Date().toISOString().split('T')[0]}.pdf`);
+  doc.save(
+    `Response_Time_Analysis_${new Date().toISOString().split("T")[0]}.pdf`
+  );
 };
 
 /**
@@ -237,10 +259,12 @@ export const exportCallsFrequencyToPDF = (
 
   // Header
   doc.setFillColor(79, 144, 192);
-  doc.rect(0, 0, pageWidth, 40, 'F');
+  doc.rect(0, 0, pageWidth, 40, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(24);
-  doc.text('Calls Frequency Analysis Report', pageWidth / 2, 25, { align: 'center' });
+  doc.text("Calls Frequency Analysis Report", pageWidth / 2, 25, {
+    align: "center",
+  });
 
   doc.setTextColor(0, 0, 0);
 
@@ -250,21 +274,21 @@ export const exportCallsFrequencyToPDF = (
 
   // Summary
   doc.setFontSize(16);
-  doc.text('Call Statistics', 20, 70);
+  doc.text("Call Statistics", 20, 70);
 
   const summaryData = [
-    ['Shift', 'Total Calls'],
-    ['All Shifts', data.totalCalls.toString()],
-    ['Morning', (data.callsByShift.MORNING || 0).toString()],
-    ['Evening', (data.callsByShift.EVENING || 0).toString()],
-    ['Night', (data.callsByShift.NIGHT || 0).toString()],
+    ["Shift", "Total Calls"],
+    ["All Shifts", data.totalCalls.toString()],
+    ["Morning", (data.callsByShift.MORNING || 0).toString()],
+    ["Evening", (data.callsByShift.EVENING || 0).toString()],
+    ["Night", (data.callsByShift.NIGHT || 0).toString()],
   ];
 
   autoTable(doc, {
     head: [summaryData[0]],
     body: summaryData.slice(1),
     startY: 75,
-    theme: 'striped',
+    theme: "striped",
     headStyles: { fillColor: [79, 144, 192], textColor: 255 },
   });
 
@@ -273,7 +297,7 @@ export const exportCallsFrequencyToPDF = (
   // Trends
   if (data.trends.length > 0) {
     doc.setFontSize(16);
-    doc.text('Daily Trends', 20, finalY + 10);
+    doc.text("Daily Trends", 20, finalY + 10);
 
     const trendsData: string[][] = [];
 
@@ -289,16 +313,18 @@ export const exportCallsFrequencyToPDF = (
     });
 
     autoTable(doc, {
-      head: [['Date', 'Morning', 'Evening', 'Night', 'Total']],
+      head: [["Date", "Morning", "Evening", "Night", "Total"]],
       body: trendsData,
       startY: finalY + 20,
-      theme: 'striped',
+      theme: "striped",
       headStyles: { fillColor: [79, 144, 192], textColor: 255 },
       styles: { fontSize: 9 },
     });
   }
 
-  doc.save(`Calls_Frequency_Analysis_${new Date().toISOString().split('T')[0]}.pdf`);
+  doc.save(
+    `Calls_Frequency_Analysis_${new Date().toISOString().split("T")[0]}.pdf`
+  );
 };
 
 /**
@@ -314,10 +340,10 @@ export const exportLEDToPDF = (
 
   // Header
   doc.setFillColor(79, 144, 192);
-  doc.rect(0, 0, pageWidth, 40, 'F');
+  doc.rect(0, 0, pageWidth, 40, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(24);
-  doc.text('LED Dashboard Report', pageWidth / 2, 25, { align: 'center' });
+  doc.text("LED Dashboard Report", pageWidth / 2, 25, { align: "center" });
 
   doc.setTextColor(0, 0, 0);
 
@@ -330,31 +356,31 @@ export const exportLEDToPDF = (
   // Active Calls Table
   if (activeCalls.length > 0) {
     doc.setFontSize(16);
-    doc.text('Active Calls', 20, 85);
+    doc.text("Active Calls", 20, 85);
 
     const tableData: string[][] = [];
 
     activeCalls.forEach((call) => {
-      const location = call.station?.name || call.room?.displayName || 'N/A';
-      const room = call.room?.displayName || call.room?.roomNumber || 'N/A';
-      const priority = call.priority || 'NORMAL';
-      const status = call.status === 'PENDING' ? 'In Progress' : call.status;
-      const timestamp = new Date(call.timestamp).toLocaleString('en-US', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
+      const location = call.station?.name || call.room?.displayName || "N/A";
+      const room = call.room?.displayName || call.room?.roomNumber || "N/A";
+      const priority = call.priority || "NORMAL";
+      const status = call.status === "PENDING" ? "In Progress" : call.status;
+      const timestamp = new Date(call.timestamp).toLocaleString("en-US", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
       });
 
       tableData.push([location, room, priority, status, timestamp]);
     });
 
     autoTable(doc, {
-      head: [['Location', 'Room', 'Priority', 'Status', 'Time Logged']],
+      head: [["Location", "Room", "Priority", "Status", "Time Logged"]],
       body: tableData,
       startY: 90,
-      theme: 'striped',
+      theme: "striped",
       headStyles: { fillColor: [79, 144, 192], textColor: 255 },
       styles: { fontSize: 8 },
       columnStyles: {
@@ -367,10 +393,72 @@ export const exportLEDToPDF = (
     });
   } else {
     doc.setFontSize(12);
-    doc.text('No active calls', 20, 85);
+    doc.text("No active calls", 20, 85);
   }
 
-  doc.save(`LED_Dashboard_${stationName.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`);
+  doc.save(
+    `LED_Dashboard_${stationName.replace(/\s+/g, "_")}_${
+      new Date().toISOString().split("T")[0]
+    }.pdf`
+  );
+};
+
+/**
+ * Generic table export to PDF
+ * Exports only the specified columns (matching what's displayed in the UI)
+ */
+export const exportTableToPDF = (
+  title: string,
+  subtitle: string,
+  headers: string[],
+  data: string[][],
+  fileName: string
+): void => {
+  const doc = new jsPDF();
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  // Header
+  doc.setFillColor(79, 144, 192);
+  doc.rect(0, 0, pageWidth, 40, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(24);
+  doc.text(title, pageWidth / 2, 25, { align: "center" });
+
+  doc.setTextColor(0, 0, 0);
+
+  // Report Info
+  doc.setFontSize(10);
+  doc.text(
+    `Generated: ${new Date().toLocaleString("en-US", {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    })}`,
+    20,
+    50
+  );
+  doc.text(subtitle, 20, 58);
+  doc.text(`Total Records: ${data.length}`, 20, 66);
+
+  // Table
+  if (data.length > 0) {
+    autoTable(doc, {
+      head: [headers],
+      body: data,
+      startY: 80,
+      theme: "striped",
+      headStyles: { fillColor: [79, 144, 192], textColor: 255 },
+      styles: { fontSize: 9 },
+    });
+  } else {
+    doc.setFontSize(12);
+    doc.text("No data available", 20, 80);
+  }
+
+  doc.save(`${fileName}_${new Date().toISOString().split("T")[0]}.pdf`);
 };
 
 // Export button color constant

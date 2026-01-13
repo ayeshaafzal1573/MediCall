@@ -1,4 +1,4 @@
-import { PrismaClient, RoomType, PortType } from "@prisma/client";
+import { PrismaClient, PortType } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
@@ -7,7 +7,92 @@ async function main() {
   console.log("🌱 Starting comprehensive hospital database seed...\n");
 
   // ============================================
-  // 1. CREATE FLOORS
+  // 1. CREATE ROOM TYPE CONFIGS
+  // ============================================
+  console.log("🏷️  Creating room type configurations...");
+
+  const roomTypePrivate = await prisma.roomTypeConfig.upsert({
+    where: { code: "PRIVATE_ROOM" },
+    update: {},
+    create: {
+      code: "PRIVATE_ROOM",
+      name: "Private Room",
+      shortName: "Pvt. Room",
+      description: "Private room with single bed + toilet",
+      isDefault: true,
+      isActive: true,
+    },
+  });
+
+  const roomTypeSemiPrivateM = await prisma.roomTypeConfig.upsert({
+    where: { code: "SEMI_PRIVATE_M" },
+    update: {},
+    create: {
+      code: "SEMI_PRIVATE_M",
+      name: "Semi-Private Male",
+      shortName: "S-Pvt Bed-M",
+      description: "Semi-private bed for male patients",
+      isDefault: true,
+      isActive: true,
+    },
+  });
+
+  const roomTypeSemiPrivateF = await prisma.roomTypeConfig.upsert({
+    where: { code: "SEMI_PRIVATE_F" },
+    update: {},
+    create: {
+      code: "SEMI_PRIVATE_F",
+      name: "Semi-Private Female",
+      shortName: "S-Pvt Bed-F",
+      description: "Semi-private bed for female patients",
+      isDefault: true,
+      isActive: true,
+    },
+  });
+
+  const roomTypeGeneralWardM = await prisma.roomTypeConfig.upsert({
+    where: { code: "GENERAL_WARD_M" },
+    update: {},
+    create: {
+      code: "GENERAL_WARD_M",
+      name: "General Ward Male",
+      shortName: "GW-M",
+      description: "General ward for male patients",
+      isDefault: true,
+      isActive: true,
+    },
+  });
+
+  const roomTypeGeneralWardF = await prisma.roomTypeConfig.upsert({
+    where: { code: "GENERAL_WARD_F" },
+    update: {},
+    create: {
+      code: "GENERAL_WARD_F",
+      name: "General Ward Female",
+      shortName: "GW-F",
+      description: "General ward for female patients",
+      isDefault: true,
+      isActive: true,
+    },
+  });
+
+  const roomTypeGeneralWard = await prisma.roomTypeConfig.upsert({
+    where: { code: "GENERAL_WARD" },
+    update: {},
+    create: {
+      code: "GENERAL_WARD",
+      name: "General Ward",
+      shortName: "General Ward",
+      description: "General ward (unspecified)",
+      isDefault: true,
+      isActive: true,
+    },
+  });
+
+  console.log("✅ Room type configurations created\n");
+
+  // ============================================
+  // 2. CREATE FLOORS
   // ============================================
   console.log("📊 Creating floors...");
   const floor1 = await prisma.floor.upsert({
@@ -32,7 +117,7 @@ async function main() {
   console.log("✅ Floors created: First Floor, Second Floor\n");
 
   // ============================================
-  // 2. CREATE STATIONS (WARDS)
+  // 3. CREATE STATIONS (WARDS)
   // ============================================
   console.log("🏥 Creating stations (wards)...");
   const ward1 = await prisma.station.upsert({
@@ -88,7 +173,7 @@ async function main() {
   console.log("✅ Stations created: Ward-1, Ward-2, Ward-3\n");
 
   // ============================================
-  // 3. CREATE WARD-1 ROOMS (201-220) - PRIVATE ROOMS
+  // 4. CREATE WARD-1 ROOMS (201-220) - PRIVATE ROOMS
   // ============================================
   console.log("🚪 Creating Ward-1 rooms (201-220)...");
   for (let roomNum = 201; roomNum <= 220; roomNum++) {
@@ -103,7 +188,7 @@ async function main() {
       create: {
         stationId: ward1.id,
         roomNumber: roomNum.toString(),
-        roomType: RoomType.PRIVATE_ROOM,
+        roomTypeId: roomTypePrivate.id,
         displayName: `Private Room ${roomNum}`,
         description: "Private room with bed and toilet",
         isActive: true,
@@ -130,7 +215,7 @@ async function main() {
       create: {
         stationId: ward2.id,
         roomNumber: roomNum.toString(),
-        roomType: RoomType.SEMI_PRIVATE_M,
+        roomTypeId: roomTypeSemiPrivateM.id,
         displayName: `Semi-Private Bed Male ${roomNum}`,
         description: "Semi-private male room with shared toilet T-252",
         isActive: true,
@@ -151,7 +236,7 @@ async function main() {
       create: {
         stationId: ward2.id,
         roomNumber: roomNum.toString(),
-        roomType: RoomType.SEMI_PRIVATE_M,
+        roomTypeId: roomTypeSemiPrivateM.id,
         displayName: `Semi-Private Bed Male ${roomNum}`,
         description: "Semi-private male room with shared toilet T-255",
         isActive: true,
@@ -172,7 +257,7 @@ async function main() {
       create: {
         stationId: ward2.id,
         roomNumber: roomNum.toString(),
-        roomType: RoomType.GENERAL_WARD_F,
+        roomTypeId: roomTypeGeneralWardF.id,
         displayName: `General Ward Female ${roomNum}`,
         description: "General ward female room with shared toilet T-258",
         isActive: true,
@@ -193,7 +278,7 @@ async function main() {
       create: {
         stationId: ward2.id,
         roomNumber: roomNum.toString(),
-        roomType: RoomType.GENERAL_WARD_M,
+        roomTypeId: roomTypeGeneralWardM.id,
         displayName: `General Ward Male ${roomNum}`,
         description: "General ward male room with shared toilet T-262",
         isActive: true,
@@ -216,7 +301,7 @@ async function main() {
       create: {
         stationId: ward2.id,
         roomNumber: roomNum.toString(),
-        roomType: RoomType.GENERAL_WARD_F,
+        roomTypeId: roomTypeGeneralWardF.id,
         displayName: `General Ward Female ${roomNum}`,
         description: "General ward female room with shared toilet T-270",
         isActive: true,
@@ -237,7 +322,7 @@ async function main() {
       create: {
         stationId: ward2.id,
         roomNumber: roomNum.toString(),
-        roomType: RoomType.SEMI_PRIVATE_F,
+        roomTypeId: roomTypeSemiPrivateF.id,
         displayName: `Semi-Private Bed Female ${roomNum}`,
         description: "Semi-private female room with shared toilet T-274",
         isActive: true,
@@ -258,7 +343,7 @@ async function main() {
       create: {
         stationId: ward2.id,
         roomNumber: roomNum.toString(),
-        roomType: RoomType.SEMI_PRIVATE_F,
+        roomTypeId: roomTypeSemiPrivateF.id,
         displayName: `Semi-Private Bed Female ${roomNum}`,
         description: "Semi-private female room with shared toilet T-277",
         isActive: true,
@@ -279,7 +364,7 @@ async function main() {
       create: {
         stationId: ward2.id,
         roomNumber: roomNum.toString(),
-        roomType: RoomType.SEMI_PRIVATE_M,
+        roomTypeId: roomTypeSemiPrivateM.id,
         displayName: `Semi-Private Bed Male ${roomNum}`,
         description: "Semi-private male room with shared toilet T-280",
         isActive: true,
@@ -306,7 +391,7 @@ async function main() {
       create: {
         stationId: ward3.id,
         roomNumber: roomNum.toString(),
-        roomType: RoomType.PRIVATE_ROOM,
+        roomTypeId: roomTypePrivate.id,
         displayName: `Private Room ${roomNum}`,
         description: "Private room with bed and toilet",
         isActive: true,
@@ -327,7 +412,7 @@ async function main() {
       create: {
         stationId: ward3.id,
         roomNumber: roomNum.toString(),
-        roomType: RoomType.GENERAL_WARD,
+        roomTypeId: roomTypeGeneralWard.id,
         displayName: `General Ward ${roomNum}`,
         description: "General ward with shared toilet T-001",
         isActive: true,
@@ -348,7 +433,7 @@ async function main() {
       create: {
         stationId: ward3.id,
         roomNumber: roomNum.toString(),
-        roomType: RoomType.GENERAL_WARD,
+        roomTypeId: roomTypeGeneralWard.id,
         displayName: `General Ward ${roomNum}`,
         description: "General ward with shared toilet T-002",
         isActive: true,

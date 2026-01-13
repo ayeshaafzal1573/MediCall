@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Maximize2, X, Clock, Activity, CheckCircle, Bell } from "lucide-react";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
 import { websocketService } from "../../../services/websocket";
-import type { CallEvent, Shift, WebSocketMessage } from "../../../types";
+import { Shift } from "../../../types";
+import type { CallEvent, WebSocketMessage } from "../../../types";
 
 const LEDDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -287,11 +288,11 @@ const LEDDashboard: React.FC = () => {
     const nightStart = 20 * 60 + 30; // 20:30
 
     if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
-      return "MORNING";
+      return Shift.MORNING;
     } else if (currentMinutes >= eveningStart && currentMinutes < nightStart) {
-      return "EVENING";
+      return Shift.EVENING;
     } else {
-      return "NIGHT";
+      return Shift.NIGHT;
     }
   }, []);
 
@@ -600,7 +601,12 @@ const LEDDashboard: React.FC = () => {
 
                     {/* Call Type */}
                     <div className="text-sm text-gray-600 mb-3">
-                      {display.portType} • {display.roomType}
+                      {display.portType} •{" "}
+                      {typeof display.roomType === "object"
+                        ? (display.roomType as any)?.name ||
+                          (display.roomType as any)?.code ||
+                          "Room"
+                        : display.roomType}
                     </div>
 
                     {/* Duration Label */}

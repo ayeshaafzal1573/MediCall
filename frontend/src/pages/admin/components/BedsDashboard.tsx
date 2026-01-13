@@ -1,16 +1,11 @@
 import React, { useState, useEffect } from "react";
-import {
-  Bed,
-  Upload,
-  Search,
-  Plus,
-  Edit,
-  Trash2,
-  Download,
-  X,
-} from "lucide-react";
+import { Upload, Search, Plus, Edit, Trash2, Download, X } from "lucide-react";
 import { apiService } from "../../../services/api";
 import * as XLSX from "xlsx";
+import { exportTableToPDF } from "../../../utils/pdfExport";
+import { downloadBedsTemplate } from "../../../utils/excelTemplates";
+import SearchableDropdown from "../../../components/SearchableDropdown";
+import Toast from "../../../components/Toast";
 
 interface BedPort {
   id: string;
@@ -86,6 +81,20 @@ const BedsDashboard: React.FC = () => {
   const showError = (message: string) => {
     setErrorMessage(message);
     setShowErrorModal(true);
+  };
+
+  // Toast notification
+  const [showToast, setShowToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState("");
+  const [toastType, setToastType] = useState<"success" | "error">("success");
+
+  const showToastNotification = (
+    message: string,
+    type: "success" | "error" = "success"
+  ) => {
+    setToastMessage(message);
+    setToastType(type);
+    setShowToast(true);
   };
 
   const fetchBeds = async () => {
@@ -395,47 +404,65 @@ const BedsDashboard: React.FC = () => {
         const jsonData = XLSX.utils.sheet_to_json(worksheet);
 
         // Map Excel data to bed format
-        const bedsToImport = jsonData.map((row: any) => ({
-          deviceId: row.DeviceId || row.deviceId,
-          portNumber: parseInt(row.PortNumber || row.portNumber, 10),
-          portId: row.PortId || row.portId,
-          portType: (row.PortType || row.portType || "BED") as "BED" | "TOILET",
-          displayName: row.DisplayName || row.displayName || "",
-          mqttTopic: row.MqttTopic || row.mqttTopic || "",
-          isActive: row.IsActive !== undefined ? row.IsActive : true,
-          notes: row.Notes || row.notes || "",
-        }));
+        const bedsToImport = jsonData.map((row: any) => {
+          const deviceIdStr = (row.DeviceId || row.deviceId)?.toString();
+          const foundDevice = devices.find((d) => d.deviceId === deviceIdStr);
+
+          // Try to infer room from PortId if RoomNumber is missing
+          let roomNumber = (row.RoomNumber || row.roomNumber)?.toString();
+          if (!roomNumber && row.PortId) {
+            const parts = row.PortId.split("-");
+            if (parts.length > 1) roomNumber = parts[1];
+          }
+
+          const foundRoom = rooms.find(
+            (r) => r.roomNumber?.toString() === roomNumber
+          );
+
+          return {
+            deviceId: foundDevice?.id || null, // Allow null if device not found
+            roomId: foundRoom?.id || null,
+            portNumber: parseInt(row.PortNumber || row.portNumber, 10),
+            portId: (row.PortId || row.portId)?.toString(),
+            portType: (row.PortType || row.portType || "BED").toUpperCase(),
+            displayName: row.DisplayName || row.displayName || "",
+            isActive: row.IsActive !== undefined ? row.IsActive : true,
+          };
+        });
 
         if (bedsToImport.length === 0) {
-          alert("No valid data found in Excel file");
+          showToastNotification("No valid data found in Excel file", "error");
           return;
         }
 
         await apiService.bulkCreateBeds(bedsToImport);
-        alert(`Successfully imported ${bedsToImport.length} bed(s)`);
+        showToastNotification(
+          `Successfully imported ${bedsToImport.length} bed(s)`,
+          "success"
+        );
         fetchBeds();
       } catch (error: any) {
         console.error("Error importing Excel:", error);
-        alert("Failed to import Excel file. Please check the format.");
+        showToastNotification(
+          error.message ||
+            "Failed to import Excel file. Please check the format.",
+          "error"
+        );
       }
     };
     input.click();
   };
 
   const handleExportExcel = () => {
-    const dataToExport = beds.map((bed) => ({
-      DeviceId: bed.deviceId,
-      DeviceName: bed.device?.deviceId || "",
-      RoomNumber: bed.device?.room?.roomNumber || "",
-      StationName: bed.device?.room?.station?.name || "",
-      FloorName: bed.device?.room?.station?.floor?.name || "",
-      PortNumber: bed.portNumber,
-      PortId: bed.portId,
-      PortType: bed.portType,
-      DisplayName: bed.displayName || "",
-      MqttTopic: bed.mqttTopic || "",
-      Notes: bed.notes || "",
-      IsActive: bed.isActive,
+    // Export only displayed columns - no IDs or hidden data
+    const dataToExport = filteredBeds.map((bed) => ({
+      "Port ID": bed.portId,
+      "Port #": bed.portNumber,
+      Type: bed.portType,
+      "Display Name": bed.displayName || "-",
+      "Device ID": bed.device?.deviceId || "N/A",
+      Room: bed.room?.roomNumber || bed.device?.room?.roomNumber || "N/A",
+      Station: bed.room?.station?.name || bed.device?.room?.station?.name || "",
     }));
 
     const worksheet = XLSX.utils.json_to_sheet(dataToExport);
@@ -444,6 +471,36 @@ const BedsDashboard: React.FC = () => {
     XLSX.writeFile(
       workbook,
       `beds_${new Date().toISOString().split("T")[0]}.xlsx`
+    );
+  };
+
+  const handleExportPDF = () => {
+    const headers = [
+      "Port ID",
+      "Port #",
+      "Type",
+      "Display Name",
+      "Device ID",
+      "Room/Station",
+    ];
+    const data = filteredBeds.map((bed) => [
+      bed.portId,
+      bed.portNumber.toString(),
+      bed.portType,
+      bed.displayName || "-",
+      bed.device?.deviceId || "N/A",
+      `${bed.room?.roomNumber || bed.device?.room?.roomNumber || "N/A"}${
+        bed.room?.station?.name || bed.device?.room?.station?.name
+          ? ` (${bed.room?.station?.name || bed.device?.room?.station?.name})`
+          : ""
+      }`,
+    ]);
+    exportTableToPDF(
+      "Beds Management",
+      "Bed and Toilet Port Assignments",
+      headers,
+      data,
+      "Beds"
     );
   };
 
@@ -487,6 +544,13 @@ const BedsDashboard: React.FC = () => {
                 Export Excel
               </button>
               <button
+                onClick={handleExportPDF}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                Export PDF
+              </button>
+              <button
                 onClick={handleImportExcel}
                 className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
               >
@@ -494,6 +558,14 @@ const BedsDashboard: React.FC = () => {
                 Import Excel
               </button>
             </div>
+          </div>
+          <div className="flex justify-end mb-4">
+            <button
+              onClick={downloadBedsTemplate}
+              className="text-sm text-[#0D5A96] hover:underline cursor-pointer"
+            >
+              Download Import Template
+            </button>
           </div>
 
           {/* Search Bar */}
@@ -653,42 +725,39 @@ const BedsDashboard: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Station *
                 </label>
-                <select
+                <SearchableDropdown
+                  options={stations.map((station) => ({
+                    value: station.id,
+                    label: `${station.name}`,
+                    sublabel: `- Floor ${station.floor?.floorNumber || "N/A"}`,
+                  }))}
                   value={selectedStationId}
-                  onChange={(e) => {
-                    setSelectedStationId(e.target.value);
+                  onChange={(value) => {
+                    setSelectedStationId(value);
                     setSelectedRoomId(""); // Reset room when station changes
                   }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                >
-                  <option value="">Select Station</option>
-                  {stations.map((station) => (
-                    <option key={station.id} value={station.id}>
-                      {station.name} - Floor{" "}
-                      {station.floor?.floorNumber || "N/A"}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Select Station"
+                  emptyMessage="No stations found"
+                />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Room *
                 </label>
-                <select
-                  value={selectedRoomId}
-                  onChange={(e) => setSelectedRoomId(e.target.value)}
-                  disabled={!selectedStationId}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
-                >
-                  <option value="">Select Room</option>
-                  {rooms
+                <SearchableDropdown
+                  options={rooms
                     .filter((room) => room.stationId === selectedStationId)
-                    .map((room) => (
-                      <option key={room.id} value={room.id}>
-                        Room {room.roomNumber} - {room.roomType}
-                      </option>
-                    ))}
-                </select>
+                    .map((room) => ({
+                      value: room.id,
+                      label: `Room ${room.roomNumber}`,
+                      sublabel: `- ${room.roomType}`,
+                    }))}
+                  value={selectedRoomId}
+                  onChange={(value) => setSelectedRoomId(value)}
+                  disabled={!selectedStationId}
+                  placeholder="Select Room"
+                  emptyMessage="No rooms found in this station"
+                />
                 <p className="text-xs text-gray-500 mt-1">
                   Select a station first to see available rooms
                 </p>
@@ -697,29 +766,28 @@ const BedsDashboard: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Device *
                 </label>
-                <select
-                  value={formData.deviceId}
-                  onChange={(e) =>
-                    setFormData({ ...formData, deviceId: e.target.value })
-                  }
-                  disabled={!selectedRoomId}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
-                >
-                  <option value="">Select Device</option>
-                  {devices
+                <SearchableDropdown
+                  options={devices
                     .filter((device) => device.roomId === selectedRoomId)
                     .map((device) => {
                       const activePorts =
                         device.ports?.filter((p: any) => p.isActive !== false)
                           .length || 0;
                       const totalPorts = device.totalPorts || 6;
-                      return (
-                        <option key={device.id} value={device.id}>
-                          {device.deviceId} ({activePorts}/{totalPorts} ports)
-                        </option>
-                      );
+                      return {
+                        value: device.id,
+                        label: device.deviceId,
+                        sublabel: `(${activePorts}/${totalPorts} ports)`,
+                      };
                     })}
-                </select>
+                  value={formData.deviceId}
+                  onChange={(value) =>
+                    setFormData({ ...formData, deviceId: value })
+                  }
+                  disabled={!selectedRoomId}
+                  placeholder="Select Device"
+                  emptyMessage="No devices found in this room"
+                />
                 <p className="text-xs text-gray-500 mt-1">
                   Shows devices in selected room with active ports count
                 </p>
@@ -838,46 +906,43 @@ const BedsDashboard: React.FC = () => {
                 <label className="block text-xs font-medium text-gray-700 mb-1">
                   Station *
                 </label>
-                <select
+                <SearchableDropdown
+                  options={stations.map((station) => ({
+                    value: station.id,
+                    label: `${station.name}`,
+                    sublabel: `- Floor ${station.floor?.floorNumber || "N/A"}`,
+                  }))}
                   value={selectedStationId}
-                  onChange={(e) => {
-                    setSelectedStationId(e.target.value);
+                  onChange={(value) => {
+                    setSelectedStationId(value);
                     setSelectedRoomId(""); // Reset room when station changes
                     setFormData({ ...formData, deviceId: "" }); // Reset device
                   }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                >
-                  <option value="">Select Station</option>
-                  {stations.map((station) => (
-                    <option key={station.id} value={station.id}>
-                      {station.name} - Floor{" "}
-                      {station.floor?.floorNumber || "N/A"}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Select Station"
+                  emptyMessage="No stations found"
+                />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Room *
                 </label>
-                <select
+                <SearchableDropdown
+                  options={rooms
+                    .filter((room) => room.stationId === selectedStationId)
+                    .map((room) => ({
+                      value: room.id,
+                      label: `Room ${room.roomNumber}`,
+                      sublabel: `- ${room.roomType}`,
+                    }))}
                   value={selectedRoomId}
-                  onChange={(e) => {
-                    setSelectedRoomId(e.target.value);
+                  onChange={(value) => {
+                    setSelectedRoomId(value);
                     setFormData({ ...formData, deviceId: "" }); // Reset device when room changes
                   }}
                   disabled={!selectedStationId}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
-                >
-                  <option value="">Select Room</option>
-                  {rooms
-                    .filter((room) => room.stationId === selectedStationId)
-                    .map((room) => (
-                      <option key={room.id} value={room.id}>
-                        Room {room.roomNumber} - {room.roomType}
-                      </option>
-                    ))}
-                </select>
+                  placeholder="Select Room"
+                  emptyMessage="No rooms found in this station"
+                />
                 <p className="text-xs text-gray-500 mt-1">
                   Select a station first to see available rooms
                 </p>
@@ -886,16 +951,8 @@ const BedsDashboard: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Device *
                 </label>
-                <select
-                  value={formData.deviceId}
-                  onChange={(e) =>
-                    setFormData({ ...formData, deviceId: e.target.value })
-                  }
-                  disabled={!selectedRoomId}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
-                >
-                  <option value="">Select Device</option>
-                  {devices
+                <SearchableDropdown
+                  options={devices
                     .filter(
                       (device) =>
                         device.roomId === selectedRoomId ||
@@ -906,13 +963,20 @@ const BedsDashboard: React.FC = () => {
                         device.ports?.filter((p: any) => p.isActive !== false)
                           .length || 0;
                       const totalPorts = device.totalPorts || 6;
-                      return (
-                        <option key={device.id} value={device.id}>
-                          {device.deviceId} ({activePorts}/{totalPorts} ports)
-                        </option>
-                      );
+                      return {
+                        value: device.id,
+                        label: device.deviceId,
+                        sublabel: `(${activePorts}/${totalPorts} ports)`,
+                      };
                     })}
-                </select>
+                  value={formData.deviceId}
+                  onChange={(value) =>
+                    setFormData({ ...formData, deviceId: value })
+                  }
+                  disabled={!selectedRoomId}
+                  placeholder="Select Device"
+                  emptyMessage="No devices found"
+                />
                 <p className="text-xs text-gray-500 mt-1">
                   Shows devices in room and unassigned devices
                 </p>
@@ -1055,6 +1119,14 @@ const BedsDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Toast Notification */}
+      <Toast
+        message={toastMessage}
+        type={toastType}
+        isVisible={showToast}
+        onClose={() => setShowToast(false)}
+      />
     </div>
   );
 };

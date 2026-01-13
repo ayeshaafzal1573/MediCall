@@ -38,6 +38,15 @@ export default async function floorRoutes(fastify: FastifyInstance) {
     FloorController.create
   );
 
+  // Bulk create floors
+  fastify.post(
+    "/bulk",
+    {
+      preHandler: [authMiddleware],
+    },
+    FloorController.bulkCreate
+  );
+
   // Update floor
   fastify.put(
     "/:floorId",

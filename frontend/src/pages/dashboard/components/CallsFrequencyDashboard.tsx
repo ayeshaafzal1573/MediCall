@@ -4,6 +4,7 @@ import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
 import type { DashboardFilters } from "../../../types";
 import { exportCallsFrequencyToPDF } from "../../../utils/pdfExport";
+import { exportCallsFrequencyToExcel } from "../../../utils/excelExport";
 import CallsFrequencyBarChart from "../../../components/charts/CallsFrequencyBarChart";
 
 const CallsFrequencyDashboard: React.FC = () => {
@@ -179,7 +180,7 @@ const CallsFrequencyDashboard: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex justify-between items-start">
+      <div className="flex justify-between items-start mb-2">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">
             Calls Frequency Analysis
@@ -189,6 +190,16 @@ const CallsFrequencyDashboard: React.FC = () => {
           </p>
         </div>
         <div className="flex gap-3">
+          {user?.role === "ADMIN" && data && (
+            <button
+              onClick={() => exportCallsFrequencyToExcel(data)}
+              style={{ backgroundColor: "#4F90C0" }}
+              className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              Export Excel
+            </button>
+          )}
           <button
             onClick={handleExport}
             style={{ backgroundColor: "#4F90C0" }}
@@ -342,7 +353,10 @@ const CallsFrequencyDashboard: React.FC = () => {
                 <option value="">All Rooms</option>
                 {rooms.map((room) => (
                   <option key={room.id} value={room.id}>
-                    {room.roomNumber} - {room.roomType}
+                    {room.roomNumber} -{" "}
+                    {typeof room.roomType === "object"
+                      ? room.roomType?.name || room.roomType?.code
+                      : room.roomType}
                   </option>
                 ))}
               </select>

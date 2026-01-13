@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { Clock, Download, Filter, TrendingUp, BarChart3 } from "lucide-react";
+import { Clock, Download, Filter, TrendingUp } from "lucide-react";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
 import type { DashboardFilters } from "../../../types";
 import { exportResponseTimeToPDF } from "../../../utils/pdfExport";
+import { exportResponseTimeToExcel } from "../../../utils/excelExport";
 import ResponseTimeChart from "../../../components/charts/ResponseTimeChart";
 
 const CallsResponseTimeDashboard: React.FC = () => {
@@ -213,7 +214,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex justify-between items-start">
+      <div className="flex justify-between items-start mb-2">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">
             Response Time Analysis
@@ -223,6 +224,16 @@ const CallsResponseTimeDashboard: React.FC = () => {
           </p>
         </div>
         <div className="flex gap-3">
+          {user?.role === "ADMIN" && data && (
+            <button
+              onClick={() => exportResponseTimeToExcel(data)}
+              style={{ backgroundColor: "#4F90C0" }}
+              className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              Export Excel
+            </button>
+          )}
           <button
             onClick={handleExport}
             style={{ backgroundColor: "#4F90C0" }}
@@ -397,7 +408,10 @@ const CallsResponseTimeDashboard: React.FC = () => {
                 <option value="">All Rooms</option>
                 {rooms.map((room) => (
                   <option key={room.id} value={room.id}>
-                    {room.roomNumber} - {room.roomType}
+                    {room.roomNumber} -{" "}
+                    {typeof room.roomType === "object"
+                      ? room.roomType?.name || room.roomType?.code
+                      : room.roomType}
                   </option>
                 ))}
               </select>
@@ -415,7 +429,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
                 <option value="bar">Bar Chart</option>
               </select>
             </div>
-            {user?.role === "ADMIN" || user?.role === "MANAGER" ? (
+            {user?.role === "ADMIN" || user?.role === "HOUSE_OF_NURSING" ? (
               <>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">

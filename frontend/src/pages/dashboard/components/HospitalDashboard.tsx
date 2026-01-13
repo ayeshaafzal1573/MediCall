@@ -15,6 +15,7 @@ import {
   Cpu,
   DoorOpen,
   Layers,
+  FileText,
 } from "lucide-react";
 import OverviewDashboard from "./OverviewDashboard";
 import CallsFrequencyDashboard from "./CallsFrequencyDashboard";
@@ -26,6 +27,7 @@ import StationsDashboard from "../../admin/components/StationsDashboard";
 import FloorsDashboard from "../../admin/components/FloorsDashboard";
 import StaffManagementDashboard from "../../admin/components/StaffManagementDashboard";
 import DevicesDashboard from "../../admin/components/DevicesDashboard";
+import ReportingDashboard from "../../admin/components/ReportingDashboard";
 import asaniLogo from "../../../assets/asani-logo.jpg";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { websocketService } from "../../../services/websocket";
@@ -41,7 +43,8 @@ type TabKey =
   | "stations"
   | "floors"
   | "staff"
-  | "devices";
+  | "devices"
+  | "reporting";
 
 interface NavItem {
   key: TabKey;
@@ -69,6 +72,7 @@ const HospitalDashboard: React.FC = () => {
       "floors",
       "staff",
       "devices",
+      "reporting",
     ];
 
     if (validTabs.includes(tabFromPath)) {
@@ -96,8 +100,10 @@ const HospitalDashboard: React.FC = () => {
       "beds",
       "rooms",
       "stations",
+      "floors",
       "staff",
       "devices",
+      "reporting",
     ];
 
     if (validTabs.includes(tabFromPath)) {
@@ -202,6 +208,7 @@ const HospitalDashboard: React.FC = () => {
     { key: "floors", label: "Floors", icon: Layers, adminOnly: true },
     { key: "staff", label: "Staff Management", icon: Users, adminOnly: true },
     { key: "devices", label: "Devices", icon: Cpu, adminOnly: true },
+    { key: "reporting", label: "User Activity Report", icon: FileText, adminOnly: true },
   ];
 
   // Combine nav items based on user role
@@ -231,6 +238,7 @@ const HospitalDashboard: React.FC = () => {
       "floors",
       "staff",
       "devices",
+      "reporting",
     ];
 
     if (validTabs.includes(tabFromPath)) {
@@ -338,36 +346,6 @@ const HospitalDashboard: React.FC = () => {
 
         {/* Bottom section */}
         <div className="mt-auto border-t border-gray-200 bg-white">
-          <div className="p-2">
-            <div
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm cursor-default transition-colors ${
-                sidebarCollapsed ? "justify-center px-2" : ""
-              } ${
-                wsConnected
-                  ? "bg-green-50 text-green-700 border border-green-200"
-                  : "bg-yellow-50 text-yellow-700 border border-yellow-200"
-              }`}
-              title={
-                sidebarCollapsed
-                  ? wsConnected
-                    ? "WebSocket Connected"
-                    : "WebSocket Disconnected"
-                  : ""
-              }
-            >
-              <div
-                className={`w-2 h-2 rounded-full ${
-                  wsConnected ? "bg-green-500" : "bg-yellow-500"
-                } animate-pulse`}
-              ></div>
-              {!sidebarCollapsed && (
-                <span className="font-medium">
-                  {wsConnected ? "Connected" : "Disconnected"}
-                </span>
-              )}
-            </div>
-          </div>
-
           {/* User Profile Section */}
           {user && (
             <div className="relative">
@@ -453,6 +431,7 @@ const HospitalDashboard: React.FC = () => {
         {activeTab === "floors" && <FloorsDashboard />}
         {activeTab === "staff" && <StaffManagementDashboard />}
         {activeTab === "devices" && <DevicesDashboard />}
+        {activeTab === "reporting" && <ReportingDashboard />}
       </main>
     </div>
   );

@@ -10,6 +10,7 @@ import type {
 } from "../../../types";
 import { Shift } from "../../../types";
 import { exportOverviewToPDF } from "../../../utils/pdfExport";
+import { exportOverviewToExcel } from "../../../utils/excelExport";
 
 interface OverviewDashboardProps {
   realTimeData?: CallEvent[];
@@ -500,20 +501,54 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                 ))}
               </select>
               {user?.role === "ADMIN" && (
-                <button
-                  onClick={() => {
-                    // TODO: Implement Excel export for ADMIN
-                    alert("Excel export coming soon");
-                  }}
-                  style={{ backgroundColor: "#4F90C0" }}
-                  className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
-                >
-                  <Download className="w-4 h-4" />
-                  Export Excel
-                </button>
+                <>
+                  <button
+                    onClick={() => {
+                      const filterLabel =
+                        responseTimeFilters.find(
+                          (f) => f.value === responseTimeFilter
+                        )?.label || "All Responses";
+                      exportOverviewToExcel(sortedData, filterLabel);
+                    }}
+                    style={{ backgroundColor: "#4F90C0" }}
+                    className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    Export Excel
+                  </button>
+                  <button
+                    onClick={() => {
+                      const filterLabel =
+                        responseTimeFilters.find(
+                          (f) => f.value === responseTimeFilter
+                        )?.label || "All Responses";
+                      const currentShift = getShiftTiming(getCurrentShift());
+                      const currentDate = new Date().toLocaleString("en-US", {
+                        weekday: "long",
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      });
+                      exportOverviewToPDF(
+                        stats,
+                        sortedData,
+                        filterLabel,
+                        currentShift,
+                        currentDate
+                      );
+                    }}
+                    style={{ backgroundColor: "#4F90C0" }}
+                    className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    Export PDF
+                  </button>
+                </>
               )}
               {(user?.role === "SHIFT_INCHARGE" ||
-                user?.role === "MANAGER") && (
+                user?.role === "HOUSE_OF_NURSING") && (
                 <button
                   onClick={() => {
                     const filterLabel =
@@ -621,7 +656,11 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                         {call.room?.roomNumber || "N/A"}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {call.room?.roomType || "N/A"}
+                        {typeof (call.room?.roomType as any) === "object"
+                          ? (call.room?.roomType as any)?.name ||
+                            (call.room?.roomType as any)?.code ||
+                            "N/A"
+                          : call.room?.roomType || "N/A"}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className="px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded-full">

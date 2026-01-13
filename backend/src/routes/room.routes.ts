@@ -8,7 +8,7 @@ const prisma = new PrismaClient();
 const createRoomSchema = z.object({
   stationId: z.string().uuid(),
   roomNumber: z.string(),
-  roomType: z.string(),
+  roomTypeId: z.string().uuid(),
   displayName: z.string().optional(),
   description: z.string().optional(),
   isActive: z.boolean().default(true),
@@ -17,7 +17,7 @@ const createRoomSchema = z.object({
 const updateRoomSchema = z.object({
   stationId: z.string().uuid().optional(),
   roomNumber: z.string().optional(),
-  roomType: z.string().optional(),
+  roomTypeId: z.string().uuid().optional(),
   displayName: z.string().optional(),
   description: z.string().optional(),
   isActive: z.boolean().optional(),
@@ -34,6 +34,7 @@ const roomRoutes: FastifyPluginAsync = async (fastify) => {
               floor: true,
             },
           },
+          roomType: true,
           devices: true,
           ports: true, // Include ports assigned to this room
         },
@@ -62,6 +63,7 @@ const roomRoutes: FastifyPluginAsync = async (fastify) => {
               floor: true,
             },
           },
+          roomType: true,
           devices: {
             include: {
               ports: true,

@@ -436,7 +436,7 @@ class ApiService {
   async createRoom(roomData: {
     stationId: string;
     roomNumber: string;
-    roomType: string;
+    roomTypeId: string;
     displayName?: string;
     description?: string;
     isActive?: boolean;
@@ -452,7 +452,7 @@ class ApiService {
     roomData: {
       stationId?: string;
       roomNumber?: string;
-      roomType?: string;
+      roomTypeId?: string;
       displayName?: string;
       description?: string;
       isActive?: boolean;
@@ -476,6 +476,48 @@ class ApiService {
     return this.request<{ rooms: any[]; count: number }>("/api/rooms/bulk", {
       method: "POST",
       body: JSON.stringify({ rooms }),
+    });
+  }
+
+  // Room Type endpoints
+  async getRoomTypes(): Promise<{ roomTypes: any[] }> {
+    return this.request<{ roomTypes: any[] }>("/api/room-types");
+  }
+
+  async getRoomType(roomTypeId: string): Promise<{ roomType: any }> {
+    return this.request<{ roomType: any }>(`/api/room-types/${roomTypeId}`);
+  }
+
+  async createRoomType(roomTypeData: {
+    code?: string;
+    name: string;
+    shortName?: string;
+    description?: string;
+  }): Promise<{ roomType: any }> {
+    return this.request<{ roomType: any }>("/api/room-types", {
+      method: "POST",
+      body: JSON.stringify(roomTypeData),
+    });
+  }
+
+  async updateRoomType(
+    roomTypeId: string,
+    roomTypeData: {
+      name?: string;
+      shortName?: string;
+      description?: string;
+      isActive?: boolean;
+    }
+  ): Promise<{ roomType: any }> {
+    return this.request<{ roomType: any }>(`/api/room-types/${roomTypeId}`, {
+      method: "PUT",
+      body: JSON.stringify(roomTypeData),
+    });
+  }
+
+  async deleteRoomType(roomTypeId: string): Promise<{ message: string }> {
+    return this.request<{ message: string }>(`/api/room-types/${roomTypeId}`, {
+      method: "DELETE",
     });
   }
 
@@ -577,6 +619,94 @@ class ApiService {
     return this.request<{ success: boolean }>(`/api/floors/${floorId}`, {
       method: "DELETE",
     });
+  }
+
+  async bulkCreateFloors(
+    floors: any[]
+  ): Promise<{
+    success: boolean;
+    created: number;
+    failed: number;
+    errors: string[];
+    message: string;
+  }> {
+    return this.request<{
+      success: boolean;
+      created: number;
+      failed: number;
+      errors: string[];
+      message: string;
+    }>("/api/floors/bulk", {
+      method: "POST",
+      body: JSON.stringify({ floors }),
+    });
+  }
+
+  async bulkCreateUsers(
+    users: any[]
+  ): Promise<{
+    success: boolean;
+    created: number;
+    failed: number;
+    errors: string[];
+    message: string;
+  }> {
+    return this.request<{
+      success: boolean;
+      created: number;
+      failed: number;
+      errors: string[];
+      message: string;
+    }>("/api/users/bulk", {
+      method: "POST",
+      body: JSON.stringify({ users }),
+    });
+  }
+
+  async getLoginLogs(params?: {
+    startDate?: string;
+    endDate?: string;
+    userId?: string;
+  }): Promise<{
+    loginLogs: Array<{
+      id: string;
+      userId: string;
+      loginAt: string;
+      logoutAt: string | null;
+      sessionDuration: number | null;
+      ipAddress: string | null;
+      userAgent: string | null;
+      user: {
+        id: string;
+        name: string;
+        email: string;
+        role: string;
+      };
+    }>;
+  }> {
+    const queryParams = new URLSearchParams();
+    if (params?.startDate) queryParams.append("startDate", params.startDate);
+    if (params?.endDate) queryParams.append("endDate", params.endDate);
+    if (params?.userId) queryParams.append("userId", params.userId);
+
+    const queryString = queryParams.toString();
+    return this.request<{
+      loginLogs: Array<{
+        id: string;
+        userId: string;
+        loginAt: string;
+        logoutAt: string | null;
+        sessionDuration: number | null;
+        ipAddress: string | null;
+        userAgent: string | null;
+        user: {
+          id: string;
+          name: string;
+          email: string;
+          role: string;
+        };
+      }>;
+    }>(`/api/users/login-logs${queryString ? `?${queryString}` : ""}`);
   }
 }
 

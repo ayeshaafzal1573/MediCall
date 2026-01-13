@@ -2,17 +2,26 @@ import React, { useState, useEffect } from "react";
 import {
   Cpu,
   Search,
-  Upload,
   Settings,
   Wifi,
   WifiOff,
   AlertCircle,
   Plus,
   X,
+  Download,
+  Upload,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { apiService } from "../../../services/api";
 import type { Device } from "../../../types";
 import DeviceControlPanel from "./DeviceControlPanel";
+import SearchableDropdown from "../../../components/SearchableDropdown";
+import * as XLSX from "xlsx";
+import { exportTableToPDF } from "../../../utils/pdfExport";
+import { downloadDevicesTemplate } from "../../../utils/excelTemplates";
+import Toast from "../../../components/Toast";
 
 const DevicesDashboard: React.FC = () => {
   const [devices, setDevices] = useState<Device[]>([]);
@@ -24,16 +33,20 @@ const DevicesDashboard: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
+  // Toast notification
+  const [showToast, setShowToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState("");
+  const [toastType, setToastType] = useState<"success" | "error">("success");
   const [showAssignRoomModal, setShowAssignRoomModal] = useState(false);
   const [assignRoomData, setAssignRoomData] = useState({
     roomId: "",
   });
+  const [portError, setPortError] = useState("");
+  const [sortField, setSortField] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [formData, setFormData] = useState({
     deviceId: "",
     roomId: "", // Optional - can be empty string (will be null)
-    status: "ACTIVE" as "ACTIVE" | "INACTIVE" | "MAINTENANCE" | "RETIRED",
     totalPorts: 6,
   });
 
@@ -68,15 +81,87 @@ const DevicesDashboard: React.FC = () => {
     setShowErrorModal(true);
   };
 
+  const showToastNotification = (
+    message: string,
+    type: "success" | "error" = "success"
+  ) => {
+    setToastMessage(message);
+    setToastType(type);
+    setShowToast(true);
+  };
+
   const handleImportExcel = () => {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = ".xlsx,.xls";
-    input.onchange = (e: any) => {
+    input.onchange = async (e: any) => {
       const file = e.target.files[0];
-      if (file) {
-        alert("Excel import functionality will be implemented soon");
-        // TODO: Implement Excel import
+      if (!file) return;
+
+      try {
+        const data = await file.arrayBuffer();
+        const workbook = XLSX.read(data);
+        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+        // Map Excel data to device format
+        const devicesToImport = jsonData.map((row: any) => {
+          const roomNumber = (row.RoomNumber || row.roomNumber)?.toString();
+          let roomId = null;
+          if (roomNumber) {
+            const room = rooms.find((r) => r.roomNumber === roomNumber);
+            if (room) {
+              roomId = room.id;
+            } else {
+              console.warn(
+                `Room number "${roomNumber}" not found for device "${
+                  row.DeviceId || row.deviceId
+                }". Device will be imported without a room.`
+              );
+            }
+          }
+
+          return {
+            deviceId: (row.DeviceId || row.deviceId)?.toString(),
+            roomId: roomId, // Use resolved roomId
+            totalPorts: parseInt(row.TotalPorts || row.totalPorts, 10) || 6,
+            isActive: row.IsActive !== undefined ? row.IsActive : true,
+          };
+        });
+
+        if (devicesToImport.length === 0) {
+          showToastNotification("No valid data found in Excel file", "error");
+          return;
+        }
+
+        // Use bulk API
+        const result = await apiService.bulkCreateDevices(devicesToImport);
+
+        // Show appropriate toast based on results
+        if (result.created === 0) {
+          showToastNotification(
+            `Import failed. ${result.failed} device(s) could not be created.`,
+            "error"
+          );
+        } else if (result.failed > 0) {
+          showToastNotification(
+            `Partial import: ${result.created} created, ${result.failed} failed`,
+            "error"
+          );
+        } else {
+          showToastNotification(
+            `Successfully imported ${result.created} device(s)`,
+            "success"
+          );
+        }
+        fetchDevices();
+      } catch (error: any) {
+        console.error("Error importing Excel:", error);
+        showToastNotification(
+          error.message ||
+            "Failed to import Excel file. Please check the format.",
+          "error"
+        );
       }
     };
     input.click();
@@ -96,8 +181,10 @@ const DevicesDashboard: React.FC = () => {
 
       // Convert empty string to null for roomId (optional)
       const deviceData = {
-        ...formData,
+        deviceId: formData.deviceId,
         roomId: formData.roomId || null,
+        status: "ACTIVE", // Always ACTIVE for new devices
+        totalPorts: formData.totalPorts,
       };
 
       await apiService.createDevice(deviceData);
@@ -114,9 +201,9 @@ const DevicesDashboard: React.FC = () => {
     setFormData({
       deviceId: "",
       roomId: "",
-      status: "ACTIVE",
       totalPorts: 6,
     });
+    setPortError("");
   };
 
   const handleAssignRoom = async () => {
@@ -130,11 +217,11 @@ const DevicesDashboard: React.FC = () => {
       setAssignRoomData({ roomId: "" });
       setSelectedDevice(null);
       fetchDevices();
-      // Show success modal instead of alert
-      setSuccessMessage(
-        "Room assigned successfully! Port IDs have been updated."
+      // Show toast notification
+      showToastNotification(
+        "Room assigned successfully! Port IDs have been updated.",
+        "success"
       );
-      setShowSuccessModal(true);
     } catch (error: any) {
       console.error("Error assigning room:", error);
       setErrorMessage(error.message || "Failed to assign room");
@@ -166,19 +253,113 @@ const DevicesDashboard: React.FC = () => {
     }
   };
 
-  const getDeviceStatusColor = (status: string) => {
-    switch (status) {
-      case "ACTIVE":
-        return "bg-green-100 text-green-800";
-      case "INACTIVE":
-        return "bg-gray-100 text-gray-800";
-      case "MAINTENANCE":
-        return "bg-yellow-100 text-yellow-800";
-      case "RETIRED":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
+    } else {
+      setSortField(field);
+      setSortDirection("asc");
     }
+  };
+
+  const getSortedDevices = () => {
+    if (!sortField) return filteredDevices;
+
+    return [...filteredDevices].sort((a, b) => {
+      let aValue: any;
+      let bValue: any;
+
+      switch (sortField) {
+        case "deviceId":
+          aValue = a.deviceId;
+          bValue = b.deviceId;
+          break;
+        case "room":
+          aValue = a.room?.roomNumber || "";
+          bValue = b.room?.roomNumber || "";
+          break;
+        case "connection":
+          aValue = a.connectionStatus;
+          bValue = b.connectionStatus;
+          break;
+        case "ipAddress":
+          aValue = a.ipAddress || "";
+          bValue = b.ipAddress || "";
+          break;
+        case "activePorts":
+          aValue = a.ports?.filter((p: any) => p.isActive).length || 0;
+          bValue = b.ports?.filter((p: any) => p.isActive).length || 0;
+          break;
+        default:
+          return 0;
+      }
+
+      if (sortDirection === "asc") {
+        return aValue > bValue ? 1 : aValue < bValue ? -1 : 0;
+      } else {
+        return aValue < bValue ? 1 : aValue > bValue ? -1 : 0;
+      }
+    });
+  };
+
+  const handleExportExcel = () => {
+    // Export only displayed columns - no IDs or hidden data
+    const dataToExport = getSortedDevices().map((device) => ({
+      "Device ID": device.deviceId,
+      Room: device.room?.roomNumber || "N/A",
+      Station: device.room?.station?.name || "N/A",
+      Connection: device.connectionStatus,
+      "IP Address": device.ipAddress || "N/A",
+      "Active Ports": `${
+        device.ports?.filter((p: any) => p.isActive !== false).length || 0
+      }/${device.totalPorts || 6}`,
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Devices");
+    XLSX.writeFile(
+      workbook,
+      `devices_${new Date().toISOString().split("T")[0]}.xlsx`
+    );
+  };
+
+  const handleExportPDF = () => {
+    const headers = [
+      "Device ID",
+      "Room",
+      "Station",
+      "Connection",
+      "IP Address",
+      "Active Ports",
+    ];
+    const data = getSortedDevices().map((device) => [
+      device.deviceId,
+      device.room?.roomNumber || "N/A",
+      device.room?.station?.name || "N/A",
+      device.connectionStatus,
+      device.ipAddress || "N/A",
+      `${device.ports?.filter((p: any) => p.isActive !== false).length || 0}/${
+        device.totalPorts || 6
+      }`,
+    ]);
+    exportTableToPDF(
+      "Devices Management",
+      "Nurse Calling Devices",
+      headers,
+      data,
+      "Devices"
+    );
+  };
+
+  const SortIcon = ({ field }: { field: string }) => {
+    if (sortField !== field)
+      return <ArrowUpDown className="w-4 h-4 text-gray-400" />;
+    return sortDirection === "asc" ? (
+      <ArrowUp className="w-4 h-4 text-[#0D5A96]" />
+    ) : (
+      <ArrowDown className="w-4 h-4 text-[#0D5A96]" />
+    );
   };
 
   return (
@@ -201,6 +382,20 @@ const DevicesDashboard: React.FC = () => {
                 Add New Device
               </button>
               <button
+                onClick={handleExportExcel}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                Export Excel
+              </button>
+              <button
+                onClick={handleExportPDF}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                Export PDF
+              </button>
+              <button
                 onClick={handleImportExcel}
                 className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
               >
@@ -208,6 +403,14 @@ const DevicesDashboard: React.FC = () => {
                 Import Excel
               </button>
             </div>
+          </div>
+          <div className="flex justify-end mb-4">
+            <button
+              onClick={downloadDevicesTemplate}
+              className="text-sm text-[#0D5A96] hover:underline cursor-pointer"
+            >
+              Download Import Template
+            </button>
           </div>
 
           {/* Search Bar */}
@@ -238,20 +441,50 @@ const DevicesDashboard: React.FC = () => {
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Device ID
+                  <th
+                    onClick={() => handleSort("deviceId")}
+                    className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors"
+                  >
+                    <div className="flex items-center gap-1">
+                      Device ID
+                      <SortIcon field="deviceId" />
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Room
+                  <th
+                    onClick={() => handleSort("room")}
+                    className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors"
+                  >
+                    <div className="flex items-center gap-1">
+                      Room
+                      <SortIcon field="room" />
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Connection
+                  <th
+                    onClick={() => handleSort("connection")}
+                    className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors"
+                  >
+                    <div className="flex items-center gap-1">
+                      Connection
+                      <SortIcon field="connection" />
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    IP Address
+                  <th
+                    onClick={() => handleSort("ipAddress")}
+                    className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors"
+                  >
+                    <div className="flex items-center gap-1">
+                      IP Address
+                      <SortIcon field="ipAddress" />
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Active Ports
+                  <th
+                    onClick={() => handleSort("activePorts")}
+                    className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors"
+                  >
+                    <div className="flex items-center gap-1">
+                      Active Ports
+                      <SortIcon field="activePorts" />
+                    </div>
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Actions
@@ -259,7 +492,7 @@ const DevicesDashboard: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {filteredDevices.map((device) => (
+                {getSortedDevices().map((device) => (
                   <tr key={device.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center gap-2">
@@ -349,34 +582,19 @@ const DevicesDashboard: React.FC = () => {
       {/* Device Control Panel Modal */}
       {showControlPanel && selectedDevice && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-lg w-full max-w-4xl max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center">
               <h3 className="text-lg font-semibold text-gray-900">
                 Device Control: {selectedDevice.deviceId}
               </h3>
-              <button
-                onClick={() => {
+              <X
+                onClick={async () => {
                   setShowControlPanel(false);
                   setSelectedDevice(null);
-                  fetchDevices(); // Refresh devices after control panel closes
+                  fetchDevices();
                 }}
                 className="text-gray-400 hover:text-gray-600 cursor-pointer"
-                aria-label="Close"
-              >
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
+              />
             </div>
             <div className="p-6">
               <DeviceControlPanel
@@ -420,76 +638,79 @@ const DevicesDashboard: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
                   placeholder="e.g., NCSABCDE or D-201"
                 />
-                <p className="text-xs text-gray-500 mt-1">
-                  IMEI format (8-50 alphanumeric chars, e.g., NCSABCDE) or D-
-                  {"{Room Number}"} format (e.g., D-201)
-                </p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Select Room (Optional)
                 </label>
-                <select
+                <SearchableDropdown
+                  options={rooms.map((room) => ({
+                    value: room.id,
+                    label: `Room ${room.roomNumber} - ${
+                      room.station?.name || "N/A"
+                    }`,
+                    sublabel: `(${room.roomType})`,
+                  }))}
                   value={formData.roomId}
-                  onChange={(e) =>
-                    setFormData({ ...formData, roomId: e.target.value })
+                  onChange={(value) =>
+                    setFormData({ ...formData, roomId: value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                >
-                  <option value="">
-                    -- No Room Assignment (Assign Later) --
-                  </option>
-                  {rooms.map((room) => (
-                    <option key={room.id} value={room.id}>
-                      Room {room.roomNumber} - {room.station?.name || "N/A"} (
-                      {room.roomType})
-                    </option>
-                  ))}
-                </select>
+                  placeholder="-- No Room Assignment (Assign Later) --"
+                  allowClear
+                  emptyMessage="No rooms found"
+                />
                 <p className="text-xs text-gray-500 mt-1">
                   Device can be assigned to a room later via admin panel. Room
                   assignment will update port IDs automatically.
                 </p>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Status *
-                </label>
-                <select
-                  value={formData.status}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      status: e.target.value as any,
-                    })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                >
-                  <option value="ACTIVE">ACTIVE</option>
-                  <option value="INACTIVE">INACTIVE</option>
-                  <option value="MAINTENANCE">MAINTENANCE</option>
-                  <option value="RETIRED">RETIRED</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
                   Total Ports
                 </label>
                 <input
-                  type="number"
+                  type="text"
                   value={formData.totalPorts}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      totalPorts: parseInt(e.target.value, 10),
-                    })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                  min="1"
-                  max="10"
+                  onChange={(e) => {
+                    const val = e.target.value;
+
+                    // Allow empty string for editing
+                    if (val === "") {
+                      setFormData({ ...formData, totalPorts: 0 });
+                      setPortError("");
+                      return;
+                    }
+
+                    // Only allow numeric input
+                    if (!/^\d+$/.test(val)) {
+                      return;
+                    }
+
+                    const numVal = parseInt(val, 10);
+
+                    // Check if exceeds limit
+                    if (numVal > 6) {
+                      setPortError("Maximum 6 ports allowed");
+                      return;
+                    }
+
+                    // Valid input
+                    setFormData({ ...formData, totalPorts: numVal });
+                    setPortError("");
+                  }}
+                  className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-[#0D5A96] ${
+                    portError ? "border-red-500" : "border-gray-300"
+                  }`}
+                  placeholder="1-6"
                 />
-                <p className="text-xs text-gray-500 mt-1">
-                  Typically 6 ports per device
+                {portError && (
+                  <p className="mt-1 text-sm text-red-600 flex items-center gap-1">
+                    <AlertCircle className="w-4 h-4" />
+                    {portError}
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-gray-500">
+                  Maximum 6 ports allowed
                 </p>
               </div>
               <div className="flex justify-end gap-3 pt-4">
@@ -539,21 +760,20 @@ const DevicesDashboard: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Select Room
                 </label>
-                <select
+                <SearchableDropdown
+                  options={rooms.map((room) => ({
+                    value: room.id,
+                    label: `Room ${room.roomNumber} - ${
+                      room.station?.name || "N/A"
+                    }`,
+                    sublabel: `(${room.roomType})`,
+                  }))}
                   value={assignRoomData.roomId}
-                  onChange={(e) =>
-                    setAssignRoomData({ roomId: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                >
-                  <option value="">-- Unassign Room --</option>
-                  {rooms.map((room) => (
-                    <option key={room.id} value={room.id}>
-                      Room {room.roomNumber} - {room.station?.name || "N/A"} (
-                      {room.roomType})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(value) => setAssignRoomData({ roomId: value })}
+                  placeholder="-- Unassign Room --"
+                  allowClear
+                  emptyMessage="No rooms found"
+                />
                 <p className="text-xs text-gray-500 mt-1">
                   Assigning a room will automatically update all port IDs to use
                   room number format (B-{"{roomNumber}"} or T-{"{roomNumber}"})
@@ -609,32 +829,13 @@ const DevicesDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* Success Modal */}
-      {showSuccessModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold text-green-600">Success</h3>
-              <button
-                onClick={() => setShowSuccessModal(false)}
-                className="text-gray-400 hover:text-gray-600 cursor-pointer"
-                aria-label="Close"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-gray-600 mb-6">{successMessage}</p>
-            <div className="flex justify-end">
-              <button
-                onClick={() => setShowSuccessModal(false)}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors cursor-pointer"
-              >
-                OK
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Toast Notification */}
+      <Toast
+        message={toastMessage}
+        type={toastType}
+        isVisible={showToast}
+        onClose={() => setShowToast(false)}
+      />
     </div>
   );
 };

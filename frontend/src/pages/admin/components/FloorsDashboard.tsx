@@ -1,6 +1,18 @@
 import React, { useState, useEffect } from "react";
-import { Search, Edit, Trash2, Plus, Download, Upload, X } from "lucide-react";
+import {
+  Search,
+  Edit,
+  Trash2,
+  Plus,
+  Download,
+  Upload,
+  X,
+} from "lucide-react";
 import { apiService } from "../../../services/api";
+import * as XLSX from "xlsx";
+import { exportTableToPDF } from "../../../utils/pdfExport";
+import { downloadFloorsTemplate } from "../../../utils/excelTemplates";
+import Toast from "../../../components/Toast";
 
 interface Floor {
   id: string;
@@ -31,6 +43,11 @@ const FloorsDashboard: React.FC = () => {
     isActive: true,
   });
 
+  // Auto-dismissing toast notification
+  const [showToast, setShowToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState("");
+  const [toastType, setToastType] = useState<"success" | "error">("success");
+
   useEffect(() => {
     fetchFloors();
   }, []);
@@ -38,6 +55,18 @@ const FloorsDashboard: React.FC = () => {
   const showError = (message: string) => {
     setErrorMessage(message);
     setShowErrorModal(true);
+  };
+
+  const showToastNotification = (
+    message: string,
+    type: "success" | "error" = "success"
+  ) => {
+    setToastMessage(message);
+    setToastType(type);
+    setShowToast(true);
+    setTimeout(() => {
+      setShowToast(false);
+    }, 4000);
   };
 
   const fetchFloors = async () => {
@@ -120,12 +149,104 @@ const FloorsDashboard: React.FC = () => {
     });
   };
 
+  const handleExportExcel = () => {
+    // Export only displayed columns - no IDs or hidden data
+    const dataToExport = filteredFloors.map((floor) => ({
+      "Floor #": floor.floorNumber,
+      Name: floor.name || "-",
+      Stations: floor._count?.stations || 0,
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Floors");
+    XLSX.writeFile(
+      workbook,
+      `floors_${new Date().toISOString().split("T")[0]}.xlsx`
+    );
+  };
+
+  const handleExportPDF = () => {
+    const headers = ["Floor #", "Name", "Stations"];
+    const data = filteredFloors.map((floor) => [
+      floor.floorNumber.toString(),
+      floor.name || "-",
+      (floor._count?.stations || 0).toString(),
+    ]);
+    exportTableToPDF(
+      "Floors Management",
+      "Hospital Floors List",
+      headers,
+      data,
+      "Floors"
+    );
+  };
+
   const filteredFloors = floors.filter(
     (floor) =>
       (floor.name &&
         floor.name.toLowerCase().includes(searchQuery.toLowerCase())) ||
       floor.floorNumber.toString().includes(searchQuery)
   );
+
+  const handleImportExcel = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".xlsx,.xls";
+    input.onchange = async (e: any) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      try {
+        const data = await file.arrayBuffer();
+        const workbook = XLSX.read(data);
+        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+        // Map Excel data to floor format
+        const floorsToImport = jsonData.map((row: any) => ({
+          floorNumber: parseInt(row.FloorNumber || row.floorNumber, 10),
+          name: row.Name || row.name || "",
+          isActive: row.IsActive !== undefined ? row.IsActive : true,
+        }));
+
+        if (floorsToImport.length === 0) {
+          showToastNotification("No valid data found in Excel file", "error");
+          return;
+        }
+
+        // Use bulk API
+        const result = await apiService.bulkCreateFloors(floorsToImport);
+
+        // Show appropriate toast based on results
+        if (result.created === 0) {
+          showToastNotification(
+            `Import failed. ${result.failed} floor(s) could not be created.`,
+            "error"
+          );
+        } else if (result.failed > 0) {
+          showToastNotification(
+            `Partial import: ${result.created} created, ${result.failed} failed`,
+            "error"
+          );
+        } else {
+          showToastNotification(
+            `Successfully imported ${result.created} floor(s)`,
+            "success"
+          );
+        }
+        fetchFloors();
+      } catch (error: any) {
+        console.error("Error importing Excel:", error);
+        showToastNotification(
+          error.message ||
+            "Failed to import Excel file. Please check the format.",
+          "error"
+        );
+      }
+    };
+    input.click();
+  };
 
   return (
     <div className="space-y-6">
@@ -148,15 +269,36 @@ const FloorsDashboard: React.FC = () => {
               <Plus className="w-4 h-4" />
               Add New Floor
             </button>
-            <button className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer">
+            <button
+              onClick={handleExportExcel}
+              className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+            >
               <Download className="w-4 h-4" />
               Export Excel
             </button>
-            <button className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer">
+            <button
+              onClick={handleExportPDF}
+              className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              Export PDF
+            </button>
+            <button
+              onClick={handleImportExcel}
+              className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+            >
               <Upload className="w-4 h-4" />
               Import Excel
             </button>
           </div>
+        </div>
+        <div className="flex justify-end mb-4">
+          <button
+            onClick={downloadFloorsTemplate}
+            className="text-sm text-[#0D5A96] hover:underline cursor-pointer"
+          >
+            Download Import Template
+          </button>
         </div>
 
         {/* Search Bar */}
@@ -492,6 +634,14 @@ const FloorsDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Toast Notification */}
+      <Toast
+        message={toastMessage}
+        type={toastType}
+        isVisible={showToast}
+        onClose={() => setShowToast(false)}
+      />
     </div>
   );
 };
