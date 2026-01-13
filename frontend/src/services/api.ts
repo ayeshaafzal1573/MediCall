@@ -662,6 +662,52 @@ class ApiService {
       body: JSON.stringify({ users }),
     });
   }
+
+  async getLoginLogs(params?: {
+    startDate?: string;
+    endDate?: string;
+    userId?: string;
+  }): Promise<{
+    loginLogs: Array<{
+      id: string;
+      userId: string;
+      loginAt: string;
+      logoutAt: string | null;
+      sessionDuration: number | null;
+      ipAddress: string | null;
+      userAgent: string | null;
+      user: {
+        id: string;
+        name: string;
+        email: string;
+        role: string;
+      };
+    }>;
+  }> {
+    const queryParams = new URLSearchParams();
+    if (params?.startDate) queryParams.append("startDate", params.startDate);
+    if (params?.endDate) queryParams.append("endDate", params.endDate);
+    if (params?.userId) queryParams.append("userId", params.userId);
+
+    const queryString = queryParams.toString();
+    return this.request<{
+      loginLogs: Array<{
+        id: string;
+        userId: string;
+        loginAt: string;
+        logoutAt: string | null;
+        sessionDuration: number | null;
+        ipAddress: string | null;
+        userAgent: string | null;
+        user: {
+          id: string;
+          name: string;
+          email: string;
+          role: string;
+        };
+      }>;
+    }>(`/api/users/login-logs${queryString ? `?${queryString}` : ""}`);
+  }
 }
 
 export const apiService = new ApiService();

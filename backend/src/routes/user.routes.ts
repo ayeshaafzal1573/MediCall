@@ -123,4 +123,22 @@ export default async function userRoutes(fastify: FastifyInstance) {
     },
     UserController.delete
   );
+
+  // Get user login logs
+  fastify.get(
+    "/login-logs",
+    {
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: "Unauthorized" });
+          }
+        },
+        requireManager,
+      ],
+    },
+    UserController.getLoginLogs
+  );
 }

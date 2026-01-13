@@ -7,13 +7,12 @@ import {
   Download,
   Upload,
   X,
-  CheckCircle,
-  AlertCircle,
 } from "lucide-react";
 import { apiService } from "../../../services/api";
 import * as XLSX from "xlsx";
 import { exportTableToPDF } from "../../../utils/pdfExport";
 import { downloadFloorsTemplate } from "../../../utils/excelTemplates";
+import Toast from "../../../components/Toast";
 
 interface Floor {
   id: string;
@@ -637,22 +636,12 @@ const FloorsDashboard: React.FC = () => {
       )}
 
       {/* Toast Notification */}
-      {showToast && (
-        <div className="fixed top-4 right-4 z-50 animate-slide-in">
-          <div
-            className={`${
-              toastType === "success" ? "bg-green-600" : "bg-red-600"
-            } text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-3`}
-          >
-            {toastType === "success" ? (
-              <CheckCircle className="w-5 h-5" />
-            ) : (
-              <AlertCircle className="w-5 h-5" />
-            )}
-            <span className="font-medium">{toastMessage}</span>
-          </div>
-        </div>
-      )}
+      <Toast
+        message={toastMessage}
+        type={toastType}
+        isVisible={showToast}
+        onClose={() => setShowToast(false)}
+      />
     </div>
   );
 };

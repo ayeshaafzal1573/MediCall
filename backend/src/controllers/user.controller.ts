@@ -288,4 +288,40 @@ export class UserController {
 
     return { success: true };
   }
+
+  /**
+   * Get user login logs
+   */
+  static async getLoginLogs(request: FastifyRequest, reply: FastifyReply) {
+    const { startDate, endDate, userId } = request.query as any;
+
+    const where: any = {};
+
+    if (startDate) {
+      where.loginAt = { ...where.loginAt, gte: new Date(startDate) };
+    }
+    if (endDate) {
+      where.loginAt = { ...where.loginAt, lte: new Date(endDate) };
+    }
+    if (userId) {
+      where.userId = userId;
+    }
+
+    const loginLogs = await prisma.userLoginLog.findMany({
+      where,
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+          },
+        },
+      },
+      orderBy: { loginAt: "desc" },
+    });
+
+    return { loginLogs };
+  }
 }

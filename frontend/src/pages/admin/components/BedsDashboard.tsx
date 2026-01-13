@@ -5,6 +5,7 @@ import * as XLSX from "xlsx";
 import { exportTableToPDF } from "../../../utils/pdfExport";
 import { downloadBedsTemplate } from "../../../utils/excelTemplates";
 import SearchableDropdown from "../../../components/SearchableDropdown";
+import Toast from "../../../components/Toast";
 
 interface BedPort {
   id: string;
@@ -82,12 +83,18 @@ const BedsDashboard: React.FC = () => {
     setShowErrorModal(true);
   };
 
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
+  // Toast notification
+  const [showToast, setShowToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState("");
+  const [toastType, setToastType] = useState<"success" | "error">("success");
 
-  const showSuccess = (message: string) => {
-    setSuccessMessage(message);
-    setShowSuccessModal(true);
+  const showToastNotification = (
+    message: string,
+    type: "success" | "error" = "success"
+  ) => {
+    setToastMessage(message);
+    setToastType(type);
+    setShowToast(true);
   };
 
   const fetchBeds = async () => {
@@ -424,18 +431,22 @@ const BedsDashboard: React.FC = () => {
         });
 
         if (bedsToImport.length === 0) {
-          showError("No valid data found in Excel file");
+          showToastNotification("No valid data found in Excel file", "error");
           return;
         }
 
         await apiService.bulkCreateBeds(bedsToImport);
-        showSuccess(`Successfully imported ${bedsToImport.length} bed(s)`);
+        showToastNotification(
+          `Successfully imported ${bedsToImport.length} bed(s)`,
+          "success"
+        );
         fetchBeds();
       } catch (error: any) {
         console.error("Error importing Excel:", error);
-        showError(
+        showToastNotification(
           error.message ||
-            "Failed to import Excel file. Please check the format."
+            "Failed to import Excel file. Please check the format.",
+          "error"
         );
       }
     };
@@ -1109,25 +1120,13 @@ const BedsDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* Success Modal */}
-      {showSuccessModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h3 className="text-xl font-semibold mb-4 text-green-700">
-              Success
-            </h3>
-            <p className="text-gray-600 mb-6">{successMessage}</p>
-            <div className="flex justify-end">
-              <button
-                onClick={() => setShowSuccessModal(false)}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors cursor-pointer"
-              >
-                OK
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Toast Notification */}
+      <Toast
+        message={toastMessage}
+        type={toastType}
+        isVisible={showToast}
+        onClose={() => setShowToast(false)}
+      />
     </div>
   );
 };

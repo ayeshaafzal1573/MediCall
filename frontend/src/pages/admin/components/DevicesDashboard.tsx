@@ -21,6 +21,7 @@ import SearchableDropdown from "../../../components/SearchableDropdown";
 import * as XLSX from "xlsx";
 import { exportTableToPDF } from "../../../utils/pdfExport";
 import { downloadDevicesTemplate } from "../../../utils/excelTemplates";
+import Toast from "../../../components/Toast";
 
 const DevicesDashboard: React.FC = () => {
   const [devices, setDevices] = useState<Device[]>([]);
@@ -32,8 +33,10 @@ const DevicesDashboard: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
+  // Toast notification
+  const [showToast, setShowToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState("");
+  const [toastType, setToastType] = useState<"success" | "error">("success");
   const [showAssignRoomModal, setShowAssignRoomModal] = useState(false);
   const [assignRoomData, setAssignRoomData] = useState({
     roomId: "",
@@ -78,9 +81,13 @@ const DevicesDashboard: React.FC = () => {
     setShowErrorModal(true);
   };
 
-  const showSuccess = (message: string) => {
-    setSuccessMessage(message);
-    setShowSuccessModal(true);
+  const showToastNotification = (
+    message: string,
+    type: "success" | "error" = "success"
+  ) => {
+    setToastMessage(message);
+    setToastType(type);
+    setShowToast(true);
   };
 
   const handleImportExcel = () => {
@@ -123,20 +130,37 @@ const DevicesDashboard: React.FC = () => {
         });
 
         if (devicesToImport.length === 0) {
-          showError("No valid data found in Excel file");
+          showToastNotification("No valid data found in Excel file", "error");
           return;
         }
 
-        await apiService.bulkCreateDevices(devicesToImport);
-        showSuccess(
-          `Successfully imported ${devicesToImport.length} device(s)`
-        );
+        // Use bulk API
+        const result = await apiService.bulkCreateDevices(devicesToImport);
+
+        // Show appropriate toast based on results
+        if (result.created === 0) {
+          showToastNotification(
+            `Import failed. ${result.failed} device(s) could not be created.`,
+            "error"
+          );
+        } else if (result.failed > 0) {
+          showToastNotification(
+            `Partial import: ${result.created} created, ${result.failed} failed`,
+            "error"
+          );
+        } else {
+          showToastNotification(
+            `Successfully imported ${result.created} device(s)`,
+            "success"
+          );
+        }
         fetchDevices();
       } catch (error: any) {
         console.error("Error importing Excel:", error);
-        showError(
+        showToastNotification(
           error.message ||
-            "Failed to import Excel file. Please check the format."
+            "Failed to import Excel file. Please check the format.",
+          "error"
         );
       }
     };
@@ -193,11 +217,11 @@ const DevicesDashboard: React.FC = () => {
       setAssignRoomData({ roomId: "" });
       setSelectedDevice(null);
       fetchDevices();
-      // Show success modal instead of alert
-      setSuccessMessage(
-        "Room assigned successfully! Port IDs have been updated."
+      // Show toast notification
+      showToastNotification(
+        "Room assigned successfully! Port IDs have been updated.",
+        "success"
       );
-      setShowSuccessModal(true);
     } catch (error: any) {
       console.error("Error assigning room:", error);
       setErrorMessage(error.message || "Failed to assign room");
@@ -805,32 +829,13 @@ const DevicesDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* Success Modal */}
-      {showSuccessModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold text-green-600">Success</h3>
-              <button
-                onClick={() => setShowSuccessModal(false)}
-                className="text-gray-400 hover:text-gray-600 cursor-pointer"
-                aria-label="Close"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-gray-600 mb-6">{successMessage}</p>
-            <div className="flex justify-end">
-              <button
-                onClick={() => setShowSuccessModal(false)}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors cursor-pointer"
-              >
-                OK
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Toast Notification */}
+      <Toast
+        message={toastMessage}
+        type={toastType}
+        isVisible={showToast}
+        onClose={() => setShowToast(false)}
+      />
     </div>
   );
 };
