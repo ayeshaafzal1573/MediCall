@@ -7,12 +7,16 @@ import {
   Trash2,
   Download,
   X,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { apiService } from "../../../services/api";
 import * as XLSX from "xlsx";
 import { exportTableToPDF } from "../../../utils/pdfExport";
 import { downloadStationsTemplate } from "../../../utils/excelTemplates";
 import Toast from "../../../components/Toast";
+import { useTableSort } from "../../../hooks/useTableSort";
 
 interface Station {
   id: string;
@@ -227,7 +231,7 @@ const StationsDashboard: React.FC = () => {
 
   const handleExportExcel = () => {
     // Export only displayed columns - no IDs or hidden data
-    const dataToExport = filteredStations.map((station) => ({
+    const dataToExport = sortedData.map((station) => ({
       "Station Name": station.name,
       "Screen Name": station.screenName || "-",
       Floor: station.floor?.name
@@ -247,7 +251,7 @@ const StationsDashboard: React.FC = () => {
 
   const handleExportPDF = () => {
     const headers = ["Station Name", "Screen Name", "Floor", "Rooms"];
-    const data = filteredStations.map((station) => [
+    const data = sortedData.map((station) => [
       station.name,
       station.screenName || "-",
       station.floor?.name
@@ -270,6 +274,20 @@ const StationsDashboard: React.FC = () => {
       station.screenName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       station.floor?.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  // Add sorting support
+  type SortableStation = Station & {
+    floorName: string;
+    roomCount: number;
+  };
+  
+  const sortableStations: SortableStation[] = filteredStations.map(station => ({
+    ...station,
+    floorName: station.floor?.name || '',
+    roomCount: station._count?.rooms || 0,
+  }));
+
+  const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } = useTableSort<SortableStation>(sortableStations);
 
   return (
     <div className="space-y-6">
@@ -347,17 +365,41 @@ const StationsDashboard: React.FC = () => {
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Station Name
+                  <th 
+                    onClick={() => handleSort('name')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('name')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Station Name
+                      {getSortIcon('name') && <span className="text-gray-400">{getSortIcon('name')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Screen Name
+                  <th 
+                    onClick={() => handleSort('screenName')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('screenName')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Screen Name
+                      {getSortIcon('screenName') && <span className="text-gray-400">{getSortIcon('screenName')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Floor
+                  <th 
+                    onClick={() => handleSort('floorName')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('floorName')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Floor
+                      {getSortIcon('floorName') && <span className="text-gray-400">{getSortIcon('floorName')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Rooms
+                  <th 
+                    onClick={() => handleSort('roomCount')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('roomCount')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Rooms
+                      {getSortIcon('roomCount') && <span className="text-gray-400">{getSortIcon('roomCount')}</span>}
+                    </div>
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Actions
@@ -365,7 +407,7 @@ const StationsDashboard: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {filteredStations.map((station) => (
+                {sortedData.map((station) => (
                   <tr key={station.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm font-medium text-gray-900">
@@ -414,7 +456,7 @@ const StationsDashboard: React.FC = () => {
               </tbody>
             </table>
 
-            {filteredStations.length === 0 && (
+            {sortedData.length === 0 && (
               <div className="p-12 text-center text-gray-500">
                 No stations found matching your search.
               </div>

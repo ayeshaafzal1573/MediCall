@@ -268,21 +268,20 @@ class DatabaseManager:
         is_call_active: bool,
         last_state_change: datetime
     ):
-        """Update device port state"""
+        """Update device port state - only updates portType and updatedAt since port state is tracked via CallEvent"""
         conn = self.get_connection()
         try:
             with conn.cursor() as cur:
+                # Only update portType and updatedAt - port state (isCallActive, relayActivated, lastStateChange) 
+                # is tracked through CallEvent table, not directly on device_ports
                 cur.execute(
                     """
                     UPDATE device_ports
                     SET "portType" = %s,
-                        "isCallActive" = %s,
-                        "relayActivated" = %s,
-                        "lastStateChange" = %s,
                         "updatedAt" = NOW()
                     WHERE id = %s
                     """,
-                    (port_type, is_call_active, is_call_active, last_state_change, port_db_id)
+                    (port_type, port_db_id)
                 )
                 conn.commit()
         except Exception as e:

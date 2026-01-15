@@ -8,6 +8,9 @@ import {
   Download,
   X,
   Settings,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { apiService } from "../../../services/api";
 import * as XLSX from "xlsx";
@@ -15,6 +18,7 @@ import { exportTableToPDF } from "../../../utils/pdfExport";
 import { downloadRoomsTemplate } from "../../../utils/excelTemplates";
 import SearchableDropdown from "../../../components/SearchableDropdown";
 import Toast from "../../../components/Toast";
+import { useTableSort } from "../../../hooks/useTableSort";
 
 interface RoomType {
   id: string;
@@ -338,7 +342,7 @@ const RoomsDashboard: React.FC = () => {
 
   const handleExportExcel = () => {
     // Export only displayed columns - no IDs or hidden data
-    const dataToExport = filteredRooms.map((room) => ({
+    const dataToExport = sortedData.map((room) => ({
       "Room Number": room.roomNumber,
       "Display Name": room.displayName || "-",
       Type: room.roomType?.name || "-",
@@ -365,7 +369,7 @@ const RoomsDashboard: React.FC = () => {
       "Floor",
       "Devices",
     ];
-    const data = filteredRooms.map((room) => [
+    const data = sortedData.map((room) => [
       room.roomNumber,
       room.displayName || "-",
       room.roomType?.name || "-",
@@ -394,6 +398,24 @@ const RoomsDashboard: React.FC = () => {
   const hasAnyPorts = filteredRooms.some(
     (room) => (room.ports?.length || 0) > 0
   );
+
+  // Add sorting support
+  type SortableRoom = Room & {
+    roomTypeName: string;
+    stationName: string;
+    deviceCount: number;
+    activePortsCount: number;
+  };
+  
+  const sortableRooms: SortableRoom[] = filteredRooms.map(room => ({
+    ...room,
+    roomTypeName: room.roomType?.name || '',
+    stationName: room.station?.name || '',
+    deviceCount: room.devices?.length || 0,
+    activePortsCount: room.ports?.filter((p: any) => p.isActive !== false).length || 0,
+  }));
+
+  const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } = useTableSort<SortableRoom>(sortableRooms);
 
   return (
     <div className="space-y-6">
@@ -471,24 +493,60 @@ const RoomsDashboard: React.FC = () => {
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Room Number
+                  <th 
+                    onClick={() => handleSort('roomNumber')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('roomNumber')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Room Number
+                      {getSortIcon('roomNumber') && <span className="text-gray-400">{getSortIcon('roomNumber')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Display Name
+                  <th 
+                    onClick={() => handleSort('displayName')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('displayName')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Display Name
+                      {getSortIcon('displayName') && <span className="text-gray-400">{getSortIcon('displayName')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Type
+                  <th 
+                    onClick={() => handleSort('roomTypeName')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('roomTypeName')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Type
+                      {getSortIcon('roomTypeName') && <span className="text-gray-400">{getSortIcon('roomTypeName')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Station
+                  <th 
+                    onClick={() => handleSort('stationName')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('stationName')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Station
+                      {getSortIcon('stationName') && <span className="text-gray-400">{getSortIcon('stationName')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Devices
+                  <th 
+                    onClick={() => handleSort('deviceCount')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('deviceCount')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Devices
+                      {getSortIcon('deviceCount') && <span className="text-gray-400">{getSortIcon('deviceCount')}</span>}
+                    </div>
                   </th>
                   {hasAnyPorts && (
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Active Ports
+                    <th 
+                      onClick={() => handleSort('activePortsCount')}
+                      className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('activePortsCount')}`}
+                    >
+                      <div className="flex items-center gap-1">
+                        Active Ports
+                        {getSortIcon('activePortsCount') && <span className="text-gray-400">{getSortIcon('activePortsCount')}</span>}
+                      </div>
                     </th>
                   )}
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -497,7 +555,7 @@ const RoomsDashboard: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {filteredRooms.map((room) => (
+                {sortedData.map((room) => (
                   <tr key={room.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm font-medium text-gray-900">
@@ -584,7 +642,7 @@ const RoomsDashboard: React.FC = () => {
               </tbody>
             </table>
 
-            {filteredRooms.length === 0 && (
+            {sortedData.length === 0 && (
               <div className="p-12 text-center text-gray-500">
                 No rooms found matching your search.
               </div>

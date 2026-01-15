@@ -8,7 +8,7 @@ export class AuthController {
    * Login user
    */
   static async login(request: FastifyRequest, reply: FastifyReply) {
-    const { email, password } = request.body as { email: string; password: string };
+    const { email, password, clientIp } = request.body as { email: string; password: string; clientIp?: string };
 
     // Find user
     const user = await prisma.user.findUnique({
@@ -46,6 +46,58 @@ export class AuthController {
       role: user.role,
       name: user.name,
     });
+
+    // Get IP address and user agent from request
+    // Priority: client-provided IP > x-forwarded-for > x-real-ip > cf-connecting-ip > request.ip > socket.remoteAddress
+    let ipAddress: string | null = null;
+    
+    // First, try to use client-provided IP (public IP from frontend)
+    if (clientIp && clientIp.trim() !== '') {
+      ipAddress = clientIp.trim();
+      console.log(`[LOGIN] Using client-provided IP: ${ipAddress}`);
+    } else {
+      // Extract from headers (prioritize proxy headers)
+      const forwardedFor = (request.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim();
+      const realIp = request.headers['x-real-ip'] as string;
+      const cfConnectingIp = request.headers['cf-connecting-ip'] as string; // Cloudflare
+      const socketIp = request.socket.remoteAddress;
+      
+      ipAddress = forwardedFor || 
+                  realIp || 
+                  cfConnectingIp || 
+                  request.ip || 
+                  socketIp || 
+                  null;
+      
+      // Clean up IPv6-mapped IPv4 addresses (::ffff:127.0.0.1 -> 127.0.0.1)
+      if (ipAddress && ipAddress.startsWith('::ffff:')) {
+        ipAddress = ipAddress.substring(7);
+      }
+      
+      // For development: store localhost IPs, but log them
+      // For production: these should be real IPs from proxy headers
+      if (ipAddress) {
+        console.log(`[LOGIN] Extracted IP from headers: ${ipAddress}`);
+      }
+    }
+    
+    const userAgent = (request.headers['user-agent'] as string) || null;
+
+    // Create login log entry
+    try {
+      const loginLog = await prisma.userLoginLog.create({
+        data: {
+          userId: user.id,
+          loginAt: new Date(),
+          ipAddress: ipAddress?.substring(0, 50) || null, // Limit to 50 chars
+          userAgent: userAgent?.substring(0, 500) || null, // Limit to 500 chars
+        },
+      });
+      console.log(`[LOGIN] Created login log for user ${user.id}, IP: ${loginLog.ipAddress || 'N/A'}`);
+    } catch (error) {
+      // Log error but don't fail login
+      console.error('Error creating login log:', error);
+    }
 
     // Get accessible stations for SHIFT_INCHARGE
     const stations = user.role === 'SHIFT_INCHARGE'
@@ -108,6 +160,56 @@ export class AuthController {
   static async verify(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as any).user;
     return { user };
+  }
+
+  /**
+   * Logout user - updates login log with logout time and session duration
+   */
+  static async logout(request: FastifyRequest, reply: FastifyReply) {
+    const user = (request as any).user;
+    
+    if (!user) {
+      return reply.code(401).send({ error: 'Unauthorized' });
+    }
+
+    try {
+      // Find the most recent login log entry for this user that hasn't been logged out
+      const loginLog = await prisma.userLoginLog.findFirst({
+        where: {
+          userId: user.id,
+          logoutAt: null, // Only update entries that haven't been logged out
+        },
+        orderBy: {
+          loginAt: 'desc',
+        },
+      });
+
+      if (loginLog) {
+        const logoutAt = new Date();
+        const sessionDuration = Math.floor(
+          (logoutAt.getTime() - loginLog.loginAt.getTime()) / 1000
+        );
+
+        // Update login log with logout time and session duration
+        const updated = await prisma.userLoginLog.update({
+          where: { id: loginLog.id },
+          data: {
+            logoutAt,
+            sessionDuration,
+          },
+        });
+        
+        console.log(`[LOGOUT] Updated login log for user ${user.id}, loginLogId: ${loginLog.id}, session duration: ${sessionDuration}s, logoutAt: ${updated.logoutAt}`);
+      } else {
+        console.warn(`[LOGOUT] No active login log found for user ${user.id}`);
+      }
+
+      return { success: true, message: 'Logged out successfully' };
+    } catch (error) {
+      console.error('[LOGOUT] Error updating logout log:', error);
+      // Don't fail logout even if logging fails
+      return { success: true, message: 'Logged out successfully' };
+    }
   }
 }
 

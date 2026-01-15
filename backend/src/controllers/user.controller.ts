@@ -298,10 +298,20 @@ export class UserController {
     const where: any = {};
 
     if (startDate) {
-      where.loginAt = { ...where.loginAt, gte: new Date(startDate) };
+      // Parse start date - if it's just a date string, set to start of day
+      const start = new Date(startDate);
+      if (startDate.length === 10) { // Format: YYYY-MM-DD
+        start.setHours(0, 0, 0, 0);
+      }
+      where.loginAt = { ...where.loginAt, gte: start };
     }
     if (endDate) {
-      where.loginAt = { ...where.loginAt, lte: new Date(endDate) };
+      // Parse end date - if it's just a date string, set to end of day (23:59:59.999)
+      const end = new Date(endDate);
+      if (endDate.length === 10) { // Format: YYYY-MM-DD
+        end.setHours(23, 59, 59, 999);
+      }
+      where.loginAt = { ...where.loginAt, lte: end };
     }
     if (userId) {
       where.userId = userId;

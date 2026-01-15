@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from "react";
-import { Download, Search, FileText, Calendar } from "lucide-react";
+import { Download, Search, FileText, Calendar, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { apiService } from "../../../services/api";
 import * as XLSX from "xlsx";
 import { exportTableToPDF } from "../../../utils/pdfExport";
 import Toast from "../../../components/Toast";
+import { useTableSort } from "../../../hooks/useTableSort";
 
 interface LoginLog {
   id: string;
@@ -27,9 +28,39 @@ const ReportingDashboard: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [timePeriod, setTimePeriod] = useState<"24h" | "7d" | "30d" | "custom">("24h");
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState<"success" | "error">("success");
+
+  // Update dates when time period changes
+  useEffect(() => {
+    if (timePeriod !== "custom") {
+      const now = new Date();
+      const end = new Date(now);
+      end.setHours(23, 59, 59, 999); // End of today
+      
+      let start = new Date(now);
+      
+      switch (timePeriod) {
+        case "24h":
+          // Subtract 24 hours in milliseconds
+          start = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+          break;
+        case "7d":
+          start.setDate(now.getDate() - 7);
+          start.setHours(0, 0, 0, 0);
+          break;
+        case "30d":
+          start.setDate(now.getDate() - 30);
+          start.setHours(0, 0, 0, 0);
+          break;
+      }
+      
+      setStartDate(start.toISOString().split("T")[0]);
+      setEndDate(end.toISOString().split("T")[0]);
+    }
+  }, [timePeriod]);
 
   useEffect(() => {
     fetchLoginLogs();
@@ -42,10 +73,11 @@ const ReportingDashboard: React.FC = () => {
       if (startDate) params.startDate = startDate;
       if (endDate) params.endDate = endDate;
       const response = await apiService.getLoginLogs(params);
-      setLoginLogs(response.loginLogs);
+      setLoginLogs(response.loginLogs || []);
     } catch (error) {
       console.error("Error fetching login logs:", error);
       showToastNotification("Failed to fetch login logs", "error");
+      setLoginLogs([]);
     } finally {
       setLoading(false);
     }
@@ -95,6 +127,22 @@ const ReportingDashboard: React.FC = () => {
         log.ipAddress.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
+  // Add sorting support - create a sortable data structure
+  type SortableLog = LoginLog & {
+    userName: string;
+    userEmail: string;
+    userRole: string;
+  };
+  
+  const sortableLogs: SortableLog[] = filteredLogs.map(log => ({
+    ...log,
+    userName: log.user.name,
+    userEmail: log.user.email,
+    userRole: log.user.role,
+  }));
+
+  const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } = useTableSort<SortableLog>(sortableLogs);
+
   const handleExportExcel = () => {
     const dataToExport = filteredLogs.map((log) => ({
       User: log.user.name,
@@ -104,7 +152,6 @@ const ReportingDashboard: React.FC = () => {
       "Logout Time": formatDateTime(log.logoutAt),
       "Session Duration": formatDuration(log.sessionDuration),
       "IP Address": log.ipAddress || "N/A",
-      Status: log.logoutAt ? "Logged Out" : "Active",
     }));
 
     const worksheet = XLSX.utils.json_to_sheet(dataToExport);
@@ -126,9 +173,8 @@ const ReportingDashboard: React.FC = () => {
       "Logout Time",
       "Duration",
       "IP Address",
-      "Status",
     ];
-    const data = filteredLogs.map((log) => [
+    const data = sortedData.map((log) => [
       log.user.name,
       log.user.email,
       log.user.role.replace(/_/g, " "),
@@ -136,7 +182,6 @@ const ReportingDashboard: React.FC = () => {
       formatDateTime(log.logoutAt),
       formatDuration(log.sessionDuration),
       log.ipAddress || "N/A",
-      log.logoutAt ? "Logged Out" : "Active",
     ]);
 
     exportTableToPDF(
@@ -153,6 +198,27 @@ const ReportingDashboard: React.FC = () => {
     setStartDate("");
     setEndDate("");
     setSearchQuery("");
+    setTimePeriod("24h");
+  };
+
+  const handleTimePeriodChange = (period: "24h" | "7d" | "30d" | "custom") => {
+    setTimePeriod(period);
+    if (period === "custom") {
+      // Don't auto-update dates when custom is selected
+      return;
+    }
+  };
+
+  const handleDateChange = (type: "start" | "end", value: string) => {
+    if (type === "start") {
+      setStartDate(value);
+    } else {
+      setEndDate(value);
+    }
+    // If dates are manually changed, switch to custom mode
+    if (timePeriod !== "custom") {
+      setTimePeriod("custom");
+    }
   };
 
   return (
@@ -186,40 +252,58 @@ const ReportingDashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* Date Filters */}
+          {/* Time Period Dropdown and Date Filters */}
           <div className="flex justify-start items-end gap-4 mb-4 flex-wrap">
-            <div className="w-auto">
+            <div className="w-[140px]">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Time Period
+              </label>
+              <select
+                value={timePeriod}
+                onChange={(e) => handleTimePeriodChange(e.target.value as "24h" | "7d" | "30d" | "custom")}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent bg-white text-sm cursor-pointer hover:border-gray-400 transition-colors"
+              >
+                <option value="24h">Last 24 hrs</option>
+                <option value="7d">Last 7d</option>
+                <option value="30d">Last 30d</option>
+                <option value="custom">Custom Range</option>
+              </select>
+            </div>
+            <div className="w-[180px]">
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Start Date
               </label>
               <div className="relative">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                 <input
                   type="date"
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-auto min-w-[180px] pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent"
+                  onChange={(e) => handleDateChange("start", e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent cursor-pointer hover:border-gray-400 transition-colors"
                 />
               </div>
             </div>
-            <div className="w-auto">
+            <div className="w-[180px]">
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 End Date
               </label>
               <div className="relative">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                 <input
                   type="date"
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="w-auto min-w-[180px] pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent"
+                  onChange={(e) => handleDateChange("end", e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent cursor-pointer hover:border-gray-400 transition-colors"
                 />
               </div>
             </div>
-            <div className="w-auto">
+            <div className="w-[140px]">
+              <label className="block text-sm font-medium text-gray-700 mb-1 opacity-0 pointer-events-none">
+                Clear Filters
+              </label>
               <button
                 onClick={clearFilters}
-                className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer text-sm whitespace-nowrap"
+                className="w-full px-3 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer text-sm font-medium hover:border-gray-400"
               >
                 Clear Filters
               </button>
@@ -228,13 +312,13 @@ const ReportingDashboard: React.FC = () => {
 
           {/* Search Bar */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
             <input
               type="text"
               placeholder="Search by name, email, role, or IP address..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent"
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent cursor-text hover:border-gray-400 transition-colors"
             />
           </div>
         </div>
@@ -249,34 +333,73 @@ const ReportingDashboard: React.FC = () => {
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    User
+                  <th 
+                    onClick={() => handleSort('userName')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('userName')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      User
+                      {getSortIcon('userName') && <span className="text-gray-400">{getSortIcon('userName')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Email
+                  <th 
+                    onClick={() => handleSort('userEmail')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('userEmail')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Email
+                      {getSortIcon('userEmail') && <span className="text-gray-400">{getSortIcon('userEmail')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Role
+                  <th 
+                    onClick={() => handleSort('userRole')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('userRole')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Role
+                      {getSortIcon('userRole') && <span className="text-gray-400">{getSortIcon('userRole')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Login Time
+                  <th 
+                    onClick={() => handleSort('loginAt')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('loginAt')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Login Time
+                      {getSortIcon('loginAt') && <span className="text-gray-400">{getSortIcon('loginAt')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Logout Time
+                  <th 
+                    onClick={() => handleSort('logoutAt')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('logoutAt')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Logout Time
+                      {getSortIcon('logoutAt') && <span className="text-gray-400">{getSortIcon('logoutAt')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Duration
+                  <th 
+                    onClick={() => handleSort('sessionDuration')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('sessionDuration')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Duration
+                      {getSortIcon('sessionDuration') && <span className="text-gray-400">{getSortIcon('sessionDuration')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    IP Address
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Status
+                  <th 
+                    onClick={() => handleSort('ipAddress')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('ipAddress')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      IP Address
+                      {getSortIcon('ipAddress') && <span className="text-gray-400">{getSortIcon('ipAddress')}</span>}
+                    </div>
                   </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {filteredLogs.map((log) => (
+                {sortedData.map((log) => (
                   <tr key={log.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                       {log.user.name}
@@ -310,23 +433,12 @@ const ReportingDashboard: React.FC = () => {
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {log.ipAddress || "N/A"}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span
-                        className={`px-2 py-1 text-xs font-medium rounded-full ${
-                          log.logoutAt
-                            ? "bg-gray-100 text-gray-800"
-                            : "bg-green-100 text-green-800"
-                        }`}
-                      >
-                        {log.logoutAt ? "Logged Out" : "Active"}
-                      </span>
-                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
 
-            {filteredLogs.length === 0 && (
+            {sortedData.length === 0 && (
               <div className="p-12 text-center text-gray-500">
                 No login logs found matching your search.
               </div>

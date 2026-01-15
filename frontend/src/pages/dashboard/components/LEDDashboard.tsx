@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Maximize2, X, Clock, Activity, CheckCircle, Bell } from "lucide-react";
+import { Clock, Activity, CheckCircle, Bell } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
 import { websocketService } from "../../../services/websocket";
@@ -8,12 +9,13 @@ import type { CallEvent, WebSocketMessage } from "../../../types";
 
 const LEDDashboard: React.FC = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<string>("");
   const [activeCalls, setActiveCalls] = useState<CallEvent[]>([]);
   const [allCalls, setAllCalls] = useState<CallEvent[]>([]); // Track all calls across all wards
   const [resolvedToday, setResolvedToday] = useState<number>(0);
   const [completionRate, setCompletionRate] = useState<number>(0);
-  const [isFullScreen, setIsFullScreen] = useState(false);
+  const [isFullScreen, setIsFullScreen] = useState(true); // Always full screen by default
   const [currentTime, setCurrentTime] = useState(new Date());
   const [loading, setLoading] = useState(true);
   const [callMap, setCallMap] = useState<Map<string, CallEvent>>(new Map());
@@ -25,6 +27,10 @@ const LEDDashboard: React.FC = () => {
       floor?: { floorNumber: string };
     }>
   >([]);
+  const [ledConfig, setLedConfig] = useState<{
+    greenThreshold: number;
+    orangeThreshold: number;
+  }>({ greenThreshold: 5, orangeThreshold: 10 });
 
   // Update current time every second
   useEffect(() => {
@@ -32,6 +38,49 @@ const LEDDashboard: React.FC = () => {
       setCurrentTime(new Date());
     }, 1000);
     return () => clearInterval(timer);
+  }, []);
+
+  // Keyboard shortcut: Ctrl+S to exit full screen (navigate to overview)
+  useEffect(() => {
+    const handleKeyPress = (event: KeyboardEvent): void => {
+      // Check if input/textarea is focused to avoid conflicts
+      const target = event.target as HTMLElement;
+      if (
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.isContentEditable
+      ) {
+        return;
+      }
+
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        navigate("/dashboard/overview");
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyPress);
+    return () => {
+      document.removeEventListener("keydown", handleKeyPress);
+    };
+  }, [navigate]);
+
+  // Fetch LED Indicator Config
+  useEffect(() => {
+    const fetchLEDConfig = async () => {
+      try {
+        const response = await apiService.getActiveLEDIndicatorConfig();
+        if (response.config) {
+          setLedConfig({
+            greenThreshold: response.config.greenThreshold || 5,
+            orangeThreshold: response.config.orangeThreshold || 10,
+          });
+        }
+      } catch (error) {
+        console.error("Error fetching LED indicator config:", error);
+      }
+    };
+    fetchLEDConfig();
   }, []);
 
   // Fetch stations and set default tab
@@ -160,7 +209,7 @@ const LEDDashboard: React.FC = () => {
     return () => clearInterval(interval);
   }, [activeTab, user]);
 
-  // WebSocket real-time updates for call events
+  // WebSocket real-time updates for call events and KPI stats
   useEffect(() => {
     if (!activeTab) return;
 
@@ -192,64 +241,101 @@ const LEDDashboard: React.FC = () => {
           return newMap;
         });
 
-        // Also refresh allCalls for tab counts
-        const allFilters: any = { status: "PENDING" };
-        if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
-          allFilters.stationId = user.stationAssignments[0].stationId;
-        }
-        apiService
-          .getEvents(allFilters)
-          .then((response) => {
-            const calls = response.events.filter(
+        // Refresh stats and all calls immediately (no delay for real-time updates)
+        Promise.all([
+          // Fetch stats for KPI cards
+          (async () => {
+            const filters: any = {};
+            if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+              filters.stationId = user.stationAssignments[0].stationId;
+            }
+            return await apiService.getOverview(filters);
+          })(),
+          // Fetch all calls for tab counts
+          (async () => {
+            const allFilters: any = { status: "PENDING" };
+            if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+              allFilters.stationId = user.stationAssignments[0].stationId;
+            }
+            const response = await apiService.getEvents(allFilters);
+            return response.events.filter(
               (event) =>
                 event.eventType === "CALL" &&
                 (event.status === "PENDING" || event.status === "IN_PROGRESS")
             );
-            setAllCalls(calls);
+          })(),
+        ])
+          .then(([statsResponse, allCallsList]) => {
+            setResolvedToday(
+              statsResponse.stats.totalCallsToday - statsResponse.stats.activeCalls
+            );
+            setCompletionRate(statsResponse.stats.completionRate);
+            setAllCalls(allCallsList);
           })
           .catch(console.error);
       } else {
-        // New call - fetch full call details
-        setTimeout(() => {
-          const filters: any = { status: "PENDING" };
-          if (activeTab) filters.stationId = activeTab;
-          if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
-            filters.stationId = user.stationAssignments[0].stationId;
-          }
-          apiService
-            .getEvents(filters)
-            .then((response) => {
-              const calls = response.events.filter(
-                (event) =>
-                  event.eventType === "CALL" &&
-                  (event.status === "PENDING" || event.status === "IN_PROGRESS")
-              );
-              const newMap = new Map<string, CallEvent>();
+        // New call - fetch full call details immediately for real-time update
+        // Use Promise.all to fetch all data in parallel for faster updates
+        Promise.all([
+          // Fetch active calls for the selected station
+          (async () => {
+            const filters: any = { status: "PENDING" };
+            if (activeTab) filters.stationId = activeTab;
+            if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+              filters.stationId = user.stationAssignments[0].stationId;
+            }
+            const response = await apiService.getEvents(filters);
+            return response.events.filter(
+              (event) =>
+                event.eventType === "CALL" &&
+                (event.status === "PENDING" || event.status === "IN_PROGRESS")
+            );
+          })(),
+          // Fetch stats for KPI cards
+          (async () => {
+            const statsFilters: any = {};
+            if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+              statsFilters.stationId = user.stationAssignments[0].stationId;
+            }
+            return await apiService.getOverview(statsFilters);
+          })(),
+          // Fetch all calls for tab counts
+          (async () => {
+            const allFilters: any = { status: "PENDING" };
+            if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+              allFilters.stationId = user.stationAssignments[0].stationId;
+            }
+            const response = await apiService.getEvents(allFilters);
+            return response.events.filter(
+              (event) =>
+                event.eventType === "CALL" &&
+                (event.status === "PENDING" || event.status === "IN_PROGRESS")
+            );
+          })(),
+        ])
+          .then(([calls, statsResponse, allCallsList]) => {
+            // Update call map immediately for real-time display
+            setCallMap((prevMap) => {
+              const newMap = new Map(prevMap);
               calls.forEach((call) => {
                 newMap.set(call.id, call);
               });
-              setCallMap(newMap);
-              setActiveCalls(calls);
-            })
-            .catch(console.error);
+              return newMap;
+            });
+            setActiveCalls(calls);
 
-          // Also refresh allCalls for tab counts
-          const allFilters: any = { status: "PENDING" };
-          if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
-            allFilters.stationId = user.stationAssignments[0].stationId;
-          }
-          apiService
-            .getEvents(allFilters)
-            .then((response) => {
-              const calls = response.events.filter(
-                (event) =>
-                  event.eventType === "CALL" &&
-                  (event.status === "PENDING" || event.status === "IN_PROGRESS")
-              );
-              setAllCalls(calls);
-            })
-            .catch(console.error);
-        }, 500);
+            // Update stats for KPI cards
+            setResolvedToday(
+              statsResponse.stats.totalCallsToday - statsResponse.stats.activeCalls
+            );
+            setCompletionRate(statsResponse.stats.completionRate);
+
+            // Update all calls for tab counts
+            setAllCalls(allCallsList);
+          })
+          .catch((error) => {
+            console.error("Error fetching new call:", error);
+          });
       }
     };
 
@@ -310,7 +396,7 @@ const LEDDashboard: React.FC = () => {
     }
   }, []);
 
-  // Format device display
+  // Format device display - simplified
   const formatDeviceDisplay = useCallback((call: CallEvent) => {
     const portId = call.port?.portId || call.portId || "";
     // Get room number from call.room or nested call.port.device.room
@@ -318,17 +404,33 @@ const LEDDashboard: React.FC = () => {
       call.room?.roomNumber ||
       (call as any).port?.device?.room?.roomNumber ||
       "";
-    const portType = call.port?.portType === "TOILET" ? "Toilet" : "Bed";
-    const roomType =
-      call.room?.roomType ||
-      (call as any).port?.device?.room?.roomType ||
-      "Room";
+    const portType = call.port?.portType === "TOILET" ? "T" : "B";
+    // Get shortName from roomType and map to short terms
+    const roomType = call.room?.roomType || (call as any).port?.device?.room?.roomType;
+    let shortName = "RM";
+    
+    if (roomType) {
+      const code = (roomType as any)?.code || "";
+      const existingShortName = (roomType as any)?.shortName || "";
+      
+      // Map to short terms: PR, GW, SP
+      if (code === "PRIVATE_ROOM" || existingShortName.toLowerCase().includes("pvt") || existingShortName.toLowerCase().includes("private")) {
+        shortName = "PR";
+      } else if (code === "GENERAL_WARD" || existingShortName.toLowerCase().includes("general") || existingShortName.toLowerCase().includes("gw")) {
+        shortName = "GW";
+      } else if (code.includes("SEMI_PRIVATE") || existingShortName.toLowerCase().includes("semi") || existingShortName.toLowerCase().includes("s-pvt")) {
+        shortName = "SP";
+      } else if (existingShortName) {
+        // Use existing shortName if it's already short
+        shortName = existingShortName.length <= 3 ? existingShortName : "RM";
+      }
+    }
+    
     return {
-      fullDisplay: `${portId}-${roomNumber}`,
-      devicePart: portId,
-      roomPart: roomNumber,
+      portId,
+      roomNumber,
       portType,
-      roomType,
+      shortName,
     };
   }, []);
 
@@ -349,8 +451,8 @@ const LEDDashboard: React.FC = () => {
     [currentTime]
   );
 
-  // Get priority color based on duration (< 1min green, 1-5min yellow, > 5min red)
-  // BUT: Toilet calls ALWAYS show red indicator (HIGH PRIORITY)
+  // Get priority color based on LED Indicator Config thresholds
+  // Toilet calls ALWAYS show red indicator (HIGH PRIORITY)
   const getPriorityColor = useCallback(
     (call: CallEvent, duration: number): string => {
       // Toilets are always red (HIGH PRIORITY)
@@ -358,11 +460,11 @@ const LEDDashboard: React.FC = () => {
         return "bg-red-500";
       }
       const minutes = Math.floor(duration / 60);
-      if (minutes < 1) return "bg-green-500";
-      if (minutes < 5) return "bg-yellow-500";
+      if (minutes <= ledConfig.greenThreshold) return "bg-green-500";
+      if (minutes <= ledConfig.orangeThreshold) return "bg-orange-500";
       return "bg-red-500";
     },
-    []
+    [ledConfig]
   );
 
   // Get urgency badge color
@@ -373,11 +475,11 @@ const LEDDashboard: React.FC = () => {
         return "bg-orange-100 text-orange-800";
       }
       const minutes = Math.floor(duration / 60);
-      if (minutes < 1) return "bg-green-100 text-green-800";
-      if (minutes < 5) return "bg-yellow-100 text-yellow-800";
+      if (minutes <= ledConfig.greenThreshold) return "bg-green-100 text-green-800";
+      if (minutes <= ledConfig.orangeThreshold) return "bg-orange-100 text-orange-800";
       return "bg-red-100 text-red-800";
     },
-    []
+    [ledConfig]
   );
 
   const currentShift = getCurrentShift();
@@ -395,49 +497,43 @@ const LEDDashboard: React.FC = () => {
   const LEDDisplay = () => (
     <div className="min-h-screen bg-gray-50">
       {/* Top Header */}
-      <div className="bg-white shadow-sm border-b border-gray-200 px-6 py-4">
+      <div className="bg-white shadow-sm border-b border-gray-200 px-6 py-3">
         <div className="flex justify-between items-center">
-          {/* Left: Title */}
+          {/* Left: SHIFT (without "Shift" text) */}
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">
-              Nurse Call Monitor
-            </h1>
+            <div className="text-lg font-semibold text-gray-900">
+              {currentShift}
+            </div>
+            <div className="text-xs text-gray-500">
+              {getShiftTiming(currentShift)}
+            </div>
           </div>
 
-          {/* Right: Time, Shift, Status, Full Screen */}
-          <div className="flex items-center gap-6">
-            <div className="text-right">
-              <div className="text-2xl font-bold text-gray-900">
-                {currentTime.toLocaleTimeString("en-US", { hour12: false })}
-              </div>
-              <div className="text-sm text-gray-600">
-                {currentShift} Shift • {getShiftTiming(currentShift)}
-              </div>
+          {/* Center: Nurse Call Monitor */}
+          <div className="text-center">
+            <div className="text-xl font-bold text-gray-900">
+              Nurse Call Monitor
             </div>
+          </div>
 
-            <div className="flex items-center gap-2 text-gray-700">
-              <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-              <span className="text-sm font-medium">System Operational</span>
+          {/* Right: TIMER (without "TIMER" text) */}
+          <div className="text-right">
+            <div className="text-xl font-bold text-gray-900">
+              {currentTime.toLocaleTimeString("en-US", { hour12: false })}
             </div>
-
-            <button
-              onClick={() => setIsFullScreen(true)}
-              style={{ backgroundColor: "#4F90C0" }}
-              className="flex items-center gap-2 hover:opacity-90 text-white px-4 py-2 rounded-lg transition-opacity cursor-pointer"
-            >
-              <Maximize2 className="w-4 h-4" />
-              Full Screen
-            </button>
+            <div className="text-xs text-gray-400">
+              Ctrl+S to exit
+            </div>
           </div>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="px-6 py-6">
-        <div className="grid grid-cols-3 gap-6 mb-6">
+      {/* KPI Cards - Increased size */}
+      <div className="px-6 py-4">
+        <div className="grid grid-cols-3 gap-4 mb-4 max-w-2xl mx-auto">
           {/* Active Calls Card */}
-          <div className="bg-gradient-to-br from-red-50 to-red-100 rounded-2xl p-6 shadow-md border border-red-200">
-            <div className="flex items-center justify-center mb-3">
+          <div className="bg-gradient-to-br from-red-50 to-red-100 rounded-lg p-4 shadow-sm border border-red-200">
+            <div className="flex items-center justify-center mb-2.5">
               <div className="flex items-center gap-2 text-red-600">
                 <Bell className="w-4 h-4" />
                 <span className="text-xs font-semibold uppercase tracking-wide">
@@ -445,7 +541,7 @@ const LEDDashboard: React.FC = () => {
                 </span>
               </div>
             </div>
-            <div className="text-4xl font-bold text-red-600 mb-2 text-center">
+            <div className="text-3xl font-bold text-red-600 mb-1.5 text-center">
               {allCalls.length}
             </div>
             <div className="text-xs text-red-700 font-medium text-center">
@@ -454,8 +550,8 @@ const LEDDashboard: React.FC = () => {
           </div>
 
           {/* Resolved Today Card */}
-          <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-2xl p-6 shadow-md border border-green-200">
-            <div className="flex items-center justify-center mb-3">
+          <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4 shadow-sm border border-green-200">
+            <div className="flex items-center justify-center mb-2.5">
               <div className="flex items-center gap-2 text-green-600">
                 <CheckCircle className="w-4 h-4" />
                 <span className="text-xs font-semibold uppercase tracking-wide">
@@ -463,7 +559,7 @@ const LEDDashboard: React.FC = () => {
                 </span>
               </div>
             </div>
-            <div className="text-4xl font-bold text-green-600 mb-2 text-center">
+            <div className="text-3xl font-bold text-green-600 mb-1.5 text-center">
               {resolvedToday}
             </div>
             <div className="text-xs text-green-700 font-medium text-center">
@@ -472,8 +568,8 @@ const LEDDashboard: React.FC = () => {
           </div>
 
           {/* Completion Rate Card */}
-          <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl p-6 shadow-md border border-blue-200">
-            <div className="flex items-center justify-center mb-3">
+          <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 shadow-sm border border-blue-200">
+            <div className="flex items-center justify-center mb-2.5">
               <div className="flex items-center gap-2 text-blue-600">
                 <Activity className="w-4 h-4" />
                 <span className="text-xs font-semibold uppercase tracking-wide">
@@ -481,7 +577,7 @@ const LEDDashboard: React.FC = () => {
                 </span>
               </div>
             </div>
-            <div className="text-4xl font-bold text-blue-600 mb-2 text-center">
+            <div className="text-3xl font-bold text-blue-600 mb-1.5 text-center">
               {completionRate.toFixed(0)}%
             </div>
             <div className="text-xs text-blue-700 font-medium text-center">
@@ -492,7 +588,7 @@ const LEDDashboard: React.FC = () => {
 
         {/* Ward Selector Tabs */}
         {stations.length > 1 && (
-          <div className="flex gap-3 mb-6">
+          <div className="flex gap-2 mb-4">
             {stations.map((station) => {
               const callCount = getStationCallCount(station.id);
               return (
@@ -504,7 +600,7 @@ const LEDDashboard: React.FC = () => {
                       ? { backgroundColor: "#4F90C0" }
                       : {}
                   }
-                  className={`px-6 py-3 rounded-xl font-semibold transition-all cursor-pointer shadow-sm ${
+                  className={`px-4 py-2 rounded-lg font-semibold transition-all cursor-pointer shadow-sm text-sm ${
                     activeTab === station.id
                       ? "text-white shadow-lg"
                       : "bg-white text-gray-700 hover:bg-gray-100"
@@ -512,7 +608,7 @@ const LEDDashboard: React.FC = () => {
                 >
                   {station.name}
                   <span
-                    className={`ml-3 px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                    className={`ml-2 px-2 py-0.5 rounded-full text-xs font-bold ${
                       activeTab === station.id
                         ? "bg-white/20 text-white"
                         : "bg-gray-200 text-gray-700"
@@ -526,24 +622,9 @@ const LEDDashboard: React.FC = () => {
           </div>
         )}
 
-        {/* Ward Name and Active Calls with System Status */}
-        <div className="flex justify-between items-center mb-6">
-          <div>
-            <h2 className="text-2xl font-bold text-gray-900">
-              {currentStation?.name || "Loading..."}
-            </h2>
-            <div className="text-gray-600 mt-1">
-              <span className="text-red-600 font-bold text-lg">
-                {activeCalls.length}
-              </span>{" "}
-              <span className="text-sm">Active Calls</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Calls Grid */}
+        {/* Calls Grid - Card Layout */}
         {loading ? (
-          <div className="flex flex-col items-center justify-center h-64 bg-white rounded-2xl shadow-sm">
+          <div className="flex flex-col items-center justify-center h-64 bg-white rounded-xl shadow-sm">
             <div
               className="w-12 h-12 border-4 rounded-full animate-spin mb-4"
               style={{ borderColor: "#4F90C0", borderTopColor: "transparent" }}
@@ -551,7 +632,7 @@ const LEDDashboard: React.FC = () => {
             <p className="text-gray-600">Loading active calls...</p>
           </div>
         ) : activeCalls.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
+          <div className="grid grid-cols-5 gap-3">
             {activeCalls
               .sort((a, b) => {
                 // Sort by priority: HIGH (Toilets) first, then NORMAL (Beds)
@@ -575,76 +656,100 @@ const LEDDashboard: React.FC = () => {
                   new Date(a.timestamp).getTime()
                 );
               })
-              .map((call, index) => {
+              .concat(
+                // Pad with empty cards to show minimum 15 items
+                Array(Math.max(0, 15 - activeCalls.length))
+                  .fill(null)
+                  .map((_, i) => ({ id: `empty-${i}`, isEmpty: true }))
+              )
+              .slice(0, 15) // Show exactly 15 cards
+              .map((call: any, index) => {
+                if (call.isEmpty) {
+                  return (
+                    <div
+                      key={call.id}
+                      className="bg-white rounded-lg p-4 border border-gray-200 opacity-0"
+                      style={{ minHeight: "140px" }}
+                    >
+                      {/* Empty placeholder */}
+                    </div>
+                  );
+                }
+
                 const display = formatDeviceDisplay(call);
                 const callDuration = getCallDuration(call);
                 const priorityColor = getPriorityColor(call, callDuration);
-                const urgencyBadgeColor = getUrgencyBadgeColor(
-                  call,
-                  callDuration
-                );
+                const minutes = Math.floor(callDuration / 60);
+                const totalSeconds = callDuration;
+                
+                // Calculate progress bar percentage based on configurable thresholds from database
+                // Green: 0 to greenThreshold, Orange: greenThreshold to orangeThreshold, Red: >= orangeThreshold
+                let progressPercent = 0;
+                if (call.port?.portType === "TOILET" || call.priority === "HIGH") {
+                  // Toilets always show full red
+                  progressPercent = 100;
+                } else {
+                  // For beds, calculate based on configurable thresholds
+                  if (minutes < ledConfig.greenThreshold) {
+                    // Green: 0 to greenThreshold minutes
+                    const greenRangeSeconds = ledConfig.greenThreshold * 60;
+                    progressPercent = (totalSeconds / greenRangeSeconds) * 33;
+                  } else if (minutes < ledConfig.orangeThreshold) {
+                    // Orange: greenThreshold to orangeThreshold minutes
+                    const greenRangeSeconds = ledConfig.greenThreshold * 60;
+                    const orangeRangeSeconds = (ledConfig.orangeThreshold - ledConfig.greenThreshold) * 60;
+                    const secondsInOrange = totalSeconds - greenRangeSeconds;
+                    progressPercent = 33 + (secondsInOrange / orangeRangeSeconds) * 33;
+                  } else {
+                    // Red: >= orangeThreshold minutes
+                    const orangeRangeSeconds = ledConfig.orangeThreshold * 60;
+                    const secondsInRed = totalSeconds - orangeRangeSeconds;
+                    progressPercent = 66 + Math.min((secondsInRed / orangeRangeSeconds) * 34, 34);
+                  }
+                  progressPercent = Math.min(progressPercent, 100);
+                }
 
                 return (
                   <div
-                    key={`${call.id}-${index}`}
-                    className="relative bg-white rounded-xl p-4 shadow-md border border-gray-200 hover:shadow-lg transition-all"
+                    key={call.id}
+                    className="relative bg-white rounded-lg p-4 shadow-sm border border-gray-200 hover:shadow-md transition-all"
+                    style={{ minHeight: "140px" }}
                   >
-                    {/* Priority Indicator Dot */}
+                    {/* Indicator Dot (top-right) */}
                     <div
                       className={`absolute top-3 right-3 w-3 h-3 rounded-full ${priorityColor} animate-pulse`}
                     ></div>
 
-                    {/* Room ID */}
-                    <div className="text-lg font-bold text-blue-600 mb-1">
-                      {display.fullDisplay}
+                    {/* Port ID and Room Type on same line - blue color matching Ward button */}
+                    <div className="text-lg font-bold mb-3" style={{ color: "#4F90C0" }}>
+                      {display.portId} {display.shortName}
                     </div>
 
-                    {/* Call Type */}
-                    <div className="text-sm text-gray-600 mb-3">
-                      {display.portType} •{" "}
-                      {typeof display.roomType === "object"
-                        ? (display.roomType as any)?.name ||
-                          (display.roomType as any)?.code ||
-                          "Room"
-                        : display.roomType}
+                    {/* Duration with progress bar */}
+                    <div className="mb-3">
+                      <div className="flex justify-between items-center mb-1.5">
+                        <span className="text-xs text-gray-500">Duration</span>
+                        <span className="text-lg font-bold text-gray-900">
+                          {formatTime(callDuration)}
+                        </span>
+                      </div>
+                      {/* Progress Bar */}
+                      <div className="w-full bg-gray-200 rounded-full h-2">
+                        <div
+                          className={`h-2 rounded-full transition-all ${priorityColor}`}
+                          style={{ width: `${progressPercent}%` }}
+                        ></div>
+                      </div>
                     </div>
 
-                    {/* Duration Label */}
-                    <div className="text-xs text-gray-500 mb-1">Duration</div>
-
-                    {/* Duration Time */}
-                    <div className="text-2xl font-bold text-gray-900 mb-3">
-                      {formatTime(callDuration)}
-                    </div>
-
-                    {/* Progress Bar */}
-                    <div className="w-full bg-gray-200 rounded-full h-2 mb-3">
-                      <div
-                        className={`h-2 rounded-full transition-all ${priorityColor}`}
-                        style={{
-                          width: `${Math.min(
-                            (callDuration / 600) * 100,
-                            100
-                          )}%`,
-                        }}
-                      ></div>
-                    </div>
-
-                    {/* Timestamp */}
-                    <div className="flex items-center gap-1 text-xs text-gray-500 mb-2">
-                      <Clock className="w-3 h-3" />
+                    {/* Timer (Call Time) */}
+                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                      <Clock className="w-3.5 h-3.5" />
                       <span>
                         {new Date(call.timestamp).toLocaleTimeString("en-US", {
                           hour12: false,
                         })}
                       </span>
-                    </div>
-
-                    {/* Status Badge */}
-                    <div
-                      className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold ${urgencyBadgeColor}`}
-                    >
-                      In Progress
                     </div>
                   </div>
                 );
@@ -652,9 +757,9 @@ const LEDDashboard: React.FC = () => {
           </div>
         ) : (
           /* No Active Calls State */
-          <div className="flex flex-col items-center justify-center h-64 bg-white rounded-2xl shadow-sm">
+          <div className="flex flex-col items-center justify-center h-64 bg-white rounded-xl shadow-sm">
             <CheckCircle className="w-16 h-16 mb-4 text-green-500" />
-            <div className="text-2xl font-bold mb-2 text-gray-800">
+            <div className="text-xl font-bold mb-2 text-gray-800">
               ALL CLEAR
             </div>
             <div className="text-gray-600">
@@ -666,32 +771,9 @@ const LEDDashboard: React.FC = () => {
     </div>
   );
 
-  if (isFullScreen) {
-    return (
-      <div className="fixed inset-0 bg-gray-50 z-50 overflow-y-auto">
-        {/* Full Screen Header */}
-        <div className="bg-white shadow-sm border-b border-gray-200 px-6 py-4">
-          <div className="flex justify-between items-center">
-            <h1 className="text-3xl font-bold text-gray-900">
-              Nurse Call Monitor - {currentStation?.name || "Loading..."}
-            </h1>
-            <button
-              onClick={() => setIsFullScreen(false)}
-              style={{ backgroundColor: "#4F90C0" }}
-              className="flex items-center gap-2 hover:opacity-90 text-white px-4 py-2 rounded-lg transition-opacity cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-              Exit Full Screen
-            </button>
-          </div>
-        </div>
-        <LEDDisplay />
-      </div>
-    );
-  }
-
+  // Always render in full screen mode
   return (
-    <div className="w-full h-full">
+    <div className="fixed inset-0 bg-gray-50 z-50 overflow-y-auto">
       <LEDDisplay />
     </div>
   );

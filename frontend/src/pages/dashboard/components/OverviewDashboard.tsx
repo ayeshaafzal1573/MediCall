@@ -136,8 +136,15 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
     }
   }, [responseTimeFilter, user]);
 
-  // WebSocket real-time updates for call events
+  // WebSocket real-time updates for call events - ONLY for "All Responses" filter
   useEffect(() => {
+    // Only enable WebSocket updates when filter is "all" (All Responses)
+    if (responseTimeFilter !== "all") {
+      // Clear call map when switching away from "all" filter
+      setCallMap(new Map());
+      return;
+    }
+
     const handleMQTTMessage = (message: WebSocketMessage): void => {
       if (message.type !== "MQTT_MESSAGE" || !message.topicInfo) return;
 
@@ -169,42 +176,44 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
           return newMap;
         });
 
-        // Refresh stats after a reset
-        setTimeout(() => {
-          const filters: DashboardFilters = { responseTimeFilter };
-          if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
-            filters.stationId = user.stationAssignments[0].stationId;
-          }
-          apiService
-            .getOverview(filters)
-            .then((response) => {
-              setStats(response.stats);
-            })
-            .catch(console.error);
-        }, 500);
+        // Refresh stats (KPI cards) immediately after a reset (no delay for real-time updates)
+        const filters: DashboardFilters = { responseTimeFilter: "all" };
+        if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+          filters.stationId = user.stationAssignments[0].stationId;
+        }
+        apiService
+          .getOverview(filters)
+          .then((response) => {
+            setStats(response.stats);
+            // Also update filteredData to keep table in sync
+            setFilteredData(response.activeCalls);
+          })
+          .catch(console.error);
       } else {
-        // New call - fetch full call details
-        setTimeout(() => {
-          const filters: DashboardFilters = { responseTimeFilter };
-          if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
-            filters.stationId = user.stationAssignments[0].stationId;
-          }
-          apiService
-            .getOverview(filters)
-            .then((response) => {
-              setStats(response.stats);
-              // Update call map with new calls
-              setCallMap((prevMap) => {
-                const newMap = new Map(prevMap);
-                response.activeCalls.forEach((call) => {
-                  newMap.set(call.id, call);
-                });
-                return newMap;
+        // New call - fetch full call details immediately for real-time update
+        const filters: DashboardFilters = { responseTimeFilter: "all" };
+        if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+          filters.stationId = user.stationAssignments[0].stationId;
+        }
+        
+        apiService
+          .getOverview(filters)
+          .then((response) => {
+            setStats(response.stats);
+            
+            // Update call map immediately for real-time display
+            setCallMap((prevMap) => {
+              const newMap = new Map(prevMap);
+              response.activeCalls.forEach((call) => {
+                newMap.set(call.id, call);
               });
-              setFilteredData(response.activeCalls);
-            })
-            .catch(console.error);
-        }, 500);
+              return newMap;
+            });
+            setFilteredData(response.activeCalls);
+          })
+          .catch((error) => {
+            console.error("Error fetching new call:", error);
+          });
       }
     };
 

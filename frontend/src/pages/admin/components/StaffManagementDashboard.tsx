@@ -7,6 +7,9 @@ import {
   X,
   Download,
   Upload,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { apiService } from "../../../services/api";
 import { useAuth } from "../../auth/hooks/useAuth";
@@ -16,6 +19,7 @@ import * as XLSX from "xlsx";
 import { exportTableToPDF } from "../../../utils/pdfExport";
 import { downloadStaffTemplate } from "../../../utils/excelTemplates";
 import Toast from "../../../components/Toast";
+import { useTableSort } from "../../../hooks/useTableSort";
 
 const StaffManagementDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -43,6 +47,7 @@ const StaffManagementDashboard: React.FC = () => {
     stationIds: [] as string[],
     shift: "",
   });
+
 
   useEffect(() => {
     fetchUsers();
@@ -162,7 +167,7 @@ const StaffManagementDashboard: React.FC = () => {
 
   const handleExportExcel = () => {
     // Export only displayed columns - no IDs or hidden data
-    const dataToExport = filteredUsers.map((u) => ({
+    const dataToExport = sortedData.map((u) => ({
       Name: u.name,
       Email: u.email,
       Role: u.role.replace(/_/g, " "),
@@ -184,7 +189,7 @@ const StaffManagementDashboard: React.FC = () => {
 
   const handleExportPDF = () => {
     const headers = ["Name", "Email", "Role", "Shift", "Assigned Stations"];
-    const data = filteredUsers.map((u) => [
+    const data = sortedData.map((u) => [
       u.name,
       u.email,
       u.role.replace(/_/g, " "),
@@ -292,6 +297,20 @@ const StaffManagementDashboard: React.FC = () => {
       u.role.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  // Add sorting support
+  type SortableUser = User & {
+    shiftValue: string;
+    stationCount: number;
+  };
+  
+  const sortableUsers: SortableUser[] = filteredUsers.map(u => ({
+    ...u,
+    shiftValue: (u as any).shift || '',
+    stationCount: u.stationAssignments?.length || 0,
+  }));
+
+  const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } = useTableSort<SortableUser>(sortableUsers);
+
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-lg shadow">
@@ -299,7 +318,7 @@ const StaffManagementDashboard: React.FC = () => {
           <div className="flex justify-between items-start mb-6">
             <div>
               <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                Staff Management
+                Staff Manager
               </h2>
               <p className="text-sm text-gray-600">
                 Manage hospital staff members and their role assignments
@@ -370,20 +389,50 @@ const StaffManagementDashboard: React.FC = () => {
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Name
+                  <th 
+                    onClick={() => handleSort('name')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('name')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Name
+                      {getSortIcon('name') && <span className="text-gray-400">{getSortIcon('name')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Email
+                  <th 
+                    onClick={() => handleSort('email')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('email')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Email
+                      {getSortIcon('email') && <span className="text-gray-400">{getSortIcon('email')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Role
+                  <th 
+                    onClick={() => handleSort('role')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('role')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Role
+                      {getSortIcon('role') && <span className="text-gray-400">{getSortIcon('role')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Shift
+                  <th 
+                    onClick={() => handleSort('shiftValue')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('shiftValue')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Shift
+                      {getSortIcon('shiftValue') && <span className="text-gray-400">{getSortIcon('shiftValue')}</span>}
+                    </div>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Assigned Stations
+                  <th 
+                    onClick={() => handleSort('stationCount')}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('stationCount')}`}
+                  >
+                    <div className="flex items-center gap-1">
+                      Assigned Stations
+                      {getSortIcon('stationCount') && <span className="text-gray-400">{getSortIcon('stationCount')}</span>}
+                    </div>
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Actions
@@ -391,7 +440,7 @@ const StaffManagementDashboard: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {filteredUsers.map((u) => (
+                {sortedData.map((u) => (
                   <tr key={u.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                       {u.name}
@@ -802,6 +851,7 @@ const StaffManagementDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
 
       {/* Toast Notification */}
       <Toast

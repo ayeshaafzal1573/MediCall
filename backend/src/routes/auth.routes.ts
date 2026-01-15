@@ -47,4 +47,21 @@ export default async function authRoutes(fastify: FastifyInstance) {
     },
     AuthController.verify
   );
+
+  // Logout
+  fastify.post(
+    '/logout',
+    {
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+      ],
+    },
+    AuthController.logout
+  );
 }
