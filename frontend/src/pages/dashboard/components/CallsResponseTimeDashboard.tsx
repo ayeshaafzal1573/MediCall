@@ -77,6 +77,13 @@ const CallsResponseTimeDashboard: React.FC = () => {
 
   const currentShift = getCurrentShift();
   const isShiftIncharge = user?.role === "SHIFT_INCHARGE";
+  const isHeadNurse = user?.role === "HOUSE_NURSING";
+  const isHouseOfNursing = user?.role === "HOUSE_OF_NURSING";
+  const isAdmin = user?.role === "ADMIN";
+
+  // Determine if user can see all filters or only ward filter
+  const canSeeAllFilters = isAdmin || isHouseOfNursing;
+  const canSeeWardFilter = isAdmin || isHouseOfNursing || isHeadNurse;
 
   // Fetch rooms, stations, and shift incharges for filters
   useEffect(() => {
@@ -130,14 +137,22 @@ const CallsResponseTimeDashboard: React.FC = () => {
     fetchData();
   }, [filters]);
 
-  // Update filters when user changes (for SHIFT_INCHARGE station filtering)
+  // Update filters when user changes (for RBAC-based filtering)
   useEffect(() => {
     if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+      // SI: Only their assigned ward & shift
+      setFilters((prev) => ({
+        ...prev,
+        stationId: user.stationAssignments[0].stationId,
+      }));
+    } else if (user?.role === "HOUSE_NURSING" && user.stationAssignments?.[0]) {
+      // HN: Only their assigned ward, all shifts
       setFilters((prev) => ({
         ...prev,
         stationId: user.stationAssignments[0].stationId,
       }));
     }
+    // HON and ADMIN: No automatic filtering (can see all)
   }, [user]);
 
   const fetchData = async (): Promise<void> => {
@@ -155,7 +170,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
     }
   };
 
-  const handleExport = (): void => {
+  const handleExport = async (): Promise<void> => {
     if (!data) return;
     const currentDate = new Date().toLocaleString("en-US", {
       weekday: "long",
@@ -165,7 +180,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
       hour: "2-digit",
       minute: "2-digit",
     });
-    exportResponseTimeToPDF(data, currentDate);
+    await exportResponseTimeToPDF(data, currentDate, "response-time-chart");
   };
 
   const formatTime = (seconds: number): string => {
@@ -261,7 +276,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
           </p>
         </div>
         <div className="flex gap-3">
-          {user?.role === "ADMIN" && data && (
+          {isAdmin && data && (
             <button
               onClick={() => exportResponseTimeToExcel(data)}
               style={{ backgroundColor: "#4F90C0" }}
@@ -271,6 +286,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
               Export Excel
             </button>
           )}
+          {/* All roles can export PDF */}
           <button
             onClick={handleExport}
             style={{ backgroundColor: "#4F90C0" }}
@@ -377,52 +393,56 @@ const CallsResponseTimeDashboard: React.FC = () => {
                   <option value="custom">Custom Range</option>
                 </select>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Response Time
-                </label>
-                <select
-                  value={filters.responseTimeFilter || "all"}
-                  onChange={(e) =>
-                    setFilters({
-                      ...filters,
-                      responseTimeFilter: e.target.value as any,
-                    })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-                >
-                  <option value="all">All Responses</option>
-                  <option value="less3">Less than 3 mins</option>
-                  <option value="3to5">3-5 mins</option>
-                  <option value="5to10">5-10 mins</option>
-                  <option value="more10">More than 10 mins</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Room
-                </label>
-                <select
-                  value={filters.roomId || ""}
-                  onChange={(e) =>
-                    setFilters({
-                      ...filters,
-                      roomId: e.target.value || undefined,
-                    })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-                >
-                  <option value="">All Rooms</option>
-                  {rooms.map((room) => (
-                    <option key={room.id} value={room.id}>
-                      {room.roomNumber} -{" "}
-                      {typeof room.roomType === "object"
-                        ? room.roomType?.name || room.roomType?.code
-                        : room.roomType}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {canSeeAllFilters && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Response Time
+                  </label>
+                  <select
+                    value={filters.responseTimeFilter || "all"}
+                    onChange={(e) =>
+                      setFilters({
+                        ...filters,
+                        responseTimeFilter: e.target.value as any,
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
+                  >
+                    <option value="all">All Responses</option>
+                    <option value="less3">Less than 3 mins</option>
+                    <option value="3to5">3-5 mins</option>
+                    <option value="5to10">5-10 mins</option>
+                    <option value="more10">More than 10 mins</option>
+                  </select>
+                </div>
+              )}
+              {canSeeAllFilters && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Room
+                  </label>
+                  <select
+                    value={filters.roomId || ""}
+                    onChange={(e) =>
+                      setFilters({
+                        ...filters,
+                        roomId: e.target.value || undefined,
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
+                  >
+                    <option value="">All Rooms</option>
+                    {rooms.map((room) => (
+                      <option key={room.id} value={room.id}>
+                        {room.roomNumber} -{" "}
+                        {typeof room.roomType === "object"
+                          ? room.roomType?.name || room.roomType?.code
+                          : room.roomType}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
 
             {/* Filters Grid - Second Row */}
@@ -442,58 +462,54 @@ const CallsResponseTimeDashboard: React.FC = () => {
                   <option value="bar">Bar Chart</option>
                 </select>
               </div>
-              {user?.role === "ADMIN" || user?.role === "HOUSE_OF_NURSING" ? (
-                <>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Shift Incharge
-                    </label>
-                    <select
-                      value={(filters as any).loggedByUserId || ""}
-                      onChange={(e) =>
-                        setFilters({
-                          ...filters,
-                          loggedByUserId: e.target.value || undefined,
-                        } as any)
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-                    >
-                      <option value="">All Incharges</option>
-                      {shiftIncharges.map((incharge) => (
-                        <option key={incharge.id} value={incharge.id}>
-                          {incharge.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Ward
-                    </label>
-                    <select
-                      value={filters.stationId || ""}
-                      onChange={(e) =>
-                        setFilters({
-                          ...filters,
-                          stationId: e.target.value || undefined,
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-                    >
-                      <option value="">All Wards</option>
-                      {stations.map((station) => (
-                        <option key={station.id} value={station.id}>
-                          {station.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="hidden md:block"></div>
-                  <div className="hidden md:block"></div>
-                </>
+              {canSeeAllFilters && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Shift Incharge
+                  </label>
+                  <select
+                    value={(filters as any).loggedByUserId || ""}
+                    onChange={(e) =>
+                      setFilters({
+                        ...filters,
+                        loggedByUserId: e.target.value || undefined,
+                      } as any)
+                    }
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
+                  >
+                    <option value="">All Incharges</option>
+                    {shiftIncharges.map((incharge) => (
+                      <option key={incharge.id} value={incharge.id}>
+                        {incharge.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {canSeeWardFilter && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Ward
+                  </label>
+                  <select
+                    value={filters.stationId || ""}
+                    onChange={(e) =>
+                      setFilters({
+                        ...filters,
+                        stationId: e.target.value || undefined,
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
+                    disabled={isHeadNurse || isShiftIncharge} // HN and SI have fixed ward
+                  >
+                    <option value="">All Wards</option>
+                    {stations.map((station) => (
+                      <option key={station.id} value={station.id}>
+                        {station.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               )}
             </div>
 
@@ -628,7 +644,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
             </div>
 
             {/* Response Time Chart */}
-            <div className="mb-6">
+            <div id="response-time-chart" className="mb-6">
               <ResponseTimeChart
                 data={data.trends}
                 selectedShift={selectedShift}

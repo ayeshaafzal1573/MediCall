@@ -21,6 +21,7 @@ const CallsFrequencyDashboard: React.FC = () => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [rooms, setRooms] = useState<any[]>([]);
+  const [stations, setStations] = useState<any[]>([]);
   const [data, setData] = useState<{
     totalCalls: number;
     callsByShift: Record<string, number>;
@@ -72,19 +73,32 @@ const CallsFrequencyDashboard: React.FC = () => {
 
   const currentShift = getCurrentShift();
   const isShiftIncharge = user?.role === "SHIFT_INCHARGE";
+  const isHeadNurse = user?.role === "HOUSE_NURSING";
+  const isHouseOfNursing = user?.role === "HOUSE_OF_NURSING";
+  const isAdmin = user?.role === "ADMIN";
 
-  // Fetch rooms for filter
+  // Determine if user can see all filters or only ward filter
+  const canSeeAllFilters = isAdmin || isHouseOfNursing;
+  const canSeeWardFilter = isAdmin || isHouseOfNursing || isHeadNurse;
+
+  // Fetch rooms and stations for filters
   useEffect(() => {
-    const fetchRooms = async () => {
+    const fetchFilterData = async () => {
       try {
-        const response = await apiService.getRooms();
-        setRooms(response.rooms);
+        const [roomsRes, stationsRes] = await Promise.all([
+          apiService.getRooms(),
+          canSeeWardFilter ? apiService.getStations() : Promise.resolve({ stations: [] }),
+        ]);
+        setRooms(roomsRes.rooms);
+        if (canSeeWardFilter) {
+          setStations(stationsRes.stations);
+        }
       } catch (error) {
-        console.error("Error fetching rooms:", error);
+        console.error("Error fetching filter data:", error);
       }
     };
-    fetchRooms();
-  }, []);
+    fetchFilterData();
+  }, [canSeeWardFilter]);
 
   // Update date range based on preset
   useEffect(() => {
@@ -118,14 +132,22 @@ const CallsFrequencyDashboard: React.FC = () => {
     fetchData();
   }, [filters]);
 
-  // Update filters when user changes (for SHIFT_INCHARGE station filtering)
+  // Update filters when user changes (for RBAC-based filtering)
   useEffect(() => {
     if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+      // SI: Only their assigned ward & shift
+      setFilters((prev) => ({
+        ...prev,
+        stationId: user.stationAssignments[0].stationId,
+      }));
+    } else if (user?.role === "HOUSE_NURSING" && user.stationAssignments?.[0]) {
+      // HN: Only their assigned ward, all shifts
       setFilters((prev) => ({
         ...prev,
         stationId: user.stationAssignments[0].stationId,
       }));
     }
+    // HON and ADMIN: No automatic filtering (can see all)
   }, [user]);
 
   const fetchData = async (): Promise<void> => {
@@ -142,7 +164,7 @@ const CallsFrequencyDashboard: React.FC = () => {
     }
   };
 
-  const handleExport = (): void => {
+  const handleExport = async (): Promise<void> => {
     if (!data) return;
     const currentDate = new Date().toLocaleString("en-US", {
       weekday: "long",
@@ -152,7 +174,7 @@ const CallsFrequencyDashboard: React.FC = () => {
       hour: "2-digit",
       minute: "2-digit",
     });
-    exportCallsFrequencyToPDF(data, currentDate);
+    await exportCallsFrequencyToPDF(data, currentDate, "calls-frequency-chart");
   };
 
   // Filter trends by selected shift
@@ -219,7 +241,7 @@ const CallsFrequencyDashboard: React.FC = () => {
           </p>
         </div>
         <div className="flex gap-3">
-          {user?.role === "ADMIN" && data && (
+          {isAdmin && data && (
             <button
               onClick={() => exportCallsFrequencyToExcel(data)}
               style={{ backgroundColor: "#4F90C0" }}
@@ -229,6 +251,7 @@ const CallsFrequencyDashboard: React.FC = () => {
               Export Excel
             </button>
           )}
+          {/* All roles can export PDF */}
           <button
             onClick={handleExport}
             style={{ backgroundColor: "#4F90C0" }}
@@ -386,31 +409,58 @@ const CallsFrequencyDashboard: React.FC = () => {
                   <div className="hidden md:block"></div>
                 </>
               )}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Room
-                </label>
-                <select
-                  value={filters.roomId || ""}
-                  onChange={(e) =>
-                    setFilters({
-                      ...filters,
-                      roomId: e.target.value || undefined,
-                    })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-                >
-                  <option value="">All Rooms</option>
-                  {rooms.map((room) => (
-                    <option key={room.id} value={room.id}>
-                      {room.roomNumber} -{" "}
-                      {typeof room.roomType === "object"
-                        ? room.roomType?.name || room.roomType?.code
-                        : room.roomType}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {canSeeWardFilter && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Ward
+                  </label>
+                  <select
+                    value={filters.stationId || ""}
+                    onChange={(e) =>
+                      setFilters({
+                        ...filters,
+                        stationId: e.target.value || undefined,
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
+                    disabled={isHeadNurse || isShiftIncharge} // HN and SI have fixed ward
+                  >
+                    <option value="">All Wards</option>
+                    {stations.map((station) => (
+                      <option key={station.id} value={station.id}>
+                        {station.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {canSeeAllFilters && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Room
+                  </label>
+                  <select
+                    value={filters.roomId || ""}
+                    onChange={(e) =>
+                      setFilters({
+                        ...filters,
+                        roomId: e.target.value || undefined,
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
+                  >
+                    <option value="">All Rooms</option>
+                    {rooms.map((room) => (
+                      <option key={room.id} value={room.id}>
+                        {room.roomNumber} -{" "}
+                        {typeof room.roomType === "object"
+                          ? room.roomType?.name || room.roomType?.code
+                          : room.roomType}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
 
             {/* Shift Selection Buttons */}
@@ -428,7 +478,7 @@ const CallsFrequencyDashboard: React.FC = () => {
                     : "Night Shift"}
                 </div>
               ) : (
-                /* MANAGER/ADMIN: Show all shift toggle buttons */
+                /* ADMIN, HON, HN: Show all shift toggle buttons */
                 <>
                   <button
                     onClick={() => setSelectedShift("total")}
@@ -443,7 +493,7 @@ const CallsFrequencyDashboard: React.FC = () => {
                         : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                     }`}
                   >
-                    Total
+                    All Shifts
                   </button>
                   <button
                     onClick={() => setSelectedShift("morning")}
@@ -495,7 +545,7 @@ const CallsFrequencyDashboard: React.FC = () => {
             </div>
 
             {/* Bar Chart */}
-            <div className="mb-6">
+            <div id="calls-frequency-chart" className="mb-6">
               <CallsFrequencyBarChart
                 data={data.trends}
                 selectedShift={selectedShift}

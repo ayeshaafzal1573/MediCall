@@ -48,24 +48,25 @@ const CallsFrequencyBarChart: React.FC<CallsFrequencyBarChartProps> = ({
     }
 
     if (selectedShift === "total") {
+      // Show all shifts when "All Shifts" is selected - ensure order: Morning, Evening, Night
       return {
         date: formattedDate,
-        Total: item.morning + item.evening + item.night,
+        Morning: item.morning,
+        Evening: item.evening,
+        Night: item.night,
       };
     }
 
     // For MANAGER/ADMIN showing specific shift
+    const shiftKey = selectedShift as "morning" | "evening" | "night";
     return {
       date: formattedDate,
-      Morning: item.morning,
-      Evening: item.evening,
-      Night: item.night,
+      [selectedShift.charAt(0).toUpperCase() + selectedShift.slice(1)]: item[shiftKey],
     };
   });
 
   // Define colors for shifts
   const colors = {
-    Total: "#3B82F6", // Blue
     Morning: "#10B981", // Green
     MORNING: "#10B981",
     Evening: "#F59E0B", // Orange
@@ -74,13 +75,109 @@ const CallsFrequencyBarChart: React.FC<CallsFrequencyBarChartProps> = ({
     NIGHT: "#8B5CF6",
   };
 
-  // Get bars to display based on selection
+  // Custom tooltip to ensure order: Morning, Evening, Night
+  const CustomTooltip = ({ active, payload, label }: any) => {
+    if (active && payload && payload.length) {
+      // Sort payload to ensure Morning, Evening, Night order
+      const orderedPayload = [...payload].sort((a, b) => {
+        const order = ["Morning", "MORNING", "Evening", "EVENING", "Night", "NIGHT"];
+        const aIndex = order.indexOf(a.dataKey);
+        const bIndex = order.indexOf(b.dataKey);
+        return aIndex - bIndex;
+      });
+
+      return (
+        <div
+          style={{
+            backgroundColor: "#FFFFFF",
+            border: "1px solid #E5E7EB",
+            borderRadius: "8px",
+            boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)",
+            padding: "12px",
+          }}
+        >
+          <p style={{ marginBottom: "8px", fontWeight: 600, color: "#111827" }}>
+            {label}
+          </p>
+          {orderedPayload.map((entry: any, index: number) => {
+            const shiftName =
+              entry.dataKey === "MORNING"
+                ? "Morning Shift"
+                : entry.dataKey === "EVENING"
+                ? "Evening Shift"
+                : entry.dataKey === "NIGHT"
+                ? "Night Shift"
+                : entry.name || entry.dataKey;
+            return (
+              <p
+                key={index}
+                style={{
+                  margin: "4px 0",
+                  color: entry.color,
+                  fontSize: "14px",
+                }}
+              >
+                {shiftName} : {entry.value}
+              </p>
+            );
+          })}
+        </div>
+      );
+    }
+    return null;
+  };
+
+  // Custom Legend to ensure order: Morning, Evening, Night
+  const CustomLegend = ({ payload }: any) => {
+    if (!payload || !payload.length) return null;
+
+    // Sort payload to ensure Morning, Evening, Night order
+    const orderedPayload = [...payload].sort((a: any, b: any) => {
+      const order = ["Morning", "MORNING", "Evening", "EVENING", "Night", "NIGHT"];
+      const aIndex = order.indexOf(a.dataKey);
+      const bIndex = order.indexOf(b.dataKey);
+      // If not found in order, keep original position
+      if (aIndex === -1 && bIndex === -1) return 0;
+      if (aIndex === -1) return 1;
+      if (bIndex === -1) return -1;
+      return aIndex - bIndex;
+    });
+
+    return (
+      <div style={{ display: "flex", justifyContent: "center", paddingTop: "20px", gap: "24px" }}>
+        {orderedPayload.map((entry: any, index: number) => (
+          <div key={index} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <span
+              style={{
+                display: "inline-block",
+                width: "12px",
+                height: "12px",
+                borderRadius: "50%",
+                backgroundColor: entry.color,
+              }}
+            />
+            <span style={{ fontSize: "14px", color: "#6B7280" }}>
+              {entry.value || entry.name}
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  // Get bars to display based on selection - always in Morning, Evening, Night order
   const getBars = () => {
     if (isShiftIncharge) {
+      const shiftNameMap = {
+        MORNING: "Morning Shift",
+        EVENING: "Evening Shift",
+        NIGHT: "Night Shift",
+      };
       return [
         <Bar
           key={currentShift}
           dataKey={currentShift}
+          name={shiftNameMap[currentShift]}
           fill={colors[currentShift]}
           radius={[8, 8, 0, 0]}
         />,
@@ -88,34 +185,41 @@ const CallsFrequencyBarChart: React.FC<CallsFrequencyBarChartProps> = ({
     }
 
     if (selectedShift === "total") {
+      // Show all shifts when "All Shifts" is selected - always in Morning, Evening, Night order
       return [
         <Bar
-          key="Total"
-          dataKey="Total"
-          fill={colors.Total}
+          key="Morning"
+          dataKey="Morning"
+          fill={colors.Morning}
+          name="Morning Shift"
+          radius={[8, 8, 0, 0]}
+        />,
+        <Bar
+          key="Evening"
+          dataKey="Evening"
+          fill={colors.Evening}
+          name="Evening Shift"
+          radius={[8, 8, 0, 0]}
+        />,
+        <Bar
+          key="Night"
+          dataKey="Night"
+          fill={colors.Night}
+          name="Night Shift"
           radius={[8, 8, 0, 0]}
         />,
       ];
     }
 
-    // Show all shifts for comparison
+    // Show specific shift
+    const shiftKey = selectedShift.charAt(0).toUpperCase() + selectedShift.slice(1);
+    const shiftName = `${shiftKey} Shift`;
     return [
       <Bar
-        key="Morning"
-        dataKey="Morning"
-        fill={colors.Morning}
-        radius={[8, 8, 0, 0]}
-      />,
-      <Bar
-        key="Evening"
-        dataKey="Evening"
-        fill={colors.Evening}
-        radius={[8, 8, 0, 0]}
-      />,
-      <Bar
-        key="Night"
-        dataKey="Night"
-        fill={colors.Night}
+        key={shiftKey}
+        dataKey={shiftKey}
+        name={shiftName}
+        fill={colors[shiftKey as keyof typeof colors]}
         radius={[8, 8, 0, 0]}
       />,
     ];
@@ -167,16 +271,8 @@ const CallsFrequencyBarChart: React.FC<CallsFrequencyBarChartProps> = ({
           style={{ fontSize: "12px" }}
           tick={{ fill: "#6B7280" }}
         />
-        <Tooltip
-          contentStyle={{
-            backgroundColor: "#FFFFFF",
-            border: "1px solid #E5E7EB",
-            borderRadius: "8px",
-            boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)",
-          }}
-          cursor={{ fill: "rgba(0, 0, 0, 0.05)" }}
-        />
-        <Legend wrapperStyle={{ paddingTop: "20px" }} iconType="circle" />
+        <Tooltip content={<CustomTooltip />} cursor={{ fill: "rgba(0, 0, 0, 0.05)" }} />
+        <Legend content={<CustomLegend />} />
         {getBars()}
       </BarChart>
     </ResponsiveContainer>
