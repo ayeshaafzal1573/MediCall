@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { BarChart3, Download } from "lucide-react";
+import { Bell, TrendingUp, Download } from "lucide-react";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
 import type { DashboardFilters } from "../../../types";
@@ -251,7 +251,7 @@ const CallsFrequencyDashboard: React.FC = () => {
           {!isShiftIncharge && (
             <div className="bg-white rounded-lg shadow p-6">
               <div className="flex items-center justify-between mb-2">
-                <BarChart3 className="w-8 h-8 text-blue-500" />
+                <Bell className="w-8 h-8 text-blue-500" />
               </div>
               <p className="text-sm text-gray-600">Total Calls</p>
               <p className="text-3xl font-bold text-blue-600 mt-2">
@@ -263,7 +263,7 @@ const CallsFrequencyDashboard: React.FC = () => {
           {(!isShiftIncharge || currentShift === "MORNING") && (
             <div className="bg-white rounded-lg shadow p-6">
               <div className="flex items-center justify-between mb-2">
-                <BarChart3 className="w-8 h-8 text-green-500" />
+                <TrendingUp className="w-8 h-8 text-green-500" />
               </div>
               <p className="text-sm text-gray-600">Morning Shift</p>
               <p className="text-3xl font-bold text-green-600 mt-2">
@@ -275,7 +275,7 @@ const CallsFrequencyDashboard: React.FC = () => {
           {(!isShiftIncharge || currentShift === "EVENING") && (
             <div className="bg-white rounded-lg shadow p-6">
               <div className="flex items-center justify-between mb-2">
-                <BarChart3 className="w-8 h-8 text-orange-500" />
+                <TrendingUp className="w-8 h-8 text-orange-500" />
               </div>
               <p className="text-sm text-gray-600">Evening Shift</p>
               <p className="text-3xl font-bold text-orange-600 mt-2">
@@ -287,7 +287,7 @@ const CallsFrequencyDashboard: React.FC = () => {
           {(!isShiftIncharge || currentShift === "NIGHT") && (
             <div className="bg-white rounded-lg shadow p-6">
               <div className="flex items-center justify-between mb-2">
-                <BarChart3 className="w-8 h-8 text-purple-500" />
+                <TrendingUp className="w-8 h-8 text-purple-500" />
               </div>
               <p className="text-sm text-gray-600">Night Shift</p>
               <p className="text-3xl font-bold text-purple-600 mt-2">

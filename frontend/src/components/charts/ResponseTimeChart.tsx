@@ -128,15 +128,6 @@ const ResponseTimeChart: React.FC<ResponseTimeChartProps> = ({
         <LineChart {...chartProps}>
           <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
           <XAxis dataKey="date" {...commonAxisProps} />
-          <YAxis
-            {...commonAxisProps}
-            label={{
-              value: "Response Time (minutes)",
-              angle: -90,
-              position: "insideLeft",
-              style: { fontSize: "12px", fill: "#6B7280" },
-            }}
-          />
           <Tooltip
             contentStyle={{
               backgroundColor: "#FFFFFF",
@@ -163,15 +154,6 @@ const ResponseTimeChart: React.FC<ResponseTimeChartProps> = ({
         <BarChart {...chartProps}>
           <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
           <XAxis dataKey="date" {...commonAxisProps} />
-          <YAxis
-            {...commonAxisProps}
-            label={{
-              value: "Response Time (minutes)",
-              angle: -90,
-              position: "insideLeft",
-              style: { fontSize: "12px", fill: "#6B7280" },
-            }}
-          />
           <Tooltip
             contentStyle={{
               backgroundColor: "#FFFFFF",
