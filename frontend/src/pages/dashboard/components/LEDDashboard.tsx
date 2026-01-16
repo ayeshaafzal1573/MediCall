@@ -256,7 +256,7 @@ const LEDDashboard: React.FC = () => {
         if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
           filters.stationId = user.stationAssignments[0].stationId;
         }
-        
+
         // Refresh active calls immediately (callMap already has the call removed, but fetch to ensure sync)
         // Add retry logic for reliability
         const fetchWithRetry = (retryCount = 0) => {
@@ -268,7 +268,7 @@ const LEDDashboard: React.FC = () => {
                   event.eventType === "CALL" &&
                   (event.status === "PENDING" || event.status === "IN_PROGRESS")
               );
-              
+
               // Update call map to ensure it's in sync
               setCallMap((prevMap) => {
                 const newMap = new Map(prevMap);
@@ -290,7 +290,7 @@ const LEDDashboard: React.FC = () => {
               }
             });
         };
-        
+
         fetchWithRetry();
 
         // Fetch stats and all calls in background (don't block UI update)
@@ -298,7 +298,10 @@ const LEDDashboard: React.FC = () => {
           // Fetch stats for KPI cards
           (async () => {
             const statsFilters: any = {};
-            if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+            if (
+              user?.role === "SHIFT_INCHARGE" &&
+              user.stationAssignments?.[0]
+            ) {
               statsFilters.stationId = user.stationAssignments[0].stationId;
             }
             return await apiService.getOverview(statsFilters);
@@ -306,7 +309,10 @@ const LEDDashboard: React.FC = () => {
           // Fetch all calls for tab counts
           (async () => {
             const allFilters: any = { status: "PENDING" };
-            if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+            if (
+              user?.role === "SHIFT_INCHARGE" &&
+              user.stationAssignments?.[0]
+            ) {
               allFilters.stationId = user.stationAssignments[0].stationId;
             }
             const response = await apiService.getEvents(allFilters);
@@ -319,7 +325,8 @@ const LEDDashboard: React.FC = () => {
         ])
           .then(([statsResponse, allCallsList]) => {
             setResolvedToday(
-              statsResponse.stats.totalCallsToday - statsResponse.stats.activeCalls
+              statsResponse.stats.totalCallsToday -
+                statsResponse.stats.activeCalls
             );
             setCompletionRate(statsResponse.stats.completionRate);
             setAllCalls(allCallsList);
@@ -332,12 +339,12 @@ const LEDDashboard: React.FC = () => {
         const now = Date.now();
         const timeSinceLastFetch = now - lastFetchTimeRef.current;
         const debounceDelay = 300; // 300ms debounce
-        
+
         // Clear any pending fetch
         if (fetchTimeoutRef.current) {
           clearTimeout(fetchTimeoutRef.current);
         }
-        
+
         const fetchActiveCalls = () => {
           lastFetchTimeRef.current = Date.now();
           const filters: any = { status: "PENDING" };
@@ -345,7 +352,7 @@ const LEDDashboard: React.FC = () => {
           if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
             filters.stationId = user.stationAssignments[0].stationId;
           }
-          
+
           // Fetch active calls immediately and update callMap right away
           // Add retry logic for reliability
           const fetchWithRetry = (retryCount = 0) => {
@@ -355,9 +362,10 @@ const LEDDashboard: React.FC = () => {
                 const calls = response.events.filter(
                   (event) =>
                     event.eventType === "CALL" &&
-                    (event.status === "PENDING" || event.status === "IN_PROGRESS")
+                    (event.status === "PENDING" ||
+                      event.status === "IN_PROGRESS")
                 );
-                
+
                 // Update call map IMMEDIATELY for real-time display (don't wait for stats)
                 setCallMap((prevMap) => {
                   const newMap = new Map(prevMap);
@@ -377,13 +385,16 @@ const LEDDashboard: React.FC = () => {
                 }
               });
           };
-          
+
           fetchWithRetry();
         };
-        
+
         // Debounce rapid calls, but ensure we fetch eventually
         if (timeSinceLastFetch < debounceDelay) {
-          fetchTimeoutRef.current = setTimeout(fetchActiveCalls, debounceDelay - timeSinceLastFetch);
+          fetchTimeoutRef.current = setTimeout(
+            fetchActiveCalls,
+            debounceDelay - timeSinceLastFetch
+          );
         } else {
           fetchActiveCalls();
         }
@@ -393,7 +404,10 @@ const LEDDashboard: React.FC = () => {
           // Fetch stats for KPI cards
           (async () => {
             const statsFilters: any = {};
-            if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+            if (
+              user?.role === "SHIFT_INCHARGE" &&
+              user.stationAssignments?.[0]
+            ) {
               statsFilters.stationId = user.stationAssignments[0].stationId;
             }
             return await apiService.getOverview(statsFilters);
@@ -401,7 +415,10 @@ const LEDDashboard: React.FC = () => {
           // Fetch all calls for tab counts
           (async () => {
             const allFilters: any = { status: "PENDING" };
-            if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+            if (
+              user?.role === "SHIFT_INCHARGE" &&
+              user.stationAssignments?.[0]
+            ) {
               allFilters.stationId = user.stationAssignments[0].stationId;
             }
             const response = await apiService.getEvents(allFilters);
@@ -415,7 +432,8 @@ const LEDDashboard: React.FC = () => {
           .then(([statsResponse, allCallsList]) => {
             // Update stats for KPI cards
             setResolvedToday(
-              statsResponse.stats.totalCallsToday - statsResponse.stats.activeCalls
+              statsResponse.stats.totalCallsToday -
+                statsResponse.stats.activeCalls
             );
             setCompletionRate(statsResponse.stats.completionRate);
 
@@ -495,17 +513,19 @@ const LEDDashboard: React.FC = () => {
       "";
     const portType = call.port?.portType === "TOILET" ? "T" : "B";
     // Get room type name as received from backend (no short term mapping)
-    const roomType = call.room?.roomType || (call as any).port?.device?.room?.roomType;
+    const roomType =
+      call.room?.roomType || (call as any).port?.device?.room?.roomType;
     let roomTypeName = "Room";
-    
+
     if (roomType) {
       // Use name if available, otherwise use code, otherwise use shortName as fallback
-      roomTypeName = (roomType as any)?.name || 
-                     (roomType as any)?.code?.replace(/_/g, " ") || 
-                     (roomType as any)?.shortName || 
-                     "Room";
+      roomTypeName =
+        (roomType as any)?.name ||
+        (roomType as any)?.code?.replace(/_/g, " ") ||
+        (roomType as any)?.shortName ||
+        "Room";
     }
-    
+
     return {
       portId,
       roomNumber,
@@ -532,31 +552,27 @@ const LEDDashboard: React.FC = () => {
   );
 
   // Get priority color based on LED Indicator Config thresholds
-  // Toilet calls ALWAYS show red indicator (HIGH PRIORITY)
+  // Uses seconds-based comparison: 0 to greenThreshold minutes = green, >greenThreshold to orangeThreshold = orange, >orangeThreshold = red
   const getPriorityColor = useCallback(
     (call: CallEvent, duration: number): string => {
-      // Toilets are always red (HIGH PRIORITY)
-      if (call.port?.portType === "TOILET" || call.priority === "HIGH") {
-        return "bg-red-500";
-      }
-      const minutes = Math.floor(duration / 60);
-      if (minutes <= ledConfig.greenThreshold) return "bg-green-500";
-      if (minutes <= ledConfig.orangeThreshold) return "bg-orange-500";
+      const greenThresholdSeconds = ledConfig.greenThreshold * 60;
+      const orangeThresholdSeconds = ledConfig.orangeThreshold * 60;
+      if (duration <= greenThresholdSeconds) return "bg-green-500";
+      if (duration <= orangeThresholdSeconds) return "bg-orange-500";
       return "bg-red-500";
     },
     [ledConfig]
   );
 
-  // Get urgency badge color
+  // Get urgency badge color based on LED Indicator Config thresholds (seconds-based)
   const getUrgencyBadgeColor = useCallback(
     (call: CallEvent, duration: number): string => {
-      // Toilets get orange badge (HIGH PRIORITY)
-      if (call.port?.portType === "TOILET" || call.priority === "HIGH") {
+      const greenThresholdSeconds = ledConfig.greenThreshold * 60;
+      const orangeThresholdSeconds = ledConfig.orangeThreshold * 60;
+      if (duration <= greenThresholdSeconds)
+        return "bg-green-100 text-green-800";
+      if (duration <= orangeThresholdSeconds)
         return "bg-orange-100 text-orange-800";
-      }
-      const minutes = Math.floor(duration / 60);
-      if (minutes <= ledConfig.greenThreshold) return "bg-green-100 text-green-800";
-      if (minutes <= ledConfig.orangeThreshold) return "bg-orange-100 text-orange-800";
       return "bg-red-100 text-red-800";
     },
     [ledConfig]
@@ -601,9 +617,7 @@ const LEDDashboard: React.FC = () => {
             <div className="text-xl font-bold text-gray-900">
               {currentTime.toLocaleTimeString("en-US", { hour12: false })}
             </div>
-            <div className="text-xs text-gray-400">
-              Ctrl+S to exit
-            </div>
+            <div className="text-xs text-gray-400">Ctrl+S to exit</div>
           </div>
         </div>
       </div>
@@ -718,15 +732,19 @@ const LEDDashboard: React.FC = () => {
                 // Toilet calls ALWAYS come first, regardless of timestamp or priority
                 // Use portId prefix as primary check (always available and reliable)
                 // Format: "T-201" = Toilet, "B-201" = Bed
-                const aPortId = (a.port?.portId || a.portId || "").toUpperCase().trim();
-                const bPortId = (b.port?.portId || b.portId || "").toUpperCase().trim();
+                const aPortId = (a.port?.portId || a.portId || "")
+                  .toUpperCase()
+                  .trim();
+                const bPortId = (b.port?.portId || b.portId || "")
+                  .toUpperCase()
+                  .trim();
                 const aIsToilet = aPortId.startsWith("T-");
                 const bIsToilet = bPortId.startsWith("T-");
-                
+
                 // Toilet calls always come first
                 if (aIsToilet && !bIsToilet) return -1; // Toilet before Bed
-                if (!aIsToilet && bIsToilet) return 1;  // Bed after Toilet
-                
+                if (!aIsToilet && bIsToilet) return 1; // Bed after Toilet
+
                 // Both are same type (both toilets or both beds)
                 // Sort by priority first, then by timestamp (newest first)
                 const priorityOrder = {
@@ -750,9 +768,9 @@ const LEDDashboard: React.FC = () => {
               })
               .concat(
                 // Pad with empty cards to show minimum 15 items
-                (Array(Math.max(0, 15 - activeCalls.length))
+                Array(Math.max(0, 15 - activeCalls.length))
                   .fill(null)
-                  .map((_, i) => ({ id: `empty-${i}`, isEmpty: true })) as any)
+                  .map((_, i) => ({ id: `empty-${i}`, isEmpty: true })) as any
               )
               .slice(0, 15) // Show exactly 15 cards
               .map((call: any) => {
@@ -771,35 +789,32 @@ const LEDDashboard: React.FC = () => {
                 const display = formatDeviceDisplay(call);
                 const callDuration = getCallDuration(call);
                 const priorityColor = getPriorityColor(call, callDuration);
-                const minutes = Math.floor(callDuration / 60);
                 const totalSeconds = callDuration;
-                
+
                 // Calculate progress bar percentage based on configurable thresholds from database
-                // Green: 0 to greenThreshold, Orange: greenThreshold to orangeThreshold, Red: >= orangeThreshold
+                // Uses seconds-based comparison for accurate threshold detection
+                const greenRangeSeconds = ledConfig.greenThreshold * 60;
+                const orangeRangeSeconds = ledConfig.orangeThreshold * 60;
                 let progressPercent = 0;
-                if (call.port?.portType === "TOILET" || call.priority === "HIGH") {
-                  // Toilets always show full red
-                  progressPercent = 100;
+
+                // All calls (beds, toilets, all priorities) use LED config thresholds
+                if (totalSeconds <= greenRangeSeconds) {
+                  // Green zone: 0 to greenThreshold minutes
+                  progressPercent = (totalSeconds / greenRangeSeconds) * 33;
+                } else if (totalSeconds <= orangeRangeSeconds) {
+                  // Orange zone: >greenThreshold to orangeThreshold minutes
+                  const orangeZoneSeconds =
+                    orangeRangeSeconds - greenRangeSeconds;
+                  const secondsInOrange = totalSeconds - greenRangeSeconds;
+                  progressPercent =
+                    33 + (secondsInOrange / orangeZoneSeconds) * 33;
                 } else {
-                  // For beds, calculate based on configurable thresholds
-                  if (minutes < ledConfig.greenThreshold) {
-                    // Green: 0 to greenThreshold minutes
-                    const greenRangeSeconds = ledConfig.greenThreshold * 60;
-                    progressPercent = (totalSeconds / greenRangeSeconds) * 33;
-                  } else if (minutes < ledConfig.orangeThreshold) {
-                    // Orange: greenThreshold to orangeThreshold minutes
-                    const greenRangeSeconds = ledConfig.greenThreshold * 60;
-                    const orangeRangeSeconds = (ledConfig.orangeThreshold - ledConfig.greenThreshold) * 60;
-                    const secondsInOrange = totalSeconds - greenRangeSeconds;
-                    progressPercent = 33 + (secondsInOrange / orangeRangeSeconds) * 33;
-                  } else {
-                    // Red: >= orangeThreshold minutes
-                    const orangeRangeSeconds = ledConfig.orangeThreshold * 60;
-                    const secondsInRed = totalSeconds - orangeRangeSeconds;
-                    progressPercent = 66 + Math.min((secondsInRed / orangeRangeSeconds) * 34, 34);
-                  }
-                  progressPercent = Math.min(progressPercent, 100);
+                  // Red zone: >orangeThreshold minutes
+                  const secondsInRed = totalSeconds - orangeRangeSeconds;
+                  progressPercent =
+                    66 + Math.min((secondsInRed / orangeRangeSeconds) * 34, 34);
                 }
+                progressPercent = Math.min(progressPercent, 100);
 
                 return (
                   <div
@@ -813,7 +828,10 @@ const LEDDashboard: React.FC = () => {
                     ></div>
 
                     {/* Port ID and Room Type on same line - blue color matching Ward button */}
-                    <div className="text-lg font-bold mb-3" style={{ color: "#4F90C0" }}>
+                    <div
+                      className="text-lg font-bold mb-3"
+                      style={{ color: "#4F90C0" }}
+                    >
                       {display.portId} {display.roomTypeName}
                     </div>
 

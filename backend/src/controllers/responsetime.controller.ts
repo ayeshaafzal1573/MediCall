@@ -133,13 +133,16 @@ export class ResponseTimeController {
       .filter((rt): rt is number => rt !== null);
 
     // Group historical data by date and shift for trends
-    const trends: Array<{
-      date: string;
-      morning: number;
-      evening: number;
-      night: number;
-      total: number;
-    }> = [];
+    // We need to track both sum and count to calculate averages
+    const trendsData: Record<
+      string,
+      {
+        morning: { sum: number; count: number };
+        evening: { sum: number; count: number };
+        night: { sum: number; count: number };
+        total: { sum: number; count: number };
+      }
+    > = {};
 
     const responseTimeByShift: Record<string, number> = {
       MORNING: 0,
@@ -156,14 +159,38 @@ export class ResponseTimeController {
       }
       responseTimeByShift[reset.shift] += responseTime;
 
-      let trend = trends.find((t) => t.date === date);
-      if (!trend) {
-        trend = { date, morning: 0, evening: 0, night: 0, total: 0 };
-        trends.push(trend);
+      if (!trendsData[date]) {
+        trendsData[date] = {
+          morning: { sum: 0, count: 0 },
+          evening: { sum: 0, count: 0 },
+          night: { sum: 0, count: 0 },
+          total: { sum: 0, count: 0 },
+        };
       }
-      trend[reset.shift.toLowerCase() as "morning" | "evening" | "night"] +=
-        responseTime;
-      trend.total += responseTime;
+
+      const shiftKey = reset.shift.toLowerCase() as "morning" | "evening" | "night";
+      trendsData[date][shiftKey].sum += responseTime;
+      trendsData[date][shiftKey].count += 1;
+      trendsData[date].total.sum += responseTime;
+      trendsData[date].total.count += 1;
+    });
+
+    // Convert to trends array with averages
+    const trends: Array<{
+      date: string;
+      morning: number;
+      evening: number;
+      night: number;
+      total: number;
+    }> = Object.keys(trendsData).map((date) => {
+      const data = trendsData[date];
+      return {
+        date,
+        morning: data.morning.count > 0 ? data.morning.sum / data.morning.count : 0,
+        evening: data.evening.count > 0 ? data.evening.sum / data.evening.count : 0,
+        night: data.night.count > 0 ? data.night.sum / data.night.count : 0,
+        total: data.total.count > 0 ? data.total.sum / data.total.count : 0,
+      };
     });
 
     // Calculate averages for historical data

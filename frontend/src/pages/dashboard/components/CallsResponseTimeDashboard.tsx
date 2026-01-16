@@ -1,11 +1,21 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { Clock, Download, Filter, TrendingUp } from "lucide-react";
+import { Clock, Download, TrendingUp } from "lucide-react";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
 import type { DashboardFilters } from "../../../types";
 import { exportResponseTimeToPDF } from "../../../utils/pdfExport";
 import { exportResponseTimeToExcel } from "../../../utils/excelExport";
 import ResponseTimeChart from "../../../components/charts/ResponseTimeChart";
+import { useTableSort } from "../../../hooks/useTableSort";
+
+// Sortable trend type for table
+type SortableResponseTrend = {
+  date: string;
+  morning: number;
+  evening: number;
+  night: number;
+  total: number;
+};
 
 const CallsResponseTimeDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -67,6 +77,13 @@ const CallsResponseTimeDashboard: React.FC = () => {
 
   const currentShift = getCurrentShift();
   const isShiftIncharge = user?.role === "SHIFT_INCHARGE";
+  const isHeadNurse = user?.role === "HOUSE_NURSING";
+  const isHouseOfNursing = user?.role === "HOUSE_OF_NURSING";
+  const isAdmin = user?.role === "ADMIN";
+
+  // Determine if user can see all filters or only ward filter
+  const canSeeAllFilters = isAdmin || isHouseOfNursing;
+  const canSeeWardFilter = isAdmin || isHouseOfNursing || isHeadNurse;
 
   // Fetch rooms, stations, and shift incharges for filters
   useEffect(() => {
@@ -120,14 +137,22 @@ const CallsResponseTimeDashboard: React.FC = () => {
     fetchData();
   }, [filters]);
 
-  // Update filters when user changes (for SHIFT_INCHARGE station filtering)
+  // Update filters when user changes (for RBAC-based filtering)
   useEffect(() => {
     if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+      // SI: Only their assigned ward & shift
+      setFilters((prev) => ({
+        ...prev,
+        stationId: user.stationAssignments[0].stationId,
+      }));
+    } else if (user?.role === "HOUSE_NURSING" && user.stationAssignments?.[0]) {
+      // HN: Only their assigned ward, all shifts
       setFilters((prev) => ({
         ...prev,
         stationId: user.stationAssignments[0].stationId,
       }));
     }
+    // HON and ADMIN: No automatic filtering (can see all)
   }, [user]);
 
   const fetchData = async (): Promise<void> => {
@@ -145,7 +170,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
     }
   };
 
-  const handleExport = (): void => {
+  const handleExport = async (): Promise<void> => {
     if (!data) return;
     const currentDate = new Date().toLocaleString("en-US", {
       weekday: "long",
@@ -155,7 +180,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
       hour: "2-digit",
       minute: "2-digit",
     });
-    exportResponseTimeToPDF(data, currentDate);
+    await exportResponseTimeToPDF(data, currentDate, "response-time-chart");
   };
 
   const formatTime = (seconds: number): string => {
@@ -211,20 +236,47 @@ const CallsResponseTimeDashboard: React.FC = () => {
     };
   }, [data]);
 
+  // Create sortable data for tabular display
+  const sortableResponseTrends: SortableResponseTrend[] = useMemo(() => {
+    if (!data) return [];
+    return data.trends.map((t) => ({
+      date: t.date,
+      morning: t.morning,
+      evening: t.evening,
+      night: t.night,
+      total: t.total,
+    }));
+  }, [data]);
+
+  const {
+    sortedData: sortedResponseTrends,
+    handleSort: handleResponseSort,
+    getSortIcon: getResponseSortIcon,
+    getSortClass: getResponseSortClass,
+  } = useTableSort<SortableResponseTrend>(sortableResponseTrends);
+
+  // Format response time in minutes and seconds
+  const formatMinutes = (seconds: number) => {
+    if (seconds === 0) return "-";
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.round(seconds % 60);
+    return `${mins}m ${secs}s`;
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 px-6 py-6">
       {/* Header */}
-      <div className="flex justify-between items-start mb-2">
+      <div className="flex justify-between items-start mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">
             Response Time Analysis
           </h1>
-          <p className="text-gray-600 mt-1">
+          <p className="text-sm text-gray-600">
             Track and improve response times across all shifts
           </p>
         </div>
         <div className="flex gap-3">
-          {user?.role === "ADMIN" && data && (
+          {isAdmin && data && (
             <button
               onClick={() => exportResponseTimeToExcel(data)}
               style={{ backgroundColor: "#4F90C0" }}
@@ -234,6 +286,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
               Export Excel
             </button>
           )}
+          {/* All roles can export PDF */}
           <button
             onClick={handleExport}
             style={{ backgroundColor: "#4F90C0" }}
@@ -304,28 +357,165 @@ const CallsResponseTimeDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* Filters */}
-      <div className="bg-white rounded-lg shadow p-6">
-        <div className="flex items-center gap-4 flex-wrap">
-          <Filter className="w-5 h-5 text-gray-500" />
-          <div className="flex gap-4 flex-wrap">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Date Range
-              </label>
-              <select
-                value={dateRangePreset}
-                onChange={(e) => setDateRangePreset(e.target.value as any)}
-                className="px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-              >
-                <option value="24h">Last 24 hrs</option>
-                <option value="7d">Last 7d</option>
-                <option value="30d">Last 30d</option>
-                <option value="custom">Custom Date Range</option>
-              </select>
+      {loading ? (
+        <div className="bg-white rounded-lg shadow p-12 text-center">
+          <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading response time data...</p>
+        </div>
+      ) : data ? (
+        <>
+          {/* Response Time Trends */}
+          <div className="bg-white rounded-lg shadow p-6">
+            {/* Title and Description */}
+            <div className="mb-6">
+              <h2 className="text-xl font-semibold text-gray-900">
+                Response Time Trends
+              </h2>
+              <p className="text-sm text-gray-600 mt-1">
+                Monitor response time performance across different shifts
+              </p>
             </div>
+
+            {/* Filters Grid - First Row */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Date Range
+                </label>
+                <select
+                  value={dateRangePreset}
+                  onChange={(e) => setDateRangePreset(e.target.value as any)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
+                >
+                  <option value="24h">Last 24 Hours</option>
+                  <option value="7d">Last 7 Days</option>
+                  <option value="30d">Last 30 Days</option>
+                  <option value="custom">Custom Range</option>
+                </select>
+              </div>
+              {canSeeAllFilters && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Response Time
+                  </label>
+                  <select
+                    value={filters.responseTimeFilter || "all"}
+                    onChange={(e) =>
+                      setFilters({
+                        ...filters,
+                        responseTimeFilter: e.target.value as any,
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
+                  >
+                    <option value="all">All Responses</option>
+                    <option value="less3">Less than 3 mins</option>
+                    <option value="3to5">3-5 mins</option>
+                    <option value="5to10">5-10 mins</option>
+                    <option value="more10">More than 10 mins</option>
+                  </select>
+                </div>
+              )}
+              {canSeeAllFilters && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Room
+                  </label>
+                  <select
+                    value={filters.roomId || ""}
+                    onChange={(e) =>
+                      setFilters({
+                        ...filters,
+                        roomId: e.target.value || undefined,
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
+                  >
+                    <option value="">All Rooms</option>
+                    {rooms.map((room) => (
+                      <option key={room.id} value={room.id}>
+                        {room.roomNumber} -{" "}
+                        {typeof room.roomType === "object"
+                          ? room.roomType?.name || room.roomType?.code
+                          : room.roomType}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            {/* Filters Grid - Second Row */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Chart Type
+                </label>
+                <select
+                  value={chartType}
+                  onChange={(e) =>
+                    setChartType(e.target.value as "line" | "bar")
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
+                >
+                  <option value="line">Line Chart</option>
+                  <option value="bar">Bar Chart</option>
+                </select>
+              </div>
+              {canSeeAllFilters && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Shift Incharge
+                  </label>
+                  <select
+                    value={(filters as any).loggedByUserId || ""}
+                    onChange={(e) =>
+                      setFilters({
+                        ...filters,
+                        loggedByUserId: e.target.value || undefined,
+                      } as any)
+                    }
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
+                  >
+                    <option value="">All Incharges</option>
+                    {shiftIncharges.map((incharge) => (
+                      <option key={incharge.id} value={incharge.id}>
+                        {incharge.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {canSeeWardFilter && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Ward
+                  </label>
+                  <select
+                    value={filters.stationId || ""}
+                    onChange={(e) =>
+                      setFilters({
+                        ...filters,
+                        stationId: e.target.value || undefined,
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
+                    disabled={isHeadNurse || isShiftIncharge} // HN and SI have fixed ward
+                  >
+                    <option value="">All Wards</option>
+                    {stations.map((station) => (
+                      <option key={station.id} value={station.id}>
+                        {station.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            {/* Custom Date Range (shown when custom is selected) */}
             {dateRangePreset === "custom" && (
-              <>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Start Date
@@ -345,7 +535,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
                         },
                       })
                     }
-                    className="px-3 py-2 border border-gray-300 rounded-lg"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                   />
                 </div>
                 <div>
@@ -365,141 +555,12 @@ const CallsResponseTimeDashboard: React.FC = () => {
                         },
                       })
                     }
-                    className="px-3 py-2 border border-gray-300 rounded-lg"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                   />
                 </div>
-              </>
-            )}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Response Time
-              </label>
-              <select
-                value={filters.responseTimeFilter || "all"}
-                onChange={(e) =>
-                  setFilters({
-                    ...filters,
-                    responseTimeFilter: e.target.value as any,
-                  })
-                }
-                className="px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-              >
-                <option value="all">All Responses</option>
-                <option value="less3">Less than 3 mins</option>
-                <option value="3to5">3-5 mins</option>
-                <option value="5to10">5-10 mins</option>
-                <option value="more10">More than 10 mins</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Room
-              </label>
-              <select
-                value={filters.roomId || ""}
-                onChange={(e) =>
-                  setFilters({
-                    ...filters,
-                    roomId: e.target.value || undefined,
-                  })
-                }
-                className="px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-              >
-                <option value="">All Rooms</option>
-                {rooms.map((room) => (
-                  <option key={room.id} value={room.id}>
-                    {room.roomNumber} -{" "}
-                    {typeof room.roomType === "object"
-                      ? room.roomType?.name || room.roomType?.code
-                      : room.roomType}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Chart Type
-              </label>
-              <select
-                value={chartType}
-                onChange={(e) => setChartType(e.target.value as "line" | "bar")}
-                className="px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-              >
-                <option value="line">Line Chart</option>
-                <option value="bar">Bar Chart</option>
-              </select>
-            </div>
-            {user?.role === "ADMIN" || user?.role === "HOUSE_OF_NURSING" ? (
-              <>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Shift Incharge
-                  </label>
-                  <select
-                    value={(filters as any).loggedByUserId || ""}
-                    onChange={(e) =>
-                      setFilters({
-                        ...filters,
-                        loggedByUserId: e.target.value || undefined,
-                      } as any)
-                    }
-                    className="px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-                  >
-                    <option value="">All Incharges</option>
-                    {shiftIncharges.map((incharge) => (
-                      <option key={incharge.id} value={incharge.id}>
-                        {incharge.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Station/Ward
-                  </label>
-                  <select
-                    value={filters.stationId || ""}
-                    onChange={(e) =>
-                      setFilters({
-                        ...filters,
-                        stationId: e.target.value || undefined,
-                      })
-                    }
-                    className="px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-                  >
-                    <option value="">All Wards</option>
-                    {stations.map((station) => (
-                      <option key={station.id} value={station.id}>
-                        {station.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </>
-            ) : null}
-          </div>
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="bg-white rounded-lg shadow p-12 text-center">
-          <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading response time data...</p>
-        </div>
-      ) : data ? (
-        <>
-          {/* Response Time Trends */}
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="flex justify-between items-center mb-4">
-              <div>
-                <h2 className="text-xl font-semibold text-gray-900">
-                  Response Time Trends
-                </h2>
-                <p className="text-sm text-gray-600 mt-1">
-                  Monitor response time performance across different shifts
-                </p>
+                <div className="hidden md:block"></div>
               </div>
-            </div>
+            )}
 
             {/* Shift Selection Buttons */}
             <div className="flex gap-2 mb-6">
@@ -583,7 +644,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
             </div>
 
             {/* Response Time Chart */}
-            <div className="mb-4">
+            <div id="response-time-chart" className="mb-6">
               <ResponseTimeChart
                 data={data.trends}
                 selectedShift={selectedShift}
@@ -591,6 +652,191 @@ const CallsResponseTimeDashboard: React.FC = () => {
                 isShiftIncharge={isShiftIncharge}
                 currentShift={currentShift}
               />
+            </div>
+
+            {/* Tabular Data */}
+            <div className="border-t border-gray-200 pt-6">
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                Daily Response Time Data
+              </h3>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th
+                        onClick={() => handleResponseSort("date")}
+                        className={`px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
+                          "date"
+                        )}`}
+                      >
+                        <div className="flex items-center gap-1">
+                          Date
+                          {getResponseSortIcon("date") && (
+                            <span className="text-gray-400">
+                              {getResponseSortIcon("date")}
+                            </span>
+                          )}
+                        </div>
+                      </th>
+                      <th
+                        onClick={() => handleResponseSort("morning")}
+                        className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
+                          "morning"
+                        )}`}
+                      >
+                        <div className="flex items-center justify-center gap-1">
+                          <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                          Morning
+                          {getResponseSortIcon("morning") && (
+                            <span className="text-gray-400">
+                              {getResponseSortIcon("morning")}
+                            </span>
+                          )}
+                        </div>
+                      </th>
+                      <th
+                        onClick={() => handleResponseSort("evening")}
+                        className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
+                          "evening"
+                        )}`}
+                      >
+                        <div className="flex items-center justify-center gap-1">
+                          <span className="w-2 h-2 bg-orange-500 rounded-full"></span>
+                          Evening
+                          {getResponseSortIcon("evening") && (
+                            <span className="text-gray-400">
+                              {getResponseSortIcon("evening")}
+                            </span>
+                          )}
+                        </div>
+                      </th>
+                      <th
+                        onClick={() => handleResponseSort("night")}
+                        className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
+                          "night"
+                        )}`}
+                      >
+                        <div className="flex items-center justify-center gap-1">
+                          <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
+                          Night
+                          {getResponseSortIcon("night") && (
+                            <span className="text-gray-400">
+                              {getResponseSortIcon("night")}
+                            </span>
+                          )}
+                        </div>
+                      </th>
+                      <th
+                        onClick={() => handleResponseSort("total")}
+                        className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
+                          "total"
+                        )}`}
+                      >
+                        <div className="flex items-center justify-center gap-1">
+                          Average
+                          {getResponseSortIcon("total") && (
+                            <span className="text-gray-400">
+                              {getResponseSortIcon("total")}
+                            </span>
+                          )}
+                        </div>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {sortedResponseTrends.map((trend, index) => (
+                      <tr key={index} className="hover:bg-gray-50">
+                        <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                          {new Date(trend.date).toLocaleDateString("en-US", {
+                            weekday: "short",
+                            month: "short",
+                            day: "numeric",
+                          })}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-center text-green-600 font-medium">
+                          {formatMinutes(trend.morning)}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-center text-orange-600 font-medium">
+                          {formatMinutes(trend.evening)}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-center text-purple-600 font-medium">
+                          {formatMinutes(trend.night)}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-center font-bold text-gray-900">
+                          {formatMinutes(trend.total)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="bg-gray-50">
+                    <tr>
+                      <td className="px-4 py-3 text-sm font-bold text-gray-900">
+                        Average
+                      </td>
+                      <td className="px-4 py-3 text-sm text-center font-bold text-green-600">
+                        {(() => {
+                          const validTrends = data.trends.filter(
+                            (t) => t.morning > 0
+                          );
+                          const avg =
+                            validTrends.length > 0
+                              ? validTrends.reduce(
+                                  (sum, t) => sum + t.morning,
+                                  0
+                                ) / validTrends.length
+                              : 0;
+                          return formatMinutes(avg);
+                        })()}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-center font-bold text-orange-600">
+                        {(() => {
+                          const validTrends = data.trends.filter(
+                            (t) => t.evening > 0
+                          );
+                          const avg =
+                            validTrends.length > 0
+                              ? validTrends.reduce(
+                                  (sum, t) => sum + t.evening,
+                                  0
+                                ) / validTrends.length
+                              : 0;
+                          return formatMinutes(avg);
+                        })()}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-center font-bold text-purple-600">
+                        {(() => {
+                          const validTrends = data.trends.filter(
+                            (t) => t.night > 0
+                          );
+                          const avg =
+                            validTrends.length > 0
+                              ? validTrends.reduce(
+                                  (sum, t) => sum + t.night,
+                                  0
+                                ) / validTrends.length
+                              : 0;
+                          return formatMinutes(avg);
+                        })()}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-center font-bold text-gray-900">
+                        {(() => {
+                          const validTrends = data.trends.filter(
+                            (t) => t.total > 0
+                          );
+                          const avg =
+                            validTrends.length > 0
+                              ? validTrends.reduce(
+                                  (sum, t) => sum + t.total,
+                                  0
+                                ) / validTrends.length
+                              : 0;
+                          return formatMinutes(avg);
+                        })()}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
             </div>
           </div>
         </>

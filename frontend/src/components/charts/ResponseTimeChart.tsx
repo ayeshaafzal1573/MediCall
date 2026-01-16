@@ -33,14 +33,14 @@ const ResponseTimeChart: React.FC<ResponseTimeChartProps> = ({
   isShiftIncharge,
   currentShift,
 }) => {
-  // Format data based on selected shift
+  // Format data based on selected shift - data already contains average response times
   const chartData = data.map((item) => {
     const formattedDate = new Date(item.date).toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
     });
 
-    // Convert seconds to minutes for display
+    // Convert seconds to minutes for display - item values are already averages
     const toMinutes = (seconds: number) => (seconds / 60).toFixed(2);
 
     if (isShiftIncharge) {
@@ -56,6 +56,7 @@ const ResponseTimeChart: React.FC<ResponseTimeChartProps> = ({
     }
 
     if (selectedShift === "all") {
+      // Ensure order: Morning, Evening, Night
       return {
         date: formattedDate,
         Morning: parseFloat(toMinutes(item.morning)),
@@ -83,13 +84,103 @@ const ResponseTimeChart: React.FC<ResponseTimeChartProps> = ({
     NIGHT: "#8B5CF6",
   };
 
-  // Get data keys based on selection
+  // Custom tooltip to ensure order: Morning, Evening, Night
+  const CustomTooltip = ({ active, payload, label }: any) => {
+    if (active && payload && payload.length) {
+      // Sort payload to ensure Morning, Evening, Night order
+      const orderedPayload = [...payload].sort((a, b) => {
+        const order = ["Morning", "MORNING", "Evening", "EVENING", "Night", "NIGHT"];
+        const aIndex = order.indexOf(a.dataKey);
+        const bIndex = order.indexOf(b.dataKey);
+        return aIndex - bIndex;
+      });
+
+      return (
+        <div
+          style={{
+            backgroundColor: "#FFFFFF",
+            border: "1px solid #E5E7EB",
+            borderRadius: "8px",
+            boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)",
+            padding: "12px",
+          }}
+        >
+          <p style={{ marginBottom: "8px", fontWeight: 600, color: "#111827" }}>
+            {label}
+          </p>
+          {orderedPayload.map((entry: any, index: number) => {
+            const shiftName =
+              entry.dataKey === "MORNING"
+                ? "Morning Shift"
+                : entry.dataKey === "EVENING"
+                ? "Evening Shift"
+                : entry.dataKey === "NIGHT"
+                ? "Night Shift"
+                : entry.name || entry.dataKey;
+            return (
+              <p
+                key={index}
+                style={{
+                  margin: "4px 0",
+                  color: entry.color,
+                  fontSize: "14px",
+                }}
+              >
+                {shiftName} : {entry.value} min
+              </p>
+            );
+          })}
+        </div>
+      );
+    }
+    return null;
+  };
+
+  // Custom Legend to ensure order: Morning, Evening, Night
+  const CustomLegend = ({ payload }: any) => {
+    if (!payload || !payload.length) return null;
+
+    // Sort payload to ensure Morning, Evening, Night order
+    const orderedPayload = [...payload].sort((a: any, b: any) => {
+      const order = ["Morning", "MORNING", "Evening", "EVENING", "Night", "NIGHT"];
+      const aIndex = order.indexOf(a.dataKey);
+      const bIndex = order.indexOf(b.dataKey);
+      // If not found in order, keep original position
+      if (aIndex === -1 && bIndex === -1) return 0;
+      if (aIndex === -1) return 1;
+      if (bIndex === -1) return -1;
+      return aIndex - bIndex;
+    });
+
+    return (
+      <div style={{ display: "flex", justifyContent: "center", paddingTop: "20px", gap: "24px" }}>
+        {orderedPayload.map((entry: any, index: number) => (
+          <div key={index} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <span
+              style={{
+                display: "inline-block",
+                width: "12px",
+                height: "12px",
+                borderRadius: "50%",
+                backgroundColor: entry.color,
+              }}
+            />
+            <span style={{ fontSize: "14px", color: "#6B7280" }}>
+              {entry.value || entry.name}
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  // Get data keys based on selection - always in Morning, Evening, Night order
   const getDataKeys = (): string[] => {
     if (isShiftIncharge) {
       return [currentShift];
     }
     if (selectedShift === "all") {
-      return ["Morning", "Evening", "Night"];
+      return ["Morning", "Evening", "Night"]; // Always in this order
     }
     return [selectedShift.charAt(0).toUpperCase() + selectedShift.slice(1)];
   };
@@ -128,68 +219,68 @@ const ResponseTimeChart: React.FC<ResponseTimeChartProps> = ({
         <LineChart {...chartProps}>
           <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
           <XAxis dataKey="date" {...commonAxisProps} />
-          <YAxis
-            {...commonAxisProps}
-            label={{
-              value: "Response Time (minutes)",
-              angle: -90,
-              position: "insideLeft",
-              style: { fontSize: "12px", fill: "#6B7280" },
-            }}
-          />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: "#FFFFFF",
-              border: "1px solid #E5E7EB",
-              borderRadius: "8px",
-              boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)",
-            }}
-            formatter={(value: any) => [`${value} min`, ""]}
-          />
-          <Legend wrapperStyle={{ paddingTop: "20px" }} iconType="circle" />
-          {dataKeys.map((key) => (
-            <Line
-              key={key}
-              type="monotone"
-              dataKey={key}
-              stroke={colors[key as keyof typeof colors]}
-              strokeWidth={2}
-              dot={{ r: 4 }}
-              activeDot={{ r: 6 }}
-            />
-          ))}
+          <Tooltip content={<CustomTooltip />} />
+          <Legend content={<CustomLegend />} />
+          {dataKeys.map((key) => {
+            const shiftName =
+              key === "MORNING"
+                ? "Morning Shift"
+                : key === "EVENING"
+                ? "Evening Shift"
+                : key === "NIGHT"
+                ? "Night Shift"
+                : key === "Morning"
+                ? "Morning Shift"
+                : key === "Evening"
+                ? "Evening Shift"
+                : key === "Night"
+                ? "Night Shift"
+                : key;
+            return (
+              <Line
+                key={key}
+                type="monotone"
+                dataKey={key}
+                name={shiftName}
+                stroke={colors[key as keyof typeof colors]}
+                strokeWidth={2}
+                dot={{ r: 4 }}
+                activeDot={{ r: 6 }}
+              />
+            );
+          })}
         </LineChart>
       ) : (
         <BarChart {...chartProps}>
           <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
           <XAxis dataKey="date" {...commonAxisProps} />
-          <YAxis
-            {...commonAxisProps}
-            label={{
-              value: "Response Time (minutes)",
-              angle: -90,
-              position: "insideLeft",
-              style: { fontSize: "12px", fill: "#6B7280" },
-            }}
-          />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: "#FFFFFF",
-              border: "1px solid #E5E7EB",
-              borderRadius: "8px",
-              boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)",
-            }}
-            formatter={(value: any) => [`${value} min`, ""]}
-          />
-          <Legend wrapperStyle={{ paddingTop: "20px" }} iconType="circle" />
-          {dataKeys.map((key) => (
-            <Bar
-              key={key}
-              dataKey={key}
-              fill={colors[key as keyof typeof colors]}
-              radius={[8, 8, 0, 0]}
-            />
-          ))}
+          <Tooltip content={<CustomTooltip />} />
+          <Legend content={<CustomLegend />} />
+          {dataKeys.map((key) => {
+            const shiftName =
+              key === "MORNING"
+                ? "Morning Shift"
+                : key === "EVENING"
+                ? "Evening Shift"
+                : key === "NIGHT"
+                ? "Night Shift"
+                : key === "Morning"
+                ? "Morning Shift"
+                : key === "Evening"
+                ? "Evening Shift"
+                : key === "Night"
+                ? "Night Shift"
+                : key;
+            return (
+              <Bar
+                key={key}
+                dataKey={key}
+                name={shiftName}
+                fill={colors[key as keyof typeof colors]}
+                radius={[8, 8, 0, 0]}
+              />
+            );
+          })}
         </BarChart>
       )}
     </ResponsiveContainer>

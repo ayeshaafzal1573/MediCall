@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import html2canvas from "html2canvas";
 import type { CallEvent } from "../types";
 
 const BUTTON_COLOR = "#4F90C0"; // rgb(79, 144, 192)
@@ -143,7 +144,7 @@ export const exportOverviewToPDF = (
 /**
  * Export Response Time Dashboard data to PDF
  */
-export const exportResponseTimeToPDF = (
+export const exportResponseTimeToPDF = async (
   data: {
     avgResponseTime: number;
     responseTimeByShift: Record<string, number>;
@@ -158,8 +159,9 @@ export const exportResponseTimeToPDF = (
     max: number;
     avg: number;
   },
-  currentDate: string
-): void => {
+  currentDate: string,
+  chartElementId?: string
+): Promise<void> => {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -241,7 +243,7 @@ export const exportResponseTimeToPDF = (
 /**
  * Export Calls Frequency Dashboard data to PDF
  */
-export const exportCallsFrequencyToPDF = (
+export const exportCallsFrequencyToPDF = async (
   data: {
     totalCalls: number;
     callsByShift: Record<string, number>;
@@ -252,8 +254,9 @@ export const exportCallsFrequencyToPDF = (
       night: number;
     }>;
   },
-  currentDate: string
-): void => {
+  currentDate: string,
+  chartElementId?: string
+): Promise<void> => {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -294,8 +297,43 @@ export const exportCallsFrequencyToPDF = (
 
   let finalY = (doc as any).lastAutoTable.finalY || 130;
 
+  // Add chart if chart element ID is provided
+  if (chartElementId) {
+    try {
+      const chartElement = document.getElementById(chartElementId);
+      if (chartElement) {
+        const canvas = await html2canvas(chartElement, {
+          backgroundColor: "#ffffff",
+          scale: 2,
+          logging: false,
+        });
+        const imgData = canvas.toDataURL("image/png");
+        
+        // Add new page if needed
+        if (finalY > 200) {
+          doc.addPage();
+          finalY = 20;
+        }
+        
+        doc.setFontSize(16);
+        doc.text("Call Frequency Chart", 20, finalY + 10);
+        
+        const imgWidth = 170;
+        const imgHeight = (canvas.height * imgWidth) / canvas.width;
+        doc.addImage(imgData, "PNG", 20, finalY + 20, imgWidth, imgHeight);
+        finalY = finalY + 20 + imgHeight + 10;
+      }
+    } catch (error) {
+      console.error("Error capturing chart:", error);
+    }
+  }
+
   // Trends
   if (data.trends.length > 0) {
+    if (finalY > 250) {
+      doc.addPage();
+      finalY = 20;
+    }
     doc.setFontSize(16);
     doc.text("Daily Trends", 20, finalY + 10);
 

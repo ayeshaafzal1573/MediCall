@@ -690,7 +690,13 @@ class MQTTIngestionService:
             # Parse topic
             topic_info = self._parse_topic(topic)
             if not topic_info:
-                logger.warning(f"[MQTT] Unable to parse topic format: {topic}")
+                logger.warning(f"[MQTT] Unable to parse topic format or invalid topic: {topic}")
+                return
+
+            # Additional safety check for device_id
+            device_id = topic_info.get('device_id', '').strip()
+            if not device_id:
+                logger.warning(f"[MQTT] Empty device ID after parsing topic: {topic} - discarding message")
                 return
             
             logger.debug(f"[MQTT] Parsed topic info: {topic_info}")
@@ -724,6 +730,11 @@ class MQTTIngestionService:
         
         device_id_index = len(prefix_parts)
         device_id = parts[device_id_index]
+
+        # CRITICAL: Reject empty device IDs
+        if not device_id or device_id.strip() == '':
+            logger.warning(f"[PARSE] Empty device ID detected in topic: {topic} - skipping")
+            return None
         
         # Status topic: .../<DeviceID>/s
         if len(parts) == device_id_index + 2 and parts[device_id_index + 1] == 's':
