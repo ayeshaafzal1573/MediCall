@@ -62,6 +62,13 @@ class ApiService {
     return this.request<{ user: User }>("/api/auth/verify");
   }
 
+  async logout(): Promise<{ success: boolean; message: string }> {
+    return this.request<{ success: boolean; message: string }>("/api/auth/logout", {
+      method: "POST",
+      body: JSON.stringify({}), // Send empty object to satisfy Fastify's JSON parser
+    });
+  }
+
   // Dashboard endpoints
   async getOverview(filters?: DashboardFilters): Promise<{
     stats: OverviewStats;
@@ -707,6 +714,54 @@ class ApiService {
         };
       }>;
     }>(`/api/users/login-logs${queryString ? `?${queryString}` : ""}`);
+  }
+
+  // LED Indicator Config endpoints
+  async getLEDIndicatorConfigs(): Promise<{ configs: any[] }> {
+    return this.request<{ configs: any[] }>("/api/led-indicators");
+  }
+
+  async getActiveLEDIndicatorConfig(): Promise<{ config: any }> {
+    return this.request<{ config: any }>("/api/led-indicators/active");
+  }
+
+  async getLEDIndicatorConfig(id: string): Promise<{ config: any }> {
+    return this.request<{ config: any }>(`/api/led-indicators/${id}`);
+  }
+
+  async createLEDIndicatorConfig(configData: {
+    name: string;
+    greenThreshold: number;
+    orangeThreshold: number;
+    description?: string;
+    isActive?: boolean;
+  }): Promise<{ config: any }> {
+    return this.request<{ config: any }>("/api/led-indicators", {
+      method: "POST",
+      body: JSON.stringify(configData),
+    });
+  }
+
+  async updateLEDIndicatorConfig(
+    id: string,
+    configData: {
+      name?: string;
+      greenThreshold?: number;
+      orangeThreshold?: number;
+      description?: string;
+      isActive?: boolean;
+    }
+  ): Promise<{ config: any }> {
+    return this.request<{ config: any }>(`/api/led-indicators/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(configData),
+    });
+  }
+
+  async deleteLEDIndicatorConfig(id: string): Promise<{ message: string }> {
+    return this.request<{ message: string }>(`/api/led-indicators/${id}`, {
+      method: "DELETE",
+    });
   }
 }
 

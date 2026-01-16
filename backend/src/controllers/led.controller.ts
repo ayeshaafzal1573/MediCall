@@ -43,12 +43,35 @@ export class LEDController {
               include: {
                 room: {
                   include: {
+                    roomType: {
+                      select: {
+                        id: true,
+                        code: true,
+                        name: true,
+                        shortName: true,
+                      },
+                    },
                     station: {
                       include: { floor: true },
                     },
                   },
                 },
               },
+            },
+          },
+        },
+        room: {
+          include: {
+            roomType: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                shortName: true,
+              },
+            },
+            station: {
+              include: { floor: true },
             },
           },
         },

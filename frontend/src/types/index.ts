@@ -26,6 +26,7 @@ export interface UserStationAssignment {
 export interface LoginRequest {
   email: string;
   password: string;
+  clientIp?: string; // Optional client public IP
 }
 
 export interface LoginResponse {

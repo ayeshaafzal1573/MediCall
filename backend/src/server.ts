@@ -13,6 +13,7 @@ import overviewRoutes from "./routes/overview.routes";
 import callsFrequencyRoutes from "./routes/callsfrequency.routes";
 import responseTimeRoutes from "./routes/responsetime.routes";
 import ledRoutes from "./routes/led.routes";
+import ledIndicatorRoutes from "./routes/ledIndicator.routes";
 import deviceRoutes from "./routes/device.routes";
 import eventRoutes from "./routes/event.routes";
 import userRoutes from "./routes/user.routes";
@@ -27,6 +28,7 @@ export const prisma = new PrismaClient();
 
 // Create Fastify instance
 const fastify = Fastify({
+  trustProxy: true, // Trust proxy for correct IP address extraction
   logger: {
     level: process.env.LOG_LEVEL || "info",
     transport:
@@ -70,6 +72,7 @@ async function build() {
   await fastify.register(callsFrequencyRoutes, { prefix: "/api/dashboard" });
   await fastify.register(responseTimeRoutes, { prefix: "/api/dashboard" });
   await fastify.register(ledRoutes, { prefix: "/api/dashboard" });
+  await fastify.register(ledIndicatorRoutes, { prefix: "/api" });
   await fastify.register(deviceRoutes, { prefix: "/api/devices" });
   await fastify.register(eventRoutes, { prefix: "/api/events" });
   await fastify.register(userRoutes, { prefix: "/api/users" });

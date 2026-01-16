@@ -205,7 +205,7 @@ const HospitalDashboard: React.FC = () => {
     { key: "beds", label: "Beds", icon: Bed, adminOnly: true },
     { key: "rooms", label: "Rooms", icon: DoorOpen, adminOnly: true },
     { key: "stations", label: "Stations", icon: Building2, adminOnly: true },
-    { key: "floors", label: "Floors", icon: Layers, adminOnly: true },
+    { key: "floors", label: "Floors & LED Configs", icon: Layers, adminOnly: true },
     { key: "staff", label: "Staff Management", icon: Users, adminOnly: true },
     { key: "devices", label: "Devices", icon: Cpu, adminOnly: true },
     { key: "reporting", label: "User Activity Report", icon: FileText, adminOnly: true },
