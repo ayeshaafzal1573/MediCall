@@ -1,5 +1,13 @@
 import React, { useState, useEffect } from "react";
-import { Download, Search, FileText, Calendar, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
+import {
+  Download,
+  Search,
+  FileText,
+  Calendar,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+} from "lucide-react";
 import { apiService } from "../../../services/api";
 import * as XLSX from "xlsx";
 import { exportTableToPDF } from "../../../utils/pdfExport";
@@ -28,7 +36,9 @@ const ReportingDashboard: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [timePeriod, setTimePeriod] = useState<"24h" | "7d" | "30d" | "custom">("24h");
+  const [timePeriod, setTimePeriod] = useState<"24h" | "7d" | "30d" | "custom">(
+    "24h"
+  );
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState<"success" | "error">("success");
@@ -39,9 +49,9 @@ const ReportingDashboard: React.FC = () => {
       const now = new Date();
       const end = new Date(now);
       end.setHours(23, 59, 59, 999); // End of today
-      
+
       let start = new Date(now);
-      
+
       switch (timePeriod) {
         case "24h":
           // Subtract 24 hours in milliseconds
@@ -56,7 +66,7 @@ const ReportingDashboard: React.FC = () => {
           start.setHours(0, 0, 0, 0);
           break;
       }
-      
+
       setStartDate(start.toISOString().split("T")[0]);
       setEndDate(end.toISOString().split("T")[0]);
     }
@@ -133,15 +143,16 @@ const ReportingDashboard: React.FC = () => {
     userEmail: string;
     userRole: string;
   };
-  
-  const sortableLogs: SortableLog[] = filteredLogs.map(log => ({
+
+  const sortableLogs: SortableLog[] = filteredLogs.map((log) => ({
     ...log,
     userName: log.user.name,
     userEmail: log.user.email,
     userRole: log.user.role,
   }));
 
-  const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } = useTableSort<SortableLog>(sortableLogs);
+  const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } =
+    useTableSort<SortableLog>(sortableLogs);
 
   const handleExportExcel = () => {
     const dataToExport = filteredLogs.map((log) => ({
@@ -228,10 +239,10 @@ const ReportingDashboard: React.FC = () => {
           <div className="flex justify-between items-start mb-6">
             <div>
               <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                User Activity Report
+                Staff Activity Report
               </h2>
               <p className="text-sm text-gray-600">
-                Track user login and logout activities
+                Track staff login and logout activities
               </p>
             </div>
             <div className="flex gap-3">
@@ -260,7 +271,11 @@ const ReportingDashboard: React.FC = () => {
               </label>
               <select
                 value={timePeriod}
-                onChange={(e) => handleTimePeriodChange(e.target.value as "24h" | "7d" | "30d" | "custom")}
+                onChange={(e) =>
+                  handleTimePeriodChange(
+                    e.target.value as "24h" | "7d" | "30d" | "custom"
+                  )
+                }
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent bg-white text-sm cursor-pointer hover:border-gray-400 transition-colors"
               >
                 <option value="24h">Last 24 hrs</option>
@@ -333,67 +348,109 @@ const ReportingDashboard: React.FC = () => {
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
-                  <th 
-                    onClick={() => handleSort('userName')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('userName')}`}
+                  <th
+                    onClick={() => handleSort("userName")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "userName"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       User
-                      {getSortIcon('userName') && <span className="text-gray-400">{getSortIcon('userName')}</span>}
+                      {getSortIcon("userName") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("userName")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('userEmail')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('userEmail')}`}
+                  <th
+                    onClick={() => handleSort("userEmail")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "userEmail"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       Email
-                      {getSortIcon('userEmail') && <span className="text-gray-400">{getSortIcon('userEmail')}</span>}
+                      {getSortIcon("userEmail") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("userEmail")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('userRole')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('userRole')}`}
+                  <th
+                    onClick={() => handleSort("userRole")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "userRole"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       Role
-                      {getSortIcon('userRole') && <span className="text-gray-400">{getSortIcon('userRole')}</span>}
+                      {getSortIcon("userRole") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("userRole")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('loginAt')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('loginAt')}`}
+                  <th
+                    onClick={() => handleSort("loginAt")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "loginAt"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       Login Time
-                      {getSortIcon('loginAt') && <span className="text-gray-400">{getSortIcon('loginAt')}</span>}
+                      {getSortIcon("loginAt") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("loginAt")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('logoutAt')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('logoutAt')}`}
+                  <th
+                    onClick={() => handleSort("logoutAt")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "logoutAt"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       Logout Time
-                      {getSortIcon('logoutAt') && <span className="text-gray-400">{getSortIcon('logoutAt')}</span>}
+                      {getSortIcon("logoutAt") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("logoutAt")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('sessionDuration')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('sessionDuration')}`}
+                  <th
+                    onClick={() => handleSort("sessionDuration")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "sessionDuration"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       Duration
-                      {getSortIcon('sessionDuration') && <span className="text-gray-400">{getSortIcon('sessionDuration')}</span>}
+                      {getSortIcon("sessionDuration") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("sessionDuration")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('ipAddress')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('ipAddress')}`}
+                  <th
+                    onClick={() => handleSort("ipAddress")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "ipAddress"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       IP Address
-                      {getSortIcon('ipAddress') && <span className="text-gray-400">{getSortIcon('ipAddress')}</span>}
+                      {getSortIcon("ipAddress") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("ipAddress")}
+                        </span>
+                      )}
                     </div>
                   </th>
                 </tr>
@@ -459,4 +516,3 @@ const ReportingDashboard: React.FC = () => {
 };
 
 export default ReportingDashboard;
-

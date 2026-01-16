@@ -60,7 +60,9 @@ const FloorsDashboard: React.FC = () => {
   const [showLEDConfigModal, setShowLEDConfigModal] = useState(false);
   const [showLEDDeleteModal, setShowLEDDeleteModal] = useState(false);
   const [editingLEDConfig, setEditingLEDConfig] = useState<any | null>(null);
-  const [ledConfigToDelete, setLedConfigToDelete] = useState<string | null>(null);
+  const [ledConfigToDelete, setLedConfigToDelete] = useState<string | null>(
+    null
+  );
   const [ledConfigFormData, setLedConfigFormData] = useState({
     name: "",
     greenThreshold: 5,
@@ -224,13 +226,14 @@ const FloorsDashboard: React.FC = () => {
   type SortableFloor = Floor & {
     stationCount: number;
   };
-  
-  const sortableFloors: SortableFloor[] = filteredFloors.map(floor => ({
+
+  const sortableFloors: SortableFloor[] = filteredFloors.map((floor) => ({
     ...floor,
     stationCount: floor._count?.stations || 0,
   }));
 
-  const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } = useTableSort<SortableFloor>(sortableFloors);
+  const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } =
+    useTableSort<SortableFloor>(sortableFloors);
 
   // LED Indicator Config handlers
   const handleCreateLEDConfig = async () => {
@@ -244,7 +247,10 @@ const FloorsDashboard: React.FC = () => {
         description: "",
         isActive: false,
       });
-      showToastNotification("LED Indicator Config created successfully", "success");
+      showToastNotification(
+        "LED Indicator Config created successfully",
+        "success"
+      );
       fetchLEDConfigs();
     } catch (error: any) {
       showToastNotification(
@@ -257,7 +263,10 @@ const FloorsDashboard: React.FC = () => {
   const handleUpdateLEDConfig = async () => {
     if (!editingLEDConfig) return;
     try {
-      await apiService.updateLEDIndicatorConfig(editingLEDConfig.id, ledConfigFormData);
+      await apiService.updateLEDIndicatorConfig(
+        editingLEDConfig.id,
+        ledConfigFormData
+      );
       setShowLEDConfigModal(false);
       setEditingLEDConfig(null);
       setLedConfigFormData({
@@ -267,7 +276,10 @@ const FloorsDashboard: React.FC = () => {
         description: "",
         isActive: false,
       });
-      showToastNotification("LED Indicator Config updated successfully", "success");
+      showToastNotification(
+        "LED Indicator Config updated successfully",
+        "success"
+      );
       fetchLEDConfigs();
     } catch (error: any) {
       showToastNotification(
@@ -283,7 +295,10 @@ const FloorsDashboard: React.FC = () => {
       await apiService.deleteLEDIndicatorConfig(ledConfigToDelete);
       setShowLEDDeleteModal(false);
       setLedConfigToDelete(null);
-      showToastNotification("LED Indicator Config deleted successfully", "success");
+      showToastNotification(
+        "LED Indicator Config deleted successfully",
+        "success"
+      );
       fetchLEDConfigs();
     } catch (error: any) {
       showToastNotification(
@@ -441,31 +456,49 @@ const FloorsDashboard: React.FC = () => {
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr>
-                <th 
-                  onClick={() => handleSort('floorNumber')}
-                  className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('floorNumber')}`}
+                <th
+                  onClick={() => handleSort("floorNumber")}
+                  className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                    "floorNumber"
+                  )}`}
                 >
                   <div className="flex items-center gap-1">
                     Floor #
-                    {getSortIcon('floorNumber') && <span className="text-gray-400">{getSortIcon('floorNumber')}</span>}
+                    {getSortIcon("floorNumber") && (
+                      <span className="text-gray-400">
+                        {getSortIcon("floorNumber")}
+                      </span>
+                    )}
                   </div>
                 </th>
-                <th 
-                  onClick={() => handleSort('name')}
-                  className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('name')}`}
+                <th
+                  onClick={() => handleSort("name")}
+                  className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                    "name"
+                  )}`}
                 >
                   <div className="flex items-center gap-1">
                     Name
-                    {getSortIcon('name') && <span className="text-gray-400">{getSortIcon('name')}</span>}
+                    {getSortIcon("name") && (
+                      <span className="text-gray-400">
+                        {getSortIcon("name")}
+                      </span>
+                    )}
                   </div>
                 </th>
-                <th 
-                  onClick={() => handleSort('stationCount')}
-                  className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('stationCount')}`}
+                <th
+                  onClick={() => handleSort("stationCount")}
+                  className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                    "stationCount"
+                  )}`}
                 >
                   <div className="flex items-center gap-1">
                     Stations
-                    {getSortIcon('stationCount') && <span className="text-gray-400">{getSortIcon('stationCount')}</span>}
+                    {getSortIcon("stationCount") && (
+                      <span className="text-gray-400">
+                        {getSortIcon("stationCount")}
+                      </span>
+                    )}
                   </div>
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -778,7 +811,8 @@ const FloorsDashboard: React.FC = () => {
                 LED Dashboard Configurable Indicator
               </h2>
               <p className="text-sm text-gray-600">
-                Configure color thresholds for LED dashboard indicators (Green, Orange, Red)
+                Configure color thresholds for LED dashboard indicators (Green,
+                Orange, Red)
               </p>
             </div>
             {user?.role === "ADMIN" && (
@@ -841,7 +875,7 @@ const FloorsDashboard: React.FC = () => {
                       0 - {config.greenThreshold}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {config.greenThreshold + 1} - {config.orangeThreshold}
+                      &gt; {config.greenThreshold} - {config.orangeThreshold}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       &gt; {config.orangeThreshold}
@@ -883,7 +917,10 @@ const FloorsDashboard: React.FC = () => {
                 ))}
                 {ledConfigs.length === 0 && (
                   <tr>
-                    <td colSpan={user?.role === "ADMIN" ? 7 : 6} className="px-6 py-8 text-center text-gray-500">
+                    <td
+                      colSpan={user?.role === "ADMIN" ? 7 : 6}
+                      className="px-6 py-8 text-center text-gray-500"
+                    >
                       No LED indicator configurations found
                     </td>
                   </tr>
@@ -950,16 +987,19 @@ const FloorsDashboard: React.FC = () => {
                   onChange={(e) => {
                     const value = e.target.value;
                     // Only allow numbers (no negative, no decimals)
-                    if (value === '' || /^\d+$/.test(value)) {
+                    if (value === "" || /^\d+$/.test(value)) {
                       setLedConfigFormData({
                         ...ledConfigFormData,
-                        greenThreshold: value === '' ? 0 : parseInt(value, 10),
+                        greenThreshold: value === "" ? 0 : parseInt(value, 10),
                       });
                     }
                   }}
                   onBlur={(e) => {
                     // Ensure value is not empty on blur
-                    if (e.target.value === '' || parseInt(e.target.value, 10) < 0) {
+                    if (
+                      e.target.value === "" ||
+                      parseInt(e.target.value, 10) < 0
+                    ) {
                       setLedConfigFormData({
                         ...ledConfigFormData,
                         greenThreshold: 0,
@@ -983,10 +1023,13 @@ const FloorsDashboard: React.FC = () => {
                   onChange={(e) => {
                     const value = e.target.value;
                     // Only allow numbers (no negative, no decimals)
-                    if (value === '' || /^\d+$/.test(value)) {
-                      const numValue = value === '' ? 0 : parseInt(value, 10);
+                    if (value === "" || /^\d+$/.test(value)) {
+                      const numValue = value === "" ? 0 : parseInt(value, 10);
                       // Ensure orange threshold is greater than green threshold
-                      if (numValue > ledConfigFormData.greenThreshold || value === '') {
+                      if (
+                        numValue > ledConfigFormData.greenThreshold ||
+                        value === ""
+                      ) {
                         setLedConfigFormData({
                           ...ledConfigFormData,
                           orangeThreshold: numValue,
@@ -1012,7 +1055,8 @@ const FloorsDashboard: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
                 />
                 <p className="text-xs text-gray-500 mt-1">
-                  Orange indicator: &gt; {ledConfigFormData.greenThreshold} and &lt;= this value (in minutes)
+                  Orange indicator: &gt; {ledConfigFormData.greenThreshold} and
+                  &lt;= this value (in minutes)
                 </p>
               </div>
 
@@ -1047,7 +1091,10 @@ const FloorsDashboard: React.FC = () => {
                   }
                   className="w-4 h-4 text-[#0D5A96] border-gray-300 rounded focus:ring-[#0D5A96]"
                 />
-                <label htmlFor="isActive" className="ml-2 text-sm text-gray-700">
+                <label
+                  htmlFor="isActive"
+                  className="ml-2 text-sm text-gray-700"
+                >
                   Set as active configuration
                 </label>
               </div>
@@ -1071,7 +1118,9 @@ const FloorsDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={
-                    editingLEDConfig ? handleUpdateLEDConfig : handleCreateLEDConfig
+                    editingLEDConfig
+                      ? handleUpdateLEDConfig
+                      : handleCreateLEDConfig
                   }
                   className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
                 >
@@ -1103,7 +1152,8 @@ const FloorsDashboard: React.FC = () => {
               </button>
             </div>
             <p className="text-gray-600 mb-6">
-              Are you sure you want to delete this LED indicator configuration? This action cannot be undone.
+              Are you sure you want to delete this LED indicator configuration?
+              This action cannot be undone.
             </p>
             <div className="flex gap-3">
               <button

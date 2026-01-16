@@ -195,12 +195,12 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
         if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
           filters.stationId = user.stationAssignments[0].stationId;
         }
-        
+
         apiService
           .getOverview(filters)
           .then((response) => {
             setStats(response.stats);
-            
+
             // Update call map immediately for real-time display
             setCallMap((prevMap) => {
               const newMap = new Map(prevMap);
@@ -384,22 +384,31 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
       {/* Header */}
       <div className="flex justify-between items-start mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">
             Overview Dashboard
           </h1>
-          <p className="text-gray-600 mt-1">
+          <p className="text-sm text-gray-600">
             Real-time monitoring of hospital call activities
           </p>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="bg-blue-100 text-blue-800 px-4 py-2 rounded-full text-sm font-medium">
-            CURRENT SHIFT {getShiftTiming(currentShift)}
+
+        <div className="flex items-center gap-6">
+          {/* Shift Card */}
+          <div className="bg-blue-50 border border-blue-200 px-5 py-3 rounded-2xl text-center">
+            <div className="text-xs font-semibold tracking-wide text-[#4F90C0]">
+              CURRENT SHIFT
+            </div>
+            <div className="text-sm font-semibold mt-1 text-[#4F90C0]">
+              {getShiftTiming(currentShift)}
+            </div>
           </div>
+
+          {/* Time */}
           <div className="text-right">
             <div className="text-lg font-semibold text-gray-900">
               {currentTime}
             </div>
-            <div className="text-sm text-gray-600">{currentDate}</div>
+            <div className="text-sm text-gray-500">{currentDate}</div>
           </div>
         </div>
       </div>
