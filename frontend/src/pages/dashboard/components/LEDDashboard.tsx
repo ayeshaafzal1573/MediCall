@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Clock, Activity, CheckCircle, Bell } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/hooks/useAuth";
@@ -31,6 +31,8 @@ const LEDDashboard: React.FC = () => {
     greenThreshold: number;
     orangeThreshold: number;
   }>({ greenThreshold: 5, orangeThreshold: 10 });
+  const fetchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const lastFetchTimeRef = useRef<number>(0);
 
   // Update current time every second
   useEffect(() => {
@@ -190,12 +192,13 @@ const LEDDashboard: React.FC = () => {
         );
 
         // Update call map
+        // The useEffect that filters callMap will update activeCalls automatically
         const newMap = new Map<string, CallEvent>();
         calls.forEach((call) => {
           newMap.set(call.id, call);
         });
         setCallMap(newMap);
-        setActiveCalls(calls);
+        // Don't set activeCalls directly - let the useEffect handle it from callMap
       } catch (error) {
         console.error("Error fetching active calls:", error);
       } finally {
@@ -204,9 +207,15 @@ const LEDDashboard: React.FC = () => {
     };
 
     fetchActiveCalls();
-    // Refresh stats every 30 seconds (calls update via WebSocket)
-    const interval = setInterval(fetchActiveCalls, 30000);
-    return () => clearInterval(interval);
+    // Add fallback polling every 10 seconds as backup if WebSocket misses messages
+    // This ensures updates even if WebSocket is unreliable
+    const interval = setInterval(fetchActiveCalls, 10000);
+    return () => {
+      clearInterval(interval);
+      if (fetchTimeoutRef.current) {
+        clearTimeout(fetchTimeoutRef.current);
+      }
+    };
   }, [activeTab, user]);
 
   // WebSocket real-time updates for call events and KPI stats
@@ -241,15 +250,58 @@ const LEDDashboard: React.FC = () => {
           return newMap;
         });
 
-        // Refresh stats and all calls immediately (no delay for real-time updates)
+        // Fetch active calls immediately to update callMap (callMap already updated above, but refresh to ensure sync)
+        const filters: any = { status: "PENDING" };
+        if (activeTab) filters.stationId = activeTab;
+        if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+          filters.stationId = user.stationAssignments[0].stationId;
+        }
+        
+        // Refresh active calls immediately (callMap already has the call removed, but fetch to ensure sync)
+        // Add retry logic for reliability
+        const fetchWithRetry = (retryCount = 0) => {
+          apiService
+            .getEvents(filters)
+            .then((response) => {
+              const calls = response.events.filter(
+                (event) =>
+                  event.eventType === "CALL" &&
+                  (event.status === "PENDING" || event.status === "IN_PROGRESS")
+              );
+              
+              // Update call map to ensure it's in sync
+              setCallMap((prevMap) => {
+                const newMap = new Map(prevMap);
+                // Clear and rebuild from fresh API data
+                newMap.clear();
+                calls.forEach((call) => {
+                  newMap.set(call.id, call);
+                });
+                return newMap;
+              });
+            })
+            .catch((error) => {
+              console.error("Error fetching active calls on reset:", error);
+              // Retry up to 2 times with exponential backoff
+              if (retryCount < 2) {
+                setTimeout(() => {
+                  fetchWithRetry(retryCount + 1);
+                }, 500 * (retryCount + 1));
+              }
+            });
+        };
+        
+        fetchWithRetry();
+
+        // Fetch stats and all calls in background (don't block UI update)
         Promise.all([
           // Fetch stats for KPI cards
           (async () => {
-            const filters: any = {};
+            const statsFilters: any = {};
             if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
-              filters.stationId = user.stationAssignments[0].stationId;
+              statsFilters.stationId = user.stationAssignments[0].stationId;
             }
-            return await apiService.getOverview(filters);
+            return await apiService.getOverview(statsFilters);
           })(),
           // Fetch all calls for tab counts
           (async () => {
@@ -274,23 +326,70 @@ const LEDDashboard: React.FC = () => {
           })
           .catch(console.error);
       } else {
-        // New call - fetch full call details immediately for real-time update
-        // Use Promise.all to fetch all data in parallel for faster updates
+        // New call - fetch active calls FIRST and update immediately, then fetch stats in background
+        // This ensures event cards update instantly while KPI cards update shortly after
+        // Add debouncing to prevent too many rapid API calls
+        const now = Date.now();
+        const timeSinceLastFetch = now - lastFetchTimeRef.current;
+        const debounceDelay = 300; // 300ms debounce
+        
+        // Clear any pending fetch
+        if (fetchTimeoutRef.current) {
+          clearTimeout(fetchTimeoutRef.current);
+        }
+        
+        const fetchActiveCalls = () => {
+          lastFetchTimeRef.current = Date.now();
+          const filters: any = { status: "PENDING" };
+          if (activeTab) filters.stationId = activeTab;
+          if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+            filters.stationId = user.stationAssignments[0].stationId;
+          }
+          
+          // Fetch active calls immediately and update callMap right away
+          // Add retry logic for reliability
+          const fetchWithRetry = (retryCount = 0) => {
+            apiService
+              .getEvents(filters)
+              .then((response) => {
+                const calls = response.events.filter(
+                  (event) =>
+                    event.eventType === "CALL" &&
+                    (event.status === "PENDING" || event.status === "IN_PROGRESS")
+                );
+                
+                // Update call map IMMEDIATELY for real-time display (don't wait for stats)
+                setCallMap((prevMap) => {
+                  const newMap = new Map(prevMap);
+                  calls.forEach((call) => {
+                    newMap.set(call.id, call);
+                  });
+                  return newMap;
+                });
+              })
+              .catch((error) => {
+                console.error("Error fetching active calls:", error);
+                // Retry up to 2 times with exponential backoff
+                if (retryCount < 2) {
+                  setTimeout(() => {
+                    fetchWithRetry(retryCount + 1);
+                  }, 500 * (retryCount + 1));
+                }
+              });
+          };
+          
+          fetchWithRetry();
+        };
+        
+        // Debounce rapid calls, but ensure we fetch eventually
+        if (timeSinceLastFetch < debounceDelay) {
+          fetchTimeoutRef.current = setTimeout(fetchActiveCalls, debounceDelay - timeSinceLastFetch);
+        } else {
+          fetchActiveCalls();
+        }
+
+        // Fetch stats and all calls in background (don't block UI update)
         Promise.all([
-          // Fetch active calls for the selected station
-          (async () => {
-            const filters: any = { status: "PENDING" };
-            if (activeTab) filters.stationId = activeTab;
-            if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
-              filters.stationId = user.stationAssignments[0].stationId;
-            }
-            const response = await apiService.getEvents(filters);
-            return response.events.filter(
-              (event) =>
-                event.eventType === "CALL" &&
-                (event.status === "PENDING" || event.status === "IN_PROGRESS")
-            );
-          })(),
           // Fetch stats for KPI cards
           (async () => {
             const statsFilters: any = {};
@@ -313,17 +412,7 @@ const LEDDashboard: React.FC = () => {
             );
           })(),
         ])
-          .then(([calls, statsResponse, allCallsList]) => {
-            // Update call map immediately for real-time display
-            setCallMap((prevMap) => {
-              const newMap = new Map(prevMap);
-              calls.forEach((call) => {
-                newMap.set(call.id, call);
-              });
-              return newMap;
-            });
-            setActiveCalls(calls);
-
+          .then(([statsResponse, allCallsList]) => {
             // Update stats for KPI cards
             setResolvedToday(
               statsResponse.stats.totalCallsToday - statsResponse.stats.activeCalls
@@ -334,7 +423,7 @@ const LEDDashboard: React.FC = () => {
             setAllCalls(allCallsList);
           })
           .catch((error) => {
-            console.error("Error fetching new call:", error);
+            console.error("Error fetching stats:", error);
           });
       }
     };
@@ -396,7 +485,7 @@ const LEDDashboard: React.FC = () => {
     }
   }, []);
 
-  // Format device display - simplified
+  // Format device display - display room type as received from backend
   const formatDeviceDisplay = useCallback((call: CallEvent) => {
     const portId = call.port?.portId || call.portId || "";
     // Get room number from call.room or nested call.port.device.room
@@ -405,32 +494,23 @@ const LEDDashboard: React.FC = () => {
       (call as any).port?.device?.room?.roomNumber ||
       "";
     const portType = call.port?.portType === "TOILET" ? "T" : "B";
-    // Get shortName from roomType and map to short terms
+    // Get room type name as received from backend (no short term mapping)
     const roomType = call.room?.roomType || (call as any).port?.device?.room?.roomType;
-    let shortName = "RM";
+    let roomTypeName = "Room";
     
     if (roomType) {
-      const code = (roomType as any)?.code || "";
-      const existingShortName = (roomType as any)?.shortName || "";
-      
-      // Map to short terms: PR, GW, SP
-      if (code === "PRIVATE_ROOM" || existingShortName.toLowerCase().includes("pvt") || existingShortName.toLowerCase().includes("private")) {
-        shortName = "PR";
-      } else if (code === "GENERAL_WARD" || existingShortName.toLowerCase().includes("general") || existingShortName.toLowerCase().includes("gw")) {
-        shortName = "GW";
-      } else if (code.includes("SEMI_PRIVATE") || existingShortName.toLowerCase().includes("semi") || existingShortName.toLowerCase().includes("s-pvt")) {
-        shortName = "SP";
-      } else if (existingShortName) {
-        // Use existing shortName if it's already short
-        shortName = existingShortName.length <= 3 ? existingShortName : "RM";
-      }
+      // Use name if available, otherwise use code, otherwise use shortName as fallback
+      roomTypeName = (roomType as any)?.name || 
+                     (roomType as any)?.code?.replace(/_/g, " ") || 
+                     (roomType as any)?.shortName || 
+                     "Room";
     }
     
     return {
       portId,
       roomNumber,
       portType,
-      shortName,
+      roomTypeName,
     };
   }, []);
 
@@ -635,8 +715,20 @@ const LEDDashboard: React.FC = () => {
           <div className="grid grid-cols-5 gap-3">
             {activeCalls
               .sort((a, b) => {
-                // Sort by priority: HIGH (Toilets) first, then NORMAL (Beds)
-                // Within same priority, sort by timestamp (newest first)
+                // Toilet calls ALWAYS come first, regardless of timestamp or priority
+                // Use portId prefix as primary check (always available and reliable)
+                // Format: "T-201" = Toilet, "B-201" = Bed
+                const aPortId = (a.port?.portId || a.portId || "").toUpperCase().trim();
+                const bPortId = (b.port?.portId || b.portId || "").toUpperCase().trim();
+                const aIsToilet = aPortId.startsWith("T-");
+                const bIsToilet = bPortId.startsWith("T-");
+                
+                // Toilet calls always come first
+                if (aIsToilet && !bIsToilet) return -1; // Toilet before Bed
+                if (!aIsToilet && bIsToilet) return 1;  // Bed after Toilet
+                
+                // Both are same type (both toilets or both beds)
+                // Sort by priority first, then by timestamp (newest first)
                 const priorityOrder = {
                   HIGH: 0,
                   CRITICAL: 0,
@@ -658,12 +750,12 @@ const LEDDashboard: React.FC = () => {
               })
               .concat(
                 // Pad with empty cards to show minimum 15 items
-                Array(Math.max(0, 15 - activeCalls.length))
+                (Array(Math.max(0, 15 - activeCalls.length))
                   .fill(null)
-                  .map((_, i) => ({ id: `empty-${i}`, isEmpty: true }))
+                  .map((_, i) => ({ id: `empty-${i}`, isEmpty: true })) as any)
               )
               .slice(0, 15) // Show exactly 15 cards
-              .map((call: any, index) => {
+              .map((call: any) => {
                 if (call.isEmpty) {
                   return (
                     <div
@@ -722,7 +814,7 @@ const LEDDashboard: React.FC = () => {
 
                     {/* Port ID and Room Type on same line - blue color matching Ward button */}
                     <div className="text-lg font-bold mb-3" style={{ color: "#4F90C0" }}>
-                      {display.portId} {display.shortName}
+                      {display.portId} {display.roomTypeName}
                     </div>
 
                     {/* Duration with progress bar */}
