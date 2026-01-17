@@ -1,118 +1,148 @@
 # 🏥 Nurse Calling System (Asani Health)
 
-This project is a **Proof of Concept (POC)** health dashboard that visualizes hospital metrics in real-time using **MQTT** and **WebSocket** communication.  
-
-It consists of:
-- A **Python backend** (`hospital_mqtt_simulator.py`) that simulates hospital MQTT data and serves it via WebSocket.  
-- A **React.js frontend** (`frontend-dashboard`) that displays live insights like Overview, LED Dashboard, Call Frequency, and Call Response Time.
+A comprehensive nurse calling system with real-time MQTT data ingestion, WebSocket communication, and a React-based dashboard.
 
 ---
 
-## 🚀 Project Structure
+## 📋 Installation & Setup
 
+Follow these steps **in order** to install and run the system:
+
+### Step 1: Install Required Software
+
+Run the installation script to automatically install PostgreSQL, Mosquitto MQTT broker, and set up the database:
+
+```bash
+python install_ncs.py
 ```
 
-Nurse-Calling-System/
-├── hospital_mqtt_simulator.py    # Python MQTT & WebSocket simulator (backend)
-└──frontend-dashboard/           # React frontend dashboard
+This script will:
+- Install PostgreSQL database
+- Install Mosquitto MQTT broker
+- Create the database schema
+- Configure MQTT broker
 
-````
-
----
-
-## ⚙️ Prerequisites
-
-Before running the project, ensure you have the following installed:
-
-- [Python 3.8+](https://www.python.org/downloads/)
-- [Node.js 18+](https://nodejs.org/en/download/)
-- npm (comes with Node.js)
+**Note:** The installation may take a few minutes. Please wait for it to complete.
 
 ---
 
-## 🧠 Backend Setup
+### Step 2: Backend Setup
 
-1. Open your terminal and navigate to the project root folder:
-   ```bash
-   cd Nurse-Calling-System
-   pip install paho-mqtt websockets asyncio typing-extensions json5
-   ```
+Navigate to the backend directory and install dependencies:
 
-2. Run the MQTT simulator (backend):
+```bash
+cd backend
+npm install
+```
 
-   ```bash
-   python hospital_mqtt_simulator.py
-   ````
+**Important:** You **must** run the database seed to create initial data and users:
 
-> This will start a WebSocket server and simulate hospital call data pushed via MQTT.
+```bash
+npm run seed
+```
 
-## Create .exe file 
+This will create:
+- Default floors, stations, and rooms
+- Initial user accounts with credentials (see below)
 
-1. Open your terminal and navigate to the project root folder:
-   ```bash
-   cd Nurse-Calling-System
-   ```
+After seeding, start the backend server:
 
-2. Run : 
-   ```bash
-   pyinstaller --clean --onefile --icon=icon.ico --add-data "hospital_mqtt_simulator.py;." --add-data "frontend-dashboard;frontend-dashboard" --name "AsaniHealth" --hidden-import=paho.mqtt --hidden-import=websockets launcher.py
-   ````
+```bash
+npm run dev
+```
 
-> This will takes 3-5 minutes to create a .exe in the dist folder then Run the .exe file it will start frontend & backend scripts runs at localhost:5173
+The backend will run on `http://localhost:3000` (or the port configured in your environment).
 
 ---
 
-## 💻 Frontend Setup
+### Step 3: Frontend Setup
 
-1. Navigate to the React dashboard folder:
+Open a **new terminal window** and navigate to the frontend directory:
 
-   ```bash
-   cd frontend-dashboard
-   ````
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-2. Install dependencies:
+The frontend will run on `http://localhost:5173` (default Vite port).
 
-   ```bash
-   npm install
-   ````
-
-3. Start the development server:
-
-   ```bash
-   npm run dev
-   ````
-
-4. Open the browser and visit:
-
-   ```bash
-   http://localhost:5173/
-   ````
+Open your browser and navigate to `http://localhost:5173` to access the dashboard.
 
 ---
 
-## 🧩 Features
+### Step 4: Ingestion Script Setup
 
-* ✅ Real-time data streaming using WebSocket
-* ✅ Dummy data simulation using MQTT
-* ✅ Overview dashboard
-* ✅ LED dashboard visualization
-* ✅ Call frequency analytics
-* ✅ Response time insights
+Open **another terminal window** and navigate to the ingestion-script directory:
+
+```bash
+cd ingestion-script
+```
+
+Install Python dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Run the ingestion script:
+
+```bash
+python ingestion.py
+```
+
+This script will:
+- Connect to the MQTT broker
+- Listen for device messages
+- Ingest data into the PostgreSQL database
 
 ---
 
-## 🧠 Notes
+## 🔐 Default Login Credentials
 
-* Ensure the backend (`hospital_mqtt_simulator.py`) is **running before** starting the frontend, so the dashboard can receive real-time data.
-* You can modify the dummy MQTT data or simulation logic in `hospital_mqtt_simulator.py`.
+After running `npm run seed` in the backend, the following users are created:
+
+### Admin User
+- **Email:** `admin@ncs.com`
+- **Password:** `admin123`
+- **Role:** ADMIN (Full system access)
+
+### House of Nursing (HON)
+- **Email:** `hon@ncs.com`
+- **Password:** `hon123`
+- **Role:** HOUSE_OF_NURSING
+
+### House Nursing (HN)
+- **Email:** `hn@ncs.com`
+- **Password:** `hn123`
+- **Role:** HOUSE_NURSING
+
+### Shift In-charge (SI)
+- **Email:** `shift@ncs.com`
+- **Password:** `shift123`
+- **Role:** SHIFT_INCHARGE
+
+## 🛠️ System Architecture
+
+- **Backend:** Node.js with Fastify, Prisma ORM, PostgreSQL
+- **Frontend:** React.js with Vite, Tailwind CSS
+- **MQTT Broker:** Mosquitto (port 1883)
+- **Database:** PostgreSQL (port 5432)
+- **Ingestion:** Python script for MQTT data processing
 
 ---
 
-## 🛠️ Tech Stack
+## 📝 Notes
 
-| Layer         | Technology                   |
-| ------------- | ---------------------------- |
-| Frontend      | React.js, Vite, Tailwind CSS |
-| Backend       | Python, paho-mqtt, WebSocket |
-| Communication | MQTT + WebSocket             |
-| Data Type     | JSON                         |
+- Make sure PostgreSQL and Mosquitto services are running before starting the backend and ingestion script
+- The backend must be running before starting the frontend
+- The ingestion script should run continuously to process MQTT messages
+- All three services (backend, frontend, ingestion) should run simultaneously for full functionality
+
+---
+
+## 🐛 Troubleshooting
+
+- **Database connection errors:** Ensure PostgreSQL is installed and the service is running
+- **MQTT connection errors:** Verify Mosquitto is installed and the service is running
+- **Port already in use:** Check if another application is using ports 3000, 5173, or 1883
