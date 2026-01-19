@@ -400,14 +400,27 @@ class DatabaseManager:
 
 
 class HTTPFallbackService:
-    """Handles HTTP fallback when MQTT connection is lost"""
+    """Handles HTTP data sync when device reconnects after being offline.
+    
+    Flow:
+    1. Device goes offline (WiFi disconnected)
+    2. Device stores events locally in LittleFS (CSV files per unit)
+    3. Device reconnects (WiFi back up, sends heartbeat)
+    4. This service fetches ALL stored data from device's web interface
+    5. Processes ALL entries chronologically to create proper CALL/RESET events
+    """
     
     def __init__(self, db_manager: DatabaseManager):
         self.db = db_manager
-        self.active_fallbacks: Dict[str, threading.Timer] = {}
+        self.syncing_devices: set = set()  # Track devices currently being synced
+        self.last_synced_timestamps: Dict[str, Dict[int, int]] = {}  # Track last synced timestamp per device/unit
     
     def fetch_unit_data(self, device_ip: str, unit_id: int) -> Optional[list]:
-        """Fetch unit data from device via HTTP"""
+        """Fetch unit data from device via HTTP
+        
+        Device endpoint: http://<DeviceIP>/unit?id=X
+        Returns CSV data: timestamp,status (e.g., "1708500000,1" for Call)
+        """
         url = f"http://{device_ip}/unit?id={unit_id}"
         try:
             response = requests.get(url, timeout=HTTP_REQUEST_TIMEOUT_SECONDS)
@@ -421,7 +434,7 @@ class HTTPFallbackService:
                 if not line:
                     continue
                 parts = line.split(',')
-                if len(parts) == 2:
+                if len(parts) >= 2:
                     try:
                         timestamp = int(parts[0])
                         status = int(parts[1])
@@ -429,30 +442,23 @@ class HTTPFallbackService:
                     except ValueError:
                         continue
             
+            # Sort by timestamp to ensure chronological processing
+            parsed.sort(key=lambda x: x['timestamp'])
             return parsed if parsed else None
+        except requests.exceptions.Timeout:
+            logger.warning(f"[HTTP_SYNC] Timeout fetching unit {unit_id} from {device_ip}")
+            return None
+        except requests.exceptions.ConnectionError:
+            logger.warning(f"[HTTP_SYNC] Connection error fetching unit {unit_id} from {device_ip}")
+            return None
         except Exception as e:
-            # HTTP fetch failed silently
+            logger.error(f"[HTTP_SYNC] Error fetching unit {unit_id} from {device_ip}: {e}")
             return None
     
-    def process_unit_data(self, device_id: str, unit_id: int, entry: Dict):
-        """Process unit data and create/update events"""
-        device = self.db.find_device_by_device_id(device_id)
-        if not device:
-            return
-        
-        # Check if device is in Test Mode - skip event processing
-        if device.get('testMode') is True:
-            logger.debug(f"[HTTP_FALLBACK] Device {device_id} is in TEST MODE - skipping event data insertion")
-            return
-        
-        port = self.db.find_port_by_device_and_unit(device['id'], unit_id)
-        if not port:
-            # Port not found silently
-            return
-        
+    def process_single_event(self, device_id: str, device_db_id: str, unit_id: int, entry: Dict, port: Dict):
+        """Process a single event entry and create/update call event"""
         is_active = entry['status'] == 1
         # Convert UTC Unix timestamp to naive UTC datetime
-        # Using utcfromtimestamp() gives naive datetime in UTC (no timezone info)
         event_timestamp = datetime.utcfromtimestamp(entry['timestamp'])
         
         # Update port state
@@ -464,23 +470,38 @@ class HTTPFallbackService:
             event_timestamp
         )
         
-        # Get room and station (device may not have room assigned yet)
-        room_station = self.db.get_device_room_station(device['id'])
+        # Get room and station
+        room_station = self.db.get_device_room_station(device_db_id)
         if not room_station:
-            logger.warning(f"[HTTP_FALLBACK] Device {device_id} has no room assigned - cannot process event. Please assign device to a room via admin panel.")
-            return
+            logger.warning(f"[HTTP_SYNC] Device {device_id} has no room assigned - skipping event")
+            return None
         
         room_id, station_id = room_station
         
-        # Determine priority and shift
+        # Determine priority and shift based on event timestamp
         priority = 'HIGH' if port_type == 'TOILET' else 'NORMAL'
-        shift = self._get_current_shift()
+        
+        # Calculate shift based on event timestamp (not current time)
+        event_hour = event_timestamp.hour
+        event_minute = event_timestamp.minute
+        time_in_minutes = event_hour * 60 + event_minute
+        
+        morning_start = 8 * 60 + 30  # 08:30
+        evening_start = 14 * 60 + 30  # 14:30
+        night_start = 20 * 60 + 30  # 20:30
+        
+        if morning_start <= time_in_minutes < evening_start:
+            shift = 'MORNING'
+        elif evening_start <= time_in_minutes < night_start:
+            shift = 'EVENING'
+        else:
+            shift = 'NIGHT'
         
         # Create or update event
         event_type = 'CALL' if is_active else 'RESET'
-        self.db.create_or_update_call_event(
-            port['id'],  # Use port UUID (device_ports.id), not portId string
-            device['id'],
+        event_id = self.db.create_or_update_call_event(
+            port['id'],
+            device_db_id,
             room_id,
             station_id,
             event_type,
@@ -489,66 +510,109 @@ class HTTPFallbackService:
             event_timestamp,
             was_offline=True
         )
+        
+        return event_id
     
-    def _get_current_shift(self) -> str:
-        """Get current shift based on time"""
-        now = datetime.now()
-        hour = now.hour
-        minute = now.minute
-        time_in_minutes = hour * 60 + minute
+    def sync_device_data(self, device_id: str, device_ip: str):
+        """Sync ALL stored data from device when it comes back online.
         
-        morning_start = 8 * 60 + 30  # 08:30
-        evening_start = 14 * 60 + 30  # 14:30
-        night_start = 20 * 60 + 30  # 20:30
+        This is called when device reconnects after being offline.
+        Fetches all CSV data from device and processes entries that haven't been synced yet.
+        """
+        if device_id in self.syncing_devices:
+            logger.debug(f"[HTTP_SYNC] Device {device_id} sync already in progress")
+            return
         
-        if morning_start <= time_in_minutes < evening_start:
-            return 'MORNING'
-        elif evening_start <= time_in_minutes < night_start:
-            return 'EVENING'
-        else:
-            return 'NIGHT'
+        self.syncing_devices.add(device_id)
+        logger.info(f"[HTTP_SYNC] ===== Starting data sync for device {device_id} at {device_ip} =====")
+        
+        try:
+            device = self.db.find_device_by_device_id(device_id)
+            if not device:
+                logger.warning(f"[HTTP_SYNC] Device {device_id} not found in database")
+                return
+            
+            # Check if device is in Test Mode
+            if device.get('testMode') is True:
+                logger.info(f"[HTTP_SYNC] Device {device_id} is in TEST MODE - skipping data sync")
+                return
+            
+            # Initialize last synced timestamps for this device if not exists
+            if device_id not in self.last_synced_timestamps:
+                self.last_synced_timestamps[device_id] = {}
+            
+            total_events_synced = 0
+            total_calls_created = 0
+            total_resets_processed = 0
+            
+            # Fetch and process all units (1-6)
+            for unit_id in range(1, 7):
+                port = self.db.find_port_by_device_and_unit(device['id'], unit_id)
+                if not port:
+                    logger.debug(f"[HTTP_SYNC] No port found for device {device_id} unit {unit_id}")
+                    continue
+                
+                logger.info(f"[HTTP_SYNC] Fetching unit {unit_id} data from device {device_id}...")
+                data = self.fetch_unit_data(device_ip, unit_id)
+                
+                if not data or len(data) == 0:
+                    logger.debug(f"[HTTP_SYNC] No data for unit {unit_id}")
+                    continue
+                
+                # Get last synced timestamp for this unit
+                last_synced_ts = self.last_synced_timestamps[device_id].get(unit_id, 0)
+                
+                # Filter to only new events (after last synced timestamp)
+                new_events = [e for e in data if e['timestamp'] > last_synced_ts]
+                
+                if not new_events:
+                    logger.debug(f"[HTTP_SYNC] No new events for unit {unit_id} (last synced: {last_synced_ts})")
+                    continue
+                
+                logger.info(f"[HTTP_SYNC] Processing {len(new_events)} new events for unit {unit_id} (from device storage)")
+                
+                # Process each event in chronological order
+                for entry in new_events:
+                    event_type = 'CALL' if entry['status'] == 1 else 'RESET'
+                    event_ts = datetime.utcfromtimestamp(entry['timestamp'])
+                    
+                    logger.info(f"[HTTP_SYNC] Processing {event_type} at {event_ts} for unit {unit_id} (FROM DEVICE STORAGE)")
+                    
+                    event_id = self.process_single_event(
+                        device_id, device['id'], unit_id, entry, port
+                    )
+                    
+                    if event_id:
+                        total_events_synced += 1
+                        if entry['status'] == 1:
+                            total_calls_created += 1
+                        else:
+                            total_resets_processed += 1
+                    
+                    # Update last synced timestamp
+                    self.last_synced_timestamps[device_id][unit_id] = entry['timestamp']
+                
+                # Small delay between units to avoid overwhelming the device
+                time.sleep(0.2)
+            
+            logger.info(f"[HTTP_SYNC] ===== Sync complete for device {device_id} =====")
+            logger.info(f"[HTTP_SYNC] Total events synced: {total_events_synced} (Calls: {total_calls_created}, Resets: {total_resets_processed})")
+            
+        except Exception as e:
+            logger.error(f"[HTTP_SYNC] Error syncing device {device_id}: {e}", exc_info=True)
+        finally:
+            self.syncing_devices.discard(device_id)
     
     def start_fallback(self, device_id: str, device_ip: str):
-        """Start periodic HTTP fallback for a device"""
-        if device_id in self.active_fallbacks:
-            return  # Already active
-        
-        def fetch_and_process():
-            if device_id not in self.active_fallbacks:
-                return
-            
-            device = self.db.find_device_by_device_id(device_id)
-            if not device or device['connectionStatus'] != 'OFFLINE':
-                self.stop_fallback(device_id)
-                return
-            
-            # HTTP fallback fetching silently
-            
-            # Fetch all units (1-6)
-            for unit_id in range(1, 7):
-                data = self.fetch_unit_data(device_ip, unit_id)
-                if data and len(data) > 0:
-                    # Process latest entry
-                    latest = data[-1]
-                    self.process_unit_data(device_id, unit_id, latest)
-                time.sleep(0.2)  # Small delay between requests
-            
-            # Schedule next fetch
-            timer = threading.Timer(HTTP_FALLBACK_INTERVAL_SECONDS, fetch_and_process)
-            timer.daemon = True
-            self.active_fallbacks[device_id] = timer
-            timer.start()
-        
-        # Start immediately
-        fetch_and_process()
-        # HTTP fallback started silently
+        """Called when device goes offline - just mark it, don't try to fetch (WiFi is down)"""
+        logger.info(f"[HTTP_SYNC] Device {device_id} went offline - will sync data when it reconnects")
+        # Don't start periodic fetching - device has no WiFi, HTTP won't work
+        # Data will be synced when device comes back online via sync_device_data()
     
     def stop_fallback(self, device_id: str):
-        """Stop HTTP fallback for a device"""
-        if device_id in self.active_fallbacks:
-            self.active_fallbacks[device_id].cancel()
-            del self.active_fallbacks[device_id]
-            # HTTP fallback stopped silently
+        """Called when device comes back online - trigger data sync"""
+        # This is now handled by sync_on_reconnect in HeartbeatMonitor
+        logger.debug(f"[HTTP_SYNC] Device {device_id} fallback stopped")
 
 
 class HeartbeatMonitor:
@@ -573,10 +637,19 @@ class HeartbeatMonitor:
             if ip_address:
                 heartbeat.ip_address = ip_address
             
-            # If device just came back online, stop HTTP fallback
-            if was_offline:
-                logger.info(f"[HEARTBEAT] Device {device_id} came back online, stopping HTTP fallback")
-                self.http_fallback.stop_fallback(device_id)
+            # If device just came back online, sync stored data
+            if was_offline and ip_address:
+                logger.info(f"[HEARTBEAT] Device {device_id} came back ONLINE at {ip_address}")
+                logger.info(f"[HEARTBEAT] Triggering HTTP data sync to retrieve stored events from device...")
+                # Run sync in background thread to not block heartbeat processing
+                sync_thread = threading.Thread(
+                    target=self.http_fallback.sync_device_data,
+                    args=(device_id, ip_address),
+                    daemon=True
+                )
+                sync_thread.start()
+            elif was_offline:
+                logger.info(f"[HEARTBEAT] Device {device_id} came back ONLINE (no IP for sync)")
         else:
             self.device_heartbeats[device_id] = DeviceHeartbeat(
                 device_id=device_id,
