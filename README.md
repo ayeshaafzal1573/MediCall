@@ -6,6 +6,20 @@ A comprehensive nurse calling system with real-time MQTT data ingestion, WebSock
 
 ## 📋 Installation & Setup
 
+### Prerequisites
+
+Before starting, ensure you have the following installed:
+- **Python 3.x** (required for installation script and ingestion)
+- **Node.js 18.x or higher** (required for backend and frontend)
+  - Check version: `node --version`
+  - Download from: https://nodejs.org/
+- **npm** (comes with Node.js)
+  - Check version: `npm --version`
+
+**Note:** The installation script (`install_ncs.py`) will automatically install PostgreSQL and Mosquitto if they are not already installed.
+
+---
+
 Follow these steps **in order** to install and run the system:
 
 ### Step 1: Install Required Software
@@ -21,6 +35,7 @@ This script will:
 - Install Mosquitto MQTT broker
 - Create the database schema
 - Configure MQTT broker
+- Run Prisma migrations (includes `npx prisma generate`)
 
 **Note:** The installation may take a few minutes. Please wait for it to complete.
 
@@ -34,6 +49,14 @@ Navigate to the backend directory and install dependencies:
 cd backend
 npm install
 ```
+
+Generate Prisma Client (required before seeding or running the server):
+
+```bash
+npx prisma generate
+```
+
+**Note:** If you ran `install_ncs.py` in Step 1, Prisma Client was already generated. However, you should still run this command if setting up manually or after pulling new schema changes.
 
 **Important:** You **must** run the database seed to create initial data and users:
 
