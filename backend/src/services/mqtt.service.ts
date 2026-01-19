@@ -196,7 +196,7 @@ class MQTTService extends EventEmitter {
     });
   }
 
-  private handleMessage(topic: string, message: Buffer) {
+  private async handleMessage(topic: string, message: Buffer) {
     try {
       const data = JSON.parse(message.toString());
       const topicInfo = mqttTopicMapping.parseTopic(topic);
@@ -206,13 +206,20 @@ class MQTTService extends EventEmitter {
         return;
       }
 
-      // Update heartbeat monitor for status messages (for HTTP fallback detection)
-      // Note: Database updates (including IP address) are handled by the Python ingestion script
+      // Update heartbeat monitor for status messages
       if (topicInfo.type === "status" && topicInfo.deviceId) {
         heartbeatMonitorService.updateHeartbeat(topicInfo.deviceId);
       }
 
-      // Broadcast via WebSocket for real-time frontend updates
+      // CRITICAL FIX: Add delay for event messages to allow Python script to commit to database
+      // Python script processes MQTT messages and writes to PostgreSQL
+      // Without delay, WebSocket broadcast happens before DB commit completes
+      if (topicInfo.type === "event") {
+        // Wait 150ms for Python ingestion script to complete database write
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }
+
+      // Broadcast via WebSocket AFTER database write has time to complete
       websocketService.broadcast({
         type: "MQTT_MESSAGE",
         topic,

@@ -31,8 +31,6 @@ const LEDDashboard: React.FC = () => {
     greenThreshold: number;
     orangeThreshold: number;
   }>({ greenThreshold: 5, orangeThreshold: 10 });
-  const fetchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const lastFetchTimeRef = useRef<number>(0);
 
   // Update current time every second
   useEffect(() => {
@@ -212,9 +210,6 @@ const LEDDashboard: React.FC = () => {
     const interval = setInterval(fetchActiveCalls, 10000);
     return () => {
       clearInterval(interval);
-      if (fetchTimeoutRef.current) {
-        clearTimeout(fetchTimeoutRef.current);
-      }
     };
   }, [activeTab, user]);
 
@@ -222,7 +217,11 @@ const LEDDashboard: React.FC = () => {
   useEffect(() => {
     if (!activeTab) return;
 
+    // Track if component is mounted
+    let isMounted = true;
+
     const handleMQTTMessage = (message: WebSocketMessage): void => {
+      if (!isMounted) return;
       if (message.type !== "MQTT_MESSAGE" || !message.topicInfo) return;
 
       const { type, deviceId, unitNum } = message.topicInfo;
@@ -234,8 +233,29 @@ const LEDDashboard: React.FC = () => {
       const status = data.s;
       const isActive = status === 1;
 
-      // When a call is reset (status=0), remove it from active calls
+      console.log(
+        `[LED] MQTT Event: device=${deviceId}, unit=${unitNum}, status=${status}, isActive=${isActive}`
+      );
+
+      // Prepare filters
+      const filters: any = { status: "PENDING" };
+      if (activeTab) filters.stationId = activeTab;
+      if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+        filters.stationId = user.stationAssignments[0].stationId;
+      }
+
+      const statsFilters: any = {};
+      if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+        statsFilters.stationId = user.stationAssignments[0].stationId;
+      }
+
+      const allFilters: any = { status: "PENDING" };
+      if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+        allFilters.stationId = user.stationAssignments[0].stationId;
+      }
+
       if (!isActive) {
+        // Optimistically remove from UI
         setCallMap((prevMap) => {
           const newMap = new Map(prevMap);
           for (const [id, call] of newMap.entries()) {
@@ -244,211 +264,76 @@ const LEDDashboard: React.FC = () => {
               call.port?.portNumber === unitNum
             ) {
               newMap.delete(id);
+              console.log(`[LED] Removed call ${id} from map`);
               break;
             }
           }
           return newMap;
         });
-
-        // Fetch active calls immediately to update callMap (callMap already updated above, but refresh to ensure sync)
-        const filters: any = { status: "PENDING" };
-        if (activeTab) filters.stationId = activeTab;
-        if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
-          filters.stationId = user.stationAssignments[0].stationId;
-        }
-
-        // Refresh active calls immediately (callMap already has the call removed, but fetch to ensure sync)
-        // Add retry logic for reliability
-        const fetchWithRetry = (retryCount = 0) => {
-          apiService
-            .getEvents(filters)
-            .then((response) => {
-              const calls = response.events.filter(
-                (event) =>
-                  event.eventType === "CALL" &&
-                  (event.status === "PENDING" || event.status === "IN_PROGRESS")
-              );
-
-              // Update call map to ensure it's in sync
-              setCallMap((prevMap) => {
-                const newMap = new Map(prevMap);
-                // Clear and rebuild from fresh API data
-                newMap.clear();
-                calls.forEach((call) => {
-                  newMap.set(call.id, call);
-                });
-                return newMap;
-              });
-            })
-            .catch((error) => {
-              console.error("Error fetching active calls on reset:", error);
-              // Retry up to 2 times with exponential backoff
-              if (retryCount < 2) {
-                setTimeout(() => {
-                  fetchWithRetry(retryCount + 1);
-                }, 500 * (retryCount + 1));
-              }
-            });
-        };
-
-        fetchWithRetry();
-
-        // Fetch stats and all calls in background (don't block UI update)
-        Promise.all([
-          // Fetch stats for KPI cards
-          (async () => {
-            const statsFilters: any = {};
-            if (
-              user?.role === "SHIFT_INCHARGE" &&
-              user.stationAssignments?.[0]
-            ) {
-              statsFilters.stationId = user.stationAssignments[0].stationId;
-            }
-            return await apiService.getOverview(statsFilters);
-          })(),
-          // Fetch all calls for tab counts
-          (async () => {
-            const allFilters: any = { status: "PENDING" };
-            if (
-              user?.role === "SHIFT_INCHARGE" &&
-              user.stationAssignments?.[0]
-            ) {
-              allFilters.stationId = user.stationAssignments[0].stationId;
-            }
-            const response = await apiService.getEvents(allFilters);
-            return response.events.filter(
-              (event) =>
-                event.eventType === "CALL" &&
-                (event.status === "PENDING" || event.status === "IN_PROGRESS")
-            );
-          })(),
-        ])
-          .then(([statsResponse, allCallsList]) => {
-            setResolvedToday(
-              statsResponse.stats.totalCallsToday -
-                statsResponse.stats.activeCalls
-            );
-            setCompletionRate(statsResponse.stats.completionRate);
-            setAllCalls(allCallsList);
-          })
-          .catch(console.error);
-      } else {
-        // New call - fetch active calls FIRST and update immediately, then fetch stats in background
-        // This ensures event cards update instantly while KPI cards update shortly after
-        // Add debouncing to prevent too many rapid API calls
-        const now = Date.now();
-        const timeSinceLastFetch = now - lastFetchTimeRef.current;
-        const debounceDelay = 300; // 300ms debounce
-
-        // Clear any pending fetch
-        if (fetchTimeoutRef.current) {
-          clearTimeout(fetchTimeoutRef.current);
-        }
-
-        const fetchActiveCalls = () => {
-          lastFetchTimeRef.current = Date.now();
-          const filters: any = { status: "PENDING" };
-          if (activeTab) filters.stationId = activeTab;
-          if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
-            filters.stationId = user.stationAssignments[0].stationId;
-          }
-
-          // Fetch active calls immediately and update callMap right away
-          // Add retry logic for reliability
-          const fetchWithRetry = (retryCount = 0) => {
-            apiService
-              .getEvents(filters)
-              .then((response) => {
-                const calls = response.events.filter(
-                  (event) =>
-                    event.eventType === "CALL" &&
-                    (event.status === "PENDING" ||
-                      event.status === "IN_PROGRESS")
-                );
-
-                // Update call map IMMEDIATELY for real-time display (don't wait for stats)
-                setCallMap((prevMap) => {
-                  const newMap = new Map(prevMap);
-                  calls.forEach((call) => {
-                    newMap.set(call.id, call);
-                  });
-                  return newMap;
-                });
-              })
-              .catch((error) => {
-                console.error("Error fetching active calls:", error);
-                // Retry up to 2 times with exponential backoff
-                if (retryCount < 2) {
-                  setTimeout(() => {
-                    fetchWithRetry(retryCount + 1);
-                  }, 500 * (retryCount + 1));
-                }
-              });
-          };
-
-          fetchWithRetry();
-        };
-
-        // Debounce rapid calls, but ensure we fetch eventually
-        if (timeSinceLastFetch < debounceDelay) {
-          fetchTimeoutRef.current = setTimeout(
-            fetchActiveCalls,
-            debounceDelay - timeSinceLastFetch
-          );
-        } else {
-          fetchActiveCalls();
-        }
-
-        // Fetch stats and all calls in background (don't block UI update)
-        Promise.all([
-          // Fetch stats for KPI cards
-          (async () => {
-            const statsFilters: any = {};
-            if (
-              user?.role === "SHIFT_INCHARGE" &&
-              user.stationAssignments?.[0]
-            ) {
-              statsFilters.stationId = user.stationAssignments[0].stationId;
-            }
-            return await apiService.getOverview(statsFilters);
-          })(),
-          // Fetch all calls for tab counts
-          (async () => {
-            const allFilters: any = { status: "PENDING" };
-            if (
-              user?.role === "SHIFT_INCHARGE" &&
-              user.stationAssignments?.[0]
-            ) {
-              allFilters.stationId = user.stationAssignments[0].stationId;
-            }
-            const response = await apiService.getEvents(allFilters);
-            return response.events.filter(
-              (event) =>
-                event.eventType === "CALL" &&
-                (event.status === "PENDING" || event.status === "IN_PROGRESS")
-            );
-          })(),
-        ])
-          .then(([statsResponse, allCallsList]) => {
-            // Update stats for KPI cards
-            setResolvedToday(
-              statsResponse.stats.totalCallsToday -
-                statsResponse.stats.activeCalls
-            );
-            setCompletionRate(statsResponse.stats.completionRate);
-
-            // Update all calls for tab counts
-            setAllCalls(allCallsList);
-          })
-          .catch((error) => {
-            console.error("Error fetching stats:", error);
-          });
       }
+
+      // Single batched API call for all data - NO DELAY (Node.js already delayed the broadcast)
+      Promise.all([
+        apiService.getEvents(filters),
+        apiService.getOverview(statsFilters),
+        apiService.getEvents(allFilters),
+      ])
+        .then(([eventsResponse, statsResponse, allEventsResponse]) => {
+          if (!isMounted) return;
+
+          const calls = eventsResponse.events.filter(
+            (event) =>
+              event.eventType === "CALL" &&
+              (event.status === "PENDING" || event.status === "IN_PROGRESS")
+          );
+
+          console.log(
+            `[LED] API response: ${calls.length} active calls for current tab`
+          );
+
+          // Update call map
+          const newMap = new Map<string, CallEvent>();
+          calls.forEach((call) => {
+            newMap.set(call.id, call);
+          });
+          setCallMap(newMap);
+
+          // Update stats
+          setResolvedToday(
+            statsResponse.stats.totalCallsToday -
+              statsResponse.stats.activeCalls
+          );
+          setCompletionRate(statsResponse.stats.completionRate);
+
+          // Update all calls
+          const allCallsList = allEventsResponse.events.filter(
+            (event) =>
+              event.eventType === "CALL" &&
+              (event.status === "PENDING" || event.status === "IN_PROGRESS")
+          );
+          setAllCalls(allCallsList);
+        })
+        .catch((error) => {
+          console.error("[LED] Error fetching call data:", error);
+        });
     };
 
     const unsubscribe = websocketService.on("MQTT_MESSAGE", handleMQTTMessage);
+
+    console.log(
+      `[LED] WebSocket listener attached, total listeners: ${websocketService.getListenerCount(
+        "MQTT_MESSAGE"
+      )}`
+    );
+
     return () => {
+      isMounted = false;
       unsubscribe();
+      console.log(
+        `[LED] WebSocket listener cleaned up, remaining: ${websocketService.getListenerCount(
+          "MQTT_MESSAGE"
+        )}`
+      );
     };
   }, [activeTab, user]);
 

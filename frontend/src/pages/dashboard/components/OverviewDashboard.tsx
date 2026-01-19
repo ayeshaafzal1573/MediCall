@@ -138,88 +138,94 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
 
   // WebSocket real-time updates for call events - ONLY for "All Responses" filter
   useEffect(() => {
-    // Only enable WebSocket updates when filter is "all" (All Responses)
     if (responseTimeFilter !== "all") {
-      // Clear call map when switching away from "all" filter
       setCallMap(new Map());
       return;
     }
 
+    let isMounted = true;
+
     const handleMQTTMessage = (message: WebSocketMessage): void => {
+      if (!isMounted) return;
       if (message.type !== "MQTT_MESSAGE" || !message.topicInfo) return;
 
       const { type, deviceId, unitNum } = message.topicInfo;
 
-      // Only process event messages (CALL/RESET)
       if (type !== "event") return;
 
       const data = message.data || {};
       const status = data.s;
       const isActive = status === 1;
 
-      // When a call is reset (status=0), remove it from active calls
-      // When a call is active (status=1), we'll need to fetch the full call details
+      console.log(
+        `[Overview] MQTT Event: device=${deviceId}, unit=${unitNum}, status=${status}, isActive=${isActive}`
+      );
+
+      const filters: DashboardFilters = { responseTimeFilter: "all" };
+      if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+        filters.stationId = user.stationAssignments[0].stationId;
+      }
+
       if (!isActive) {
-        // Call was reset - remove from map
+        // Optimistically remove from UI
         setCallMap((prevMap) => {
           const newMap = new Map(prevMap);
-          // Find and remove the call for this device/unit
           for (const [id, call] of newMap.entries()) {
             if (
               call.deviceId === deviceId &&
               call.port?.portNumber === unitNum
             ) {
               newMap.delete(id);
+              console.log(`[Overview] Removed call ${id} from map`);
               break;
             }
           }
           return newMap;
         });
-
-        // Refresh stats (KPI cards) immediately after a reset (no delay for real-time updates)
-        const filters: DashboardFilters = { responseTimeFilter: "all" };
-        if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
-          filters.stationId = user.stationAssignments[0].stationId;
-        }
-        apiService
-          .getOverview(filters)
-          .then((response) => {
-            setStats(response.stats);
-            // Also update filteredData to keep table in sync
-            setFilteredData(response.activeCalls);
-          })
-          .catch(console.error);
-      } else {
-        // New call - fetch full call details immediately for real-time update
-        const filters: DashboardFilters = { responseTimeFilter: "all" };
-        if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
-          filters.stationId = user.stationAssignments[0].stationId;
-        }
-
-        apiService
-          .getOverview(filters)
-          .then((response) => {
-            setStats(response.stats);
-
-            // Update call map immediately for real-time display
-            setCallMap((prevMap) => {
-              const newMap = new Map(prevMap);
-              response.activeCalls.forEach((call) => {
-                newMap.set(call.id, call);
-              });
-              return newMap;
-            });
-            setFilteredData(response.activeCalls);
-          })
-          .catch((error) => {
-            console.error("Error fetching new call:", error);
-          });
       }
+
+      // Fetch fresh data - NO DELAY (Node.js already delayed the broadcast)
+      apiService
+        .getOverview(filters)
+        .then((response) => {
+          if (!isMounted) return;
+
+          console.log(
+            `[Overview] API response: ${response.activeCalls.length} active calls, stats.activeCalls=${response.stats.activeCalls}`
+          );
+
+          setStats(response.stats);
+          setFilteredData(response.activeCalls);
+
+          const newMap = new Map<string, CallEvent>();
+          response.activeCalls.forEach((call) => {
+            if (call.status === "PENDING" || call.status === "IN_PROGRESS") {
+              newMap.set(call.id, call);
+            }
+          });
+          setCallMap(newMap);
+        })
+        .catch((error) => {
+          console.error("[Overview] Error fetching data:", error);
+        });
     };
 
     const unsubscribe = websocketService.on("MQTT_MESSAGE", handleMQTTMessage);
+
+    console.log(
+      `[Overview] WebSocket listener attached, total listeners: ${websocketService.getListenerCount(
+        "MQTT_MESSAGE"
+      )}`
+    );
+
     return () => {
+      isMounted = false;
       unsubscribe();
+      console.log(
+        `[Overview] WebSocket listener cleaned up, remaining: ${websocketService.getListenerCount(
+          "MQTT_MESSAGE"
+        )}`
+      );
     };
   }, [responseTimeFilter, user]);
 

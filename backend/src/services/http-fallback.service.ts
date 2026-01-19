@@ -12,103 +12,165 @@ interface HTTPFallbackResult {
 class HTTPFallbackService {
   private isInitialized = false;
   private readonly REQUEST_TIMEOUT_MS = 5000; // 5 second timeout for HTTP requests
-  private readonly FALLBACK_INTERVAL_MS = 10000; // Fetch every 10 seconds while offline
-  private offlineDevices: Map<string, NodeJS.Timeout> = new Map(); // Track devices in offline mode
+  private syncingDevices: Set<string> = new Set(); // Track devices currently being synced
+  private lastSyncedTimestamps: Map<string, Map<number, number>> = new Map(); // Track last synced timestamp per device/unit
 
   async initialize() {
     if (this.isInitialized) {
       return;
     }
 
-    // Listen for device offline events from heartbeat monitor
+    // Listen for device offline events - just log, don't try to fetch (WiFi is down)
     heartbeatMonitorService.on(
       "device-offline",
       async (data: { deviceId: string; timestamp: Date }) => {
-        await this.startOfflineMonitoring(data.deviceId);
+        console.log(
+          `📴 [HTTP_SYNC] Device ${data.deviceId} went offline - will sync stored data when it reconnects`
+        );
       }
     );
 
-    // Listen for device coming back online
+    // Listen for device coming back online - trigger data sync
     heartbeatMonitorService.on(
       "device-online",
       async (data: { deviceId: string; timestamp: Date }) => {
-        await this.stopOfflineMonitoring(data.deviceId);
+        console.log(
+          `📶 [HTTP_SYNC] Device ${data.deviceId} came back ONLINE - triggering data sync...`
+        );
+        await this.syncDeviceData(data.deviceId);
       }
     );
 
     this.isInitialized = true;
+    console.log(
+      "✅ [HTTP_SYNC] HTTP Fallback Service initialized (sync-on-reconnect mode)"
+    );
   }
 
   /**
-   * Start periodic HTTP fetching for offline device
+   * Sync ALL stored data from device when it comes back online
+   * This fetches all CSV data from the device and processes entries that haven't been synced yet
    */
-  private async startOfflineMonitoring(deviceId: string) {
-    // Stop any existing monitoring for this device
-    await this.stopOfflineMonitoring(deviceId);
-
-    // Fetch immediately
-    await this.handleDeviceOffline(deviceId);
-
-    // Set up periodic fetching every 10 seconds
-    const interval = setInterval(async () => {
-      const device = await prisma.device.findUnique({
-        where: { deviceId },
-      });
-
-      // Only continue if device is still offline
-      if (device && device.connectionStatus === "OFFLINE") {
-        await this.handleDeviceOffline(deviceId);
-      } else {
-        // Device came back online, stop monitoring
-        await this.stopOfflineMonitoring(deviceId);
-      }
-    }, this.FALLBACK_INTERVAL_MS);
-
-    this.offlineDevices.set(deviceId, interval);
-  }
-
-  /**
-   * Stop periodic HTTP fetching for device
-   */
-  private async stopOfflineMonitoring(deviceId: string) {
-    const interval = this.offlineDevices.get(deviceId);
-    if (interval) {
-      clearInterval(interval);
-      this.offlineDevices.delete(deviceId);
+  async syncDeviceData(deviceId: string): Promise<void> {
+    if (this.syncingDevices.has(deviceId)) {
+      console.log(`⏳ [HTTP_SYNC] Device ${deviceId} sync already in progress`);
+      return;
     }
-  }
 
-  /**
-   * Handle device going offline - fetch data via HTTP
-   */
-  private async handleDeviceOffline(deviceId: string) {
+    this.syncingDevices.add(deviceId);
+    console.log(
+      `📥 [HTTP_SYNC] ===== Starting data sync for device ${deviceId} =====`
+    );
+
     try {
       const device = await prisma.device.findUnique({
         where: { deviceId },
         include: {
-          ports: {
-            where: { isActive: true },
-            orderBy: { portNumber: "asc" },
-          },
+          room: { include: { station: true } },
+          ports: { where: { isActive: true }, orderBy: { portNumber: "asc" } },
         },
       });
 
-      if (!device || !device.ipAddress) {
+      if (!device) {
         console.warn(
-          `⚠️  Device ${deviceId} has no IP address, cannot fetch via HTTP`
+          `⚠️  [HTTP_SYNC] Device ${deviceId} not found in database`
         );
         return;
       }
 
-      // Fetch data for all units (1-6) as per firmware specification
-      // Device has 6 units regardless of port configuration
+      if (!device.ipAddress) {
+        console.warn(
+          `⚠️  [HTTP_SYNC] Device ${deviceId} has no IP address, cannot sync`
+        );
+        return;
+      }
+
+      if (device.testMode) {
+        console.log(
+          `🧪 [HTTP_SYNC] Device ${deviceId} is in TEST MODE - skipping data sync`
+        );
+        return;
+      }
+
+      // Initialize last synced timestamps for this device if not exists
+      if (!this.lastSyncedTimestamps.has(deviceId)) {
+        this.lastSyncedTimestamps.set(deviceId, new Map());
+      }
+      const deviceTimestamps = this.lastSyncedTimestamps.get(deviceId)!;
+
+      let totalEventsSynced = 0;
+      let totalCallsCreated = 0;
+      let totalResetsProcessed = 0;
+
+      // Fetch and process all units (1-6)
       for (let unitNum = 1; unitNum <= 6; unitNum++) {
-        await this.fetchUnitData(deviceId, device.ipAddress, unitNum);
-        // Small delay between requests to avoid overwhelming the device
+        console.log(
+          `📡 [HTTP_SYNC] Fetching unit ${unitNum} data from device ${deviceId}...`
+        );
+
+        const result = await this.fetchUnitData(
+          deviceId,
+          device.ipAddress,
+          unitNum
+        );
+
+        if (!result.success || !result.data || result.data.length === 0) {
+          continue;
+        }
+
+        // Get last synced timestamp for this unit
+        const lastSyncedTs = deviceTimestamps.get(unitNum) || 0;
+
+        // Filter to only new events (after last synced timestamp)
+        const newEvents = result.data.filter(
+          (e: { timestamp: number }) => e.timestamp > lastSyncedTs
+        );
+
+        if (newEvents.length === 0) {
+          console.log(`✓ [HTTP_SYNC] No new events for unit ${unitNum}`);
+          continue;
+        }
+
+        console.log(
+          `📊 [HTTP_SYNC] Processing ${newEvents.length} new events for unit ${unitNum} (FROM DEVICE STORAGE)`
+        );
+
+        // Process each event in chronological order
+        for (const entry of newEvents) {
+          const eventType = entry.status === 1 ? "CALL" : "RESET";
+          const eventTs = new Date(entry.timestamp * 1000);
+
+          console.log(
+            `📝 [HTTP_SYNC] Processing ${eventType} at ${eventTs.toISOString()} for unit ${unitNum}`
+          );
+
+          await this.processUnitData(deviceId, unitNum, entry);
+          totalEventsSynced++;
+
+          if (entry.status === 1) {
+            totalCallsCreated++;
+          } else {
+            totalResetsProcessed++;
+          }
+
+          // Update last synced timestamp
+          deviceTimestamps.set(unitNum, entry.timestamp);
+        }
+
+        // Small delay between units
         await new Promise((resolve) => setTimeout(resolve, 200));
       }
+
+      console.log(
+        `✅ [HTTP_SYNC] ===== Sync complete for device ${deviceId} =====`
+      );
+      console.log(
+        `📊 [HTTP_SYNC] Total events synced: ${totalEventsSynced} (Calls: ${totalCallsCreated}, Resets: ${totalResetsProcessed})`
+      );
     } catch (error) {
-      console.error(`❌ Error handling device offline for ${deviceId}:`, error);
+      console.error(`❌ [HTTP_SYNC] Error syncing device ${deviceId}:`, error);
+    } finally {
+      this.syncingDevices.delete(deviceId);
     }
   }
 
@@ -240,17 +302,15 @@ class HTTPFallbackService {
       const isActive = entry.status === 1;
       const eventTimestamp = new Date(entry.timestamp * 1000); // Convert Unix timestamp to Date
 
-      // Update port state
+      // Update port state - just update timestamp
       await prisma.devicePort.update({
         where: { id: port.id },
         data: {
-          isCallActive: isActive,
-          lastStateChange: eventTimestamp,
+          updatedAt: eventTimestamp,
         },
       });
 
-      // Check if we need to create a new event
-      // Only create if this is a new call (status = 1) and no recent pending call exists
+      // Handle CALL events (status = 1)
       if (isActive) {
         const existingCall = await prisma.callEvent.findFirst({
           where: {
@@ -261,7 +321,7 @@ class HTTPFallbackService {
           orderBy: { timestamp: "desc" },
         });
 
-        if (!existingCall) {
+        if (!existingCall && device.roomId && device.room) {
           // Create new call event
           const priority = port.portType === "BED" ? "NORMAL" : "HIGH";
           const shift = this.getCurrentShift();
@@ -282,6 +342,42 @@ class HTTPFallbackService {
               syncedAt: new Date(),
             },
           });
+          console.log(
+            `✅ [HTTP_SYNC] Created CALL event for unit ${unitId} at ${eventTimestamp.toISOString()}`
+          );
+        }
+      } else {
+        // Handle RESET events (status = 0)
+        // Find pending call to resolve
+        const pendingCall = await prisma.callEvent.findFirst({
+          where: {
+            portId: port.id,
+            eventType: "CALL",
+            status: { in: ["PENDING", "IN_PROGRESS"] },
+          },
+          orderBy: { timestamp: "desc" },
+        });
+
+        if (pendingCall) {
+          // Calculate response time from call timestamp to reset timestamp
+          const responseTimeSeconds = Math.floor(
+            (eventTimestamp.getTime() - pendingCall.timestamp.getTime()) / 1000
+          );
+
+          await prisma.callEvent.update({
+            where: { id: pendingCall.id },
+            data: {
+              status: "RESOLVED",
+              responseTimeSeconds,
+              resetAt: eventTimestamp,
+              updatedAt: new Date(),
+            },
+          });
+          console.log(
+            `✅ [HTTP_SYNC] Resolved CALL event ${
+              pendingCall.id
+            } at ${eventTimestamp.toISOString()} (response time: ${responseTimeSeconds}s)`
+          );
         }
       }
     } catch (error) {
@@ -314,14 +410,10 @@ class HTTPFallbackService {
     }
   }
 
-  /**
-   * Cleanup - stop all monitoring
-   */
   async shutdown() {
-    for (const [deviceId, interval] of this.offlineDevices.entries()) {
-      clearInterval(interval);
-    }
-    this.offlineDevices.clear();
+    // Clear syncing state
+    this.syncingDevices.clear();
+    this.lastSyncedTimestamps.clear();
   }
 
   /**
