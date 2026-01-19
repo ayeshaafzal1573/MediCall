@@ -333,7 +333,7 @@ const bedRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       // Regenerate MQTT topic if device or port number changed
-      if (data.deviceId || data.portNumber) {
+      if (targetDevice && (data.deviceId || data.portNumber)) {
         const newMqttTopic = generateMqttTopic(
           targetDevice.deviceId,
           targetPortNumber
@@ -407,10 +407,13 @@ const bedRoutes: FastifyPluginAsync = async (fastify) => {
 
         const portNumber =
           inputData.portNumber ??
-          (await autoAssignPortNumber(inputData.deviceId, inputData.portType));
+          (await autoAssignPortNumber(inputData.deviceId!, inputData.portType));
         const portId =
           inputData.portId ??
-          (await generatePortId(device.room.roomNumber, inputData.portType));
+          (await generatePortId(
+            device.room?.roomNumber || "",
+            inputData.portType
+          ));
         const mqttTopic =
           inputData.mqttTopic ?? generateMqttTopic(device.deviceId, portNumber);
 

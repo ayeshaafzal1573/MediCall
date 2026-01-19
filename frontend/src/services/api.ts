@@ -63,10 +63,13 @@ class ApiService {
   }
 
   async logout(): Promise<{ success: boolean; message: string }> {
-    return this.request<{ success: boolean; message: string }>("/api/auth/logout", {
-      method: "POST",
-      body: JSON.stringify({}), // Send empty object to satisfy Fastify's JSON parser
-    });
+    return this.request<{ success: boolean; message: string }>(
+      "/api/auth/logout",
+      {
+        method: "POST",
+        body: JSON.stringify({}), // Send empty object to satisfy Fastify's JSON parser
+      }
+    );
   }
 
   // Dashboard endpoints
@@ -341,7 +344,7 @@ class ApiService {
     email: string;
     password: string;
     name: string;
-    role: "ADMIN" | "MANAGER" | "SHIFT_INCHARGE";
+    role: "ADMIN" | "HOUSE_OF_NURSING" | "HOUSE_NURSING" | "SHIFT_INCHARGE";
     stationIds?: string[];
     shift?: string;
   }): Promise<{ user: User }> {
@@ -357,7 +360,7 @@ class ApiService {
       name?: string;
       email?: string;
       password?: string;
-      role?: "ADMIN" | "MANAGER" | "SHIFT_INCHARGE";
+      role?: "ADMIN" | "HOUSE_OF_NURSING" | "HOUSE_NURSING" | "SHIFT_INCHARGE";
       isActive?: boolean;
       stationIds?: string[];
       shift?: string;
@@ -628,9 +631,7 @@ class ApiService {
     });
   }
 
-  async bulkCreateFloors(
-    floors: any[]
-  ): Promise<{
+  async bulkCreateFloors(floors: any[]): Promise<{
     success: boolean;
     created: number;
     failed: number;
@@ -649,9 +650,7 @@ class ApiService {
     });
   }
 
-  async bulkCreateUsers(
-    users: any[]
-  ): Promise<{
+  async bulkCreateUsers(users: any[]): Promise<{
     success: boolean;
     created: number;
     failed: number;

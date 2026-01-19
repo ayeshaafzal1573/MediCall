@@ -1,5 +1,5 @@
-import { prisma } from '../server';
-import { UserRole } from '@prisma/client';
+import { prisma } from "../server";
+import { UserRole } from "@prisma/client";
 
 /**
  * Get list of station IDs that a user can access
@@ -8,17 +8,17 @@ export async function getUserAccessibleStations(
   userId: string,
   userRole: UserRole
 ): Promise<string[]> {
-  // ADMIN and MANAGER can access all stations
-  if (userRole === 'ADMIN' || userRole === 'MANAGER') {
+  // ADMIN and HOUSE_OF_NURSING can access all stations
+  if (userRole === "ADMIN" || userRole === "HOUSE_OF_NURSING") {
     const allStations = await prisma.station.findMany({
       where: { isActive: true },
       select: { id: true },
     });
-    return allStations.map(s => s.id);
+    return allStations.map((s) => s.id);
   }
 
-  // SHIFT_INCHARGE - only assigned stations
-  if (userRole === 'SHIFT_INCHARGE') {
+  // HOUSE_NURSING and SHIFT_INCHARGE - only assigned stations
+  if (userRole === "HOUSE_NURSING" || userRole === "SHIFT_INCHARGE") {
     const assignments = await prisma.userStationAssignment.findMany({
       where: {
         userId,
@@ -26,7 +26,7 @@ export async function getUserAccessibleStations(
       },
       select: { stationId: true },
     });
-    return assignments.map(a => a.stationId);
+    return assignments.map((a) => a.stationId);
   }
 
   return [];
@@ -40,11 +40,11 @@ export async function hasStationAccess(
   userRole: UserRole,
   stationId: string
 ): Promise<boolean> {
-  if (userRole === 'ADMIN' || userRole === 'MANAGER') {
+  if (userRole === "ADMIN" || userRole === "HOUSE_OF_NURSING") {
     return true;
   }
 
-  if (userRole === 'SHIFT_INCHARGE') {
+  if (userRole === "HOUSE_NURSING" || userRole === "SHIFT_INCHARGE") {
     const assignment = await prisma.userStationAssignment.findFirst({
       where: {
         userId,
@@ -63,20 +63,32 @@ export async function hasStationAccess(
  */
 export function canPerformAction(
   userRole: UserRole,
-  action: 'create_user' | 'manage_user' | 'manage_station' | 'export_excel' | 'view_all'
+  action:
+    | "create_user"
+    | "manage_user"
+    | "manage_station"
+    | "export_excel"
+    | "view_all"
 ): boolean {
   switch (action) {
-    case 'create_user':
-    case 'manage_user':
-      return userRole === 'ADMIN' || userRole === 'MANAGER';
-    case 'manage_station':
-      return userRole === 'ADMIN' || userRole === 'MANAGER';
-    case 'export_excel':
-      return userRole === 'ADMIN';
-    case 'view_all':
-      return userRole === 'ADMIN' || userRole === 'MANAGER';
+    case "create_user":
+    case "manage_user":
+      // Only Admin can manage users
+      return userRole === "ADMIN";
+    case "manage_station":
+      // Only Admin and HON can manage stations
+      return userRole === "ADMIN" || userRole === "HOUSE_OF_NURSING";
+    case "export_excel":
+      // Admin, HON, and HN can export
+      return (
+        userRole === "ADMIN" ||
+        userRole === "HOUSE_OF_NURSING" ||
+        userRole === "HOUSE_NURSING"
+      );
+    case "view_all":
+      // Admin and HON can view all stations
+      return userRole === "ADMIN" || userRole === "HOUSE_OF_NURSING";
     default:
       return false;
   }
 }
-

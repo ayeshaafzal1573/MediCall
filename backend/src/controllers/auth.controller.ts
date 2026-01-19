@@ -1,14 +1,19 @@
-import { FastifyRequest, FastifyReply } from 'fastify';
-import bcrypt from 'bcryptjs';
-import { prisma } from '../server';
-import { getUserAccessibleStations } from '../utils/rbac';
+import { FastifyRequest, FastifyReply } from "fastify";
+import { UserRole } from "@prisma/client";
+import bcrypt from "bcryptjs";
+import { prisma } from "../server";
+import { getUserAccessibleStations } from "../utils/rbac";
 
 export class AuthController {
   /**
    * Login user
    */
   static async login(request: FastifyRequest, reply: FastifyReply) {
-    const { email, password, clientIp } = request.body as { email: string; password: string; clientIp?: string };
+    const { email, password, clientIp } = request.body as {
+      email: string;
+      password: string;
+      clientIp?: string;
+    };
 
     // Find user
     const user = await prisma.user.findUnique({
@@ -24,18 +29,18 @@ export class AuthController {
     });
 
     if (!user) {
-      return reply.code(401).send({ error: 'Invalid credentials' });
+      return reply.code(401).send({ error: "Invalid credentials" });
     }
 
     if (!user.isActive) {
-      return reply.code(403).send({ error: 'Account is inactive' });
+      return reply.code(403).send({ error: "Account is inactive" });
     }
 
     // Verify password
     const isValid = await bcrypt.compare(password, user.password);
 
     if (!isValid) {
-      return reply.code(401).send({ error: 'Invalid credentials' });
+      return reply.code(401).send({ error: "Invalid credentials" });
     }
 
     // Generate JWT token
@@ -50,38 +55,41 @@ export class AuthController {
     // Get IP address and user agent from request
     // Priority: client-provided IP > x-forwarded-for > x-real-ip > cf-connecting-ip > request.ip > socket.remoteAddress
     let ipAddress: string | null = null;
-    
+
     // First, try to use client-provided IP (public IP from frontend)
-    if (clientIp && clientIp.trim() !== '') {
+    if (clientIp && clientIp.trim() !== "") {
       ipAddress = clientIp.trim();
       console.log(`[LOGIN] Using client-provided IP: ${ipAddress}`);
     } else {
       // Extract from headers (prioritize proxy headers)
-      const forwardedFor = (request.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim();
-      const realIp = request.headers['x-real-ip'] as string;
-      const cfConnectingIp = request.headers['cf-connecting-ip'] as string; // Cloudflare
+      const forwardedFor = (request.headers["x-forwarded-for"] as string)
+        ?.split(",")[0]
+        ?.trim();
+      const realIp = request.headers["x-real-ip"] as string;
+      const cfConnectingIp = request.headers["cf-connecting-ip"] as string; // Cloudflare
       const socketIp = request.socket.remoteAddress;
-      
-      ipAddress = forwardedFor || 
-                  realIp || 
-                  cfConnectingIp || 
-                  request.ip || 
-                  socketIp || 
-                  null;
-      
+
+      ipAddress =
+        forwardedFor ||
+        realIp ||
+        cfConnectingIp ||
+        request.ip ||
+        socketIp ||
+        null;
+
       // Clean up IPv6-mapped IPv4 addresses (::ffff:127.0.0.1 -> 127.0.0.1)
-      if (ipAddress && ipAddress.startsWith('::ffff:')) {
+      if (ipAddress && ipAddress.startsWith("::ffff:")) {
         ipAddress = ipAddress.substring(7);
       }
-      
+
       // For development: store localhost IPs, but log them
       // For production: these should be real IPs from proxy headers
       if (ipAddress) {
         console.log(`[LOGIN] Extracted IP from headers: ${ipAddress}`);
       }
     }
-    
-    const userAgent = (request.headers['user-agent'] as string) || null;
+
+    const userAgent = (request.headers["user-agent"] as string) || null;
 
     // Create login log entry
     try {
@@ -93,16 +101,21 @@ export class AuthController {
           userAgent: userAgent?.substring(0, 500) || null, // Limit to 500 chars
         },
       });
-      console.log(`[LOGIN] Created login log for user ${user.id}, IP: ${loginLog.ipAddress || 'N/A'}`);
+      console.log(
+        `[LOGIN] Created login log for user ${user.id}, IP: ${
+          loginLog.ipAddress || "N/A"
+        }`
+      );
     } catch (error) {
       // Log error but don't fail login
-      console.error('Error creating login log:', error);
+      console.error("Error creating login log:", error);
     }
 
     // Get accessible stations for SHIFT_INCHARGE
-    const stations = user.role === 'SHIFT_INCHARGE'
-      ? user.stationAssignments.map(a => a.stationId)
-      : [];
+    const stations =
+      user.role === "SHIFT_INCHARGE"
+        ? user.stationAssignments.map((a) => a.stationId)
+        : [];
 
     return {
       token,
@@ -120,7 +133,12 @@ export class AuthController {
    * Register new user (ADMIN only)
    */
   static async register(request: FastifyRequest, reply: FastifyReply) {
-    const { email, password, name, role } = request.body as { email: string; password: string; name: string; role: string };
+    const { email, password, name, role } = request.body as {
+      email: string;
+      password: string;
+      name: string;
+      role: string;
+    };
 
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({
@@ -128,7 +146,7 @@ export class AuthController {
     });
 
     if (existingUser) {
-      return reply.code(409).send({ error: 'User already exists' });
+      return reply.code(409).send({ error: "User already exists" });
     }
 
     // Hash password
@@ -140,7 +158,7 @@ export class AuthController {
         email,
         password: hashedPassword,
         name,
-        role,
+        role: role as UserRole,
       },
     });
 
@@ -167,9 +185,9 @@ export class AuthController {
    */
   static async logout(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as any).user;
-    
+
     if (!user) {
-      return reply.code(401).send({ error: 'Unauthorized' });
+      return reply.code(401).send({ error: "Unauthorized" });
     }
 
     try {
@@ -180,7 +198,7 @@ export class AuthController {
           logoutAt: null, // Only update entries that haven't been logged out
         },
         orderBy: {
-          loginAt: 'desc',
+          loginAt: "desc",
         },
       });
 
@@ -198,18 +216,19 @@ export class AuthController {
             sessionDuration,
           },
         });
-        
-        console.log(`[LOGOUT] Updated login log for user ${user.id}, loginLogId: ${loginLog.id}, session duration: ${sessionDuration}s, logoutAt: ${updated.logoutAt}`);
+
+        console.log(
+          `[LOGOUT] Updated login log for user ${user.id}, loginLogId: ${loginLog.id}, session duration: ${sessionDuration}s, logoutAt: ${updated.logoutAt}`
+        );
       } else {
         console.warn(`[LOGOUT] No active login log found for user ${user.id}`);
       }
 
-      return { success: true, message: 'Logged out successfully' };
+      return { success: true, message: "Logged out successfully" };
     } catch (error) {
-      console.error('[LOGOUT] Error updating logout log:', error);
+      console.error("[LOGOUT] Error updating logout log:", error);
       // Don't fail logout even if logging fails
-      return { success: true, message: 'Logged out successfully' };
+      return { success: true, message: "Logged out successfully" };
     }
   }
 }
-

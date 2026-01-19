@@ -81,11 +81,17 @@ export class UserController {
     const { email, password, name, role, stationIds, shift } =
       (request.body as any) || {};
 
-    // ADMIN can create MANAGER, MANAGER can create SHIFT_INCHARGE
-    if (user.role === "MANAGER" && role !== "SHIFT_INCHARGE") {
+    // ADMIN can create all, HOUSE_OF_NURSING can create HOUSE_NURSING/SHIFT_INCHARGE
+    if (
+      user.role === "HOUSE_OF_NURSING" &&
+      (role === "ADMIN" || role === "HOUSE_OF_NURSING")
+    ) {
       return reply
         .code(403)
-        .send({ error: "MANAGER can only create SHIFT_INCHARGE users" });
+        .send({
+          error:
+            "HOUSE_OF_NURSING can only create HOUSE_NURSING or SHIFT_INCHARGE users",
+        });
     }
 
     // Check if user exists
@@ -111,9 +117,9 @@ export class UserController {
       },
     });
 
-    // Assign stations if provided and user is SHIFT_INCHARGE or MANAGER
+    // Assign stations if provided and user is SHIFT_INCHARGE or HOUSE_NURSING
     if (
-      (role === "SHIFT_INCHARGE" || role === "MANAGER") &&
+      (role === "SHIFT_INCHARGE" || role === "HOUSE_NURSING") &&
       stationIds &&
       Array.isArray(stationIds)
     ) {
@@ -243,7 +249,8 @@ export class UserController {
     if (
       stationIds &&
       Array.isArray(stationIds) &&
-      (updatedUser.role === "SHIFT_INCHARGE" || updatedUser.role === "MANAGER")
+      (updatedUser.role === "SHIFT_INCHARGE" ||
+        updatedUser.role === "HOUSE_NURSING")
     ) {
       // Delete all current assignments for this user
       await prisma.userStationAssignment.deleteMany({
@@ -300,7 +307,8 @@ export class UserController {
     if (startDate) {
       // Parse start date - if it's just a date string, set to start of day
       const start = new Date(startDate);
-      if (startDate.length === 10) { // Format: YYYY-MM-DD
+      if (startDate.length === 10) {
+        // Format: YYYY-MM-DD
         start.setHours(0, 0, 0, 0);
       }
       where.loginAt = { ...where.loginAt, gte: start };
@@ -308,7 +316,8 @@ export class UserController {
     if (endDate) {
       // Parse end date - if it's just a date string, set to end of day (23:59:59.999)
       const end = new Date(endDate);
-      if (endDate.length === 10) { // Format: YYYY-MM-DD
+      if (endDate.length === 10) {
+        // Format: YYYY-MM-DD
         end.setHours(23, 59, 59, 999);
       }
       where.loginAt = { ...where.loginAt, lte: end };
