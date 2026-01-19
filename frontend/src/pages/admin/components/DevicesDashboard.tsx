@@ -343,6 +343,11 @@ const DevicesDashboard: React.FC = () => {
               <p className="text-sm text-gray-600">
                 Manage nurse calling devices
               </p>
+              <p className="text-xs text-blue-600 mt-1">
+                💡 To assign rooms to devices, go to{" "}
+                <strong>Beds Management</strong> and add beds/ports for each
+                device.
+              </p>
             </div>
             <div className="flex gap-3">
               <button
@@ -552,6 +557,7 @@ const DevicesDashboard: React.FC = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <div className="flex items-center gap-3">
+                        {/* Assign Room button - temporarily disabled
                         <button
                           onClick={() => {
                             setSelectedDevice(device);
@@ -562,6 +568,7 @@ const DevicesDashboard: React.FC = () => {
                         >
                           {device.room ? "Change Room" : "Assign Room"}
                         </button>
+                        */}
                         <button
                           onClick={() => handleDeviceClick(device)}
                           className="text-[#0D5A96] hover:text-[#0a4a7a] flex items-center gap-1 cursor-pointer"
