@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Cpu,
   Search,
@@ -46,20 +46,36 @@ const DevicesDashboard: React.FC = () => {
     totalPorts: 6,
   });
 
+  // Track if this is the first load to show loading spinner only initially
+  const isFirstLoad = useRef(true);
+
   useEffect(() => {
     fetchDevices();
     fetchRooms();
+
+    // Poll for new devices every 10 seconds to catch devices added via ingestion script
+    const interval = setInterval(() => {
+      fetchDevices(true); // silent refresh (no loading spinner)
+    }, 10000);
+
+    return () => clearInterval(interval);
   }, []);
 
-  const fetchDevices = async () => {
+  const fetchDevices = async (silent = false) => {
     try {
-      setLoading(true);
+      // Only show loading on first load, not on background refreshes
+      if (!silent && isFirstLoad.current) {
+        setLoading(true);
+      }
       const response = await apiService.getDevices();
       setDevices(response.devices);
+      isFirstLoad.current = false;
     } catch (error) {
       console.error("Error fetching devices:", error);
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   };
 
@@ -255,15 +271,17 @@ const DevicesDashboard: React.FC = () => {
     stationName: string;
     activePortsCount: number;
   };
-  
-  const sortableDevices: SortableDevice[] = filteredDevices.map(device => ({
+
+  const sortableDevices: SortableDevice[] = filteredDevices.map((device) => ({
     ...device,
-    roomNumber: device.room?.roomNumber || '',
-    stationName: device.room?.station?.name || '',
-    activePortsCount: device.ports?.filter((p: any) => p.isActive !== false).length || 0,
+    roomNumber: device.room?.roomNumber || "",
+    stationName: device.room?.station?.name || "",
+    activePortsCount:
+      device.ports?.filter((p: any) => p.isActive !== false).length || 0,
   }));
 
-  const { sortedData, handleSort, getSortIcon, getSortClass } = useTableSort<SortableDevice>(sortableDevices);
+  const { sortedData, handleSort, getSortIcon, getSortClass } =
+    useTableSort<SortableDevice>(sortableDevices);
 
   const handleExportExcel = () => {
     // Export only displayed columns - no IDs or hidden data
@@ -314,7 +332,6 @@ const DevicesDashboard: React.FC = () => {
       "Devices"
     );
   };
-
 
   return (
     <div className="space-y-6">
@@ -397,47 +414,77 @@ const DevicesDashboard: React.FC = () => {
                 <tr>
                   <th
                     onClick={() => handleSort("deviceId")}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("deviceId")}`}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "deviceId"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       Device ID
-                      {getSortIcon("deviceId") && <span className="text-gray-400">{getSortIcon("deviceId")}</span>}
+                      {getSortIcon("deviceId") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("deviceId")}
+                        </span>
+                      )}
                     </div>
                   </th>
                   <th
                     onClick={() => handleSort("roomNumber")}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("roomNumber")}`}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "roomNumber"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       Room
-                      {getSortIcon("roomNumber") && <span className="text-gray-400">{getSortIcon("roomNumber")}</span>}
+                      {getSortIcon("roomNumber") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("roomNumber")}
+                        </span>
+                      )}
                     </div>
                   </th>
                   <th
                     onClick={() => handleSort("connectionStatus")}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("connectionStatus")}`}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "connectionStatus"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       Connection
-                      {getSortIcon("connectionStatus") && <span className="text-gray-400">{getSortIcon("connectionStatus")}</span>}
+                      {getSortIcon("connectionStatus") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("connectionStatus")}
+                        </span>
+                      )}
                     </div>
                   </th>
                   <th
                     onClick={() => handleSort("ipAddress")}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("ipAddress")}`}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "ipAddress"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       IP Address
-                      {getSortIcon("ipAddress") && <span className="text-gray-400">{getSortIcon("ipAddress")}</span>}
+                      {getSortIcon("ipAddress") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("ipAddress")}
+                        </span>
+                      )}
                     </div>
                   </th>
                   <th
                     onClick={() => handleSort("activePortsCount")}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("activePortsCount")}`}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "activePortsCount"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       Active Ports
-                      {getSortIcon("activePortsCount") && <span className="text-gray-400">{getSortIcon("activePortsCount")}</span>}
+                      {getSortIcon("activePortsCount") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("activePortsCount")}
+                        </span>
+                      )}
                     </div>
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -603,7 +650,9 @@ const DevicesDashboard: React.FC = () => {
                     label: `Room ${room.roomNumber} - ${
                       room.station?.name || "N/A"
                     }`,
-                    sublabel: `(${room.roomType})`,
+                    sublabel: `(${
+                      room.roomType?.name || room.roomType?.code || "N/A"
+                    })`,
                   }))}
                   value={formData.roomId}
                   onChange={(value) =>
@@ -720,7 +769,9 @@ const DevicesDashboard: React.FC = () => {
                     label: `Room ${room.roomNumber} - ${
                       room.station?.name || "N/A"
                     }`,
-                    sublabel: `(${room.roomType})`,
+                    sublabel: `(${
+                      room.roomType?.name || room.roomType?.code || "N/A"
+                    })`,
                   }))}
                   value={assignRoomData.roomId}
                   onChange={(value) => setAssignRoomData({ roomId: value })}
