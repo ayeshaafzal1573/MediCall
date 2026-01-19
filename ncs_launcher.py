@@ -223,7 +223,7 @@ def stream_output(process, prefix, color_code=""):
         pass
 
 def run_install_ncs(project_root: Path):
-    """Run the install_ncs.py script"""
+    """Run the install_ncs.py script with real-time output"""
     install_script = project_root / "install_ncs.py"
     
     if not install_script.exists():
@@ -232,22 +232,64 @@ def run_install_ncs(project_root: Path):
     print("\n" + "=" * 60)
     print("🔧 Running NCS Installation Script...")
     print("=" * 60)
+    print("   This process may take 10-20 minutes depending on your system.")
+    print("   Please do not close this window.\n")
     
     try:
-        # Run install_ncs.py
-        result = subprocess.run(
+        # Run install_ncs.py with real-time output streaming
+        process = subprocess.Popen(
             [sys.executable, str(install_script)],
             cwd=str(project_root),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
             text=True,
-            timeout=1800  # 30 minutes timeout
+            bufsize=1
         )
         
-        if result.returncode == 0:
+        # Stream output in real-time
+        start_time = time.time()
+        timeout_seconds = 2700  # 45 minutes timeout
+        
+        while True:
+            # Check if process has finished
+            return_code = process.poll()
+            if return_code is not None:
+                # Process finished, drain remaining output
+                remaining = process.stdout.read()
+                if remaining:
+                    print(remaining, end='')
+                break
+            
+            # Check for timeout
+            elapsed = time.time() - start_time
+            if elapsed > timeout_seconds:
+                process.terminate()
+                try:
+                    process.wait(timeout=10)
+                except:
+                    process.kill()
+                return False, f"""Installation timed out after {int(elapsed/60)} minutes.
+
+This usually happens when:
+1. An installer dialog box is waiting for input in the background
+2. PostgreSQL or Mosquitto installation is hung
+3. Network issues during npm package download
+
+Troubleshooting steps:
+- Check for any installer windows that may be hidden
+- Open Task Manager and check if postgresql or mosquitto installers are running
+- If installers are running, wait for them to complete and run this again
+- Try running the installation with a stable internet connection"""
+            
+            # Read and display output (non-blocking would be better but this works)
+            line = process.stdout.readline()
+            if line:
+                print(line, end='')
+        
+        if return_code == 0:
             return True, "Installation completed successfully"
         else:
-            return False, f"Installation script exited with code {result.returncode}"
-    except subprocess.TimeoutExpired:
-        return False, "Installation script timed out"
+            return False, f"Installation script exited with code {return_code}"
     except Exception as e:
         return False, f"Error running installation script: {e}"
 

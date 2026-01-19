@@ -42,15 +42,22 @@ class NCSInstaller:
         if not self.postgres_exe.exists():
             raise FileNotFoundError(f"PostgreSQL installer not found: {self.postgres_exe}")
         
-        # Silent install
-        subprocess.run([
-            str(self.postgres_exe),
-            "--mode", "unattended",
-            "--unattendedmodeui", "minimal",
-            "--superpassword", self.db_password,
-            "--serverport", self.db_port,
-            "--enable-components", "server,commandlinetools"
-        ], check=True)
+        # Silent install with timeout
+        print("  This may take several minutes, please wait...")
+        try:
+            subprocess.run([
+                str(self.postgres_exe),
+                "--mode", "unattended",
+                "--unattendedmodeui", "minimal",
+                "--superpassword", self.db_password,
+                "--serverport", self.db_port,
+                "--enable-components", "server,commandlinetools"
+            ], check=True, timeout=600)  # 10 minute timeout
+        except subprocess.TimeoutExpired:
+            print("⚠️  PostgreSQL installation is taking longer than expected.")
+            print("   The installer may still be running in the background.")
+            print("   Please wait for any PostgreSQL installer windows to complete.")
+            raise Exception("PostgreSQL installation timed out. Please check if PostgreSQL is installed and try again.")
         
         print("✓ PostgreSQL installed")
         print("  Waiting for PostgreSQL service to start...")
@@ -71,11 +78,16 @@ class NCSInstaller:
         if not self.mosquitto_exe.exists():
             raise FileNotFoundError(f"Mosquitto installer not found: {self.mosquitto_exe}")
         
-        # Silent install
-        subprocess.run([
-            str(self.mosquitto_exe),
-            "/S"
-        ], check=True)
+        # Silent install with timeout
+        print("  Installing Mosquitto MQTT broker...")
+        try:
+            subprocess.run([
+                str(self.mosquitto_exe),
+                "/S"
+            ], check=True, timeout=180)  # 3 minute timeout
+        except subprocess.TimeoutExpired:
+            print("⚠️  Mosquitto installation is taking longer than expected.")
+            raise Exception("Mosquitto installation timed out. Please check if Mosquitto is installed and try again.")
         
         print("✓ Mosquitto installed")
         time.sleep(5)  # Wait for service to be ready
@@ -91,21 +103,27 @@ class NCSInstaller:
         env = os.environ.copy()
         env['PGPASSWORD'] = self.db_password
         
-        # Check if database already exists
-        result = subprocess.run([
-            psql, "-U", self.db_user, "-h", self.db_host, "-p", self.db_port,
-            "-lqt"
-        ], env=env, capture_output=True, text=True)
+        # Check if database already exists (with timeout)
+        try:
+            result = subprocess.run([
+                psql, "-U", self.db_user, "-h", self.db_host, "-p", self.db_port,
+                "-lqt"
+            ], env=env, capture_output=True, text=True, timeout=60)
+        except subprocess.TimeoutExpired:
+            raise Exception("Database connection timed out. Please ensure PostgreSQL service is running.")
         
         if self.db_name in result.stdout:
             print(f"✓ Database '{self.db_name}' already exists, skipping...")
             return
         
-        # Create database
-        result = subprocess.run([
-            psql, "-U", self.db_user, "-h", self.db_host, "-p", self.db_port,
-            "-c", f"CREATE DATABASE {self.db_name};"
-        ], env=env, capture_output=True, text=True)
+        # Create database (with timeout)
+        try:
+            result = subprocess.run([
+                psql, "-U", self.db_user, "-h", self.db_host, "-p", self.db_port,
+                "-c", f"CREATE DATABASE {self.db_name};"
+            ], env=env, capture_output=True, text=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            raise Exception("Database creation timed out. Please check PostgreSQL service.")
         
         if result.returncode != 0 and "already exists" not in result.stderr:
             raise Exception(f"Failed to create database: {result.stderr}")
@@ -167,14 +185,20 @@ class NCSInstaller:
         if not node_modules.exists():
             print("  Installing backend dependencies (this may take a few minutes)...")
             # Use shell=True on Windows to ensure npm is found
-            subprocess.run(["npm", "install"], check=True, shell=True)
+            try:
+                subprocess.run(["npm", "install"], check=True, shell=True, timeout=600)  # 10 minute timeout
+            except subprocess.TimeoutExpired:
+                raise Exception("npm install timed out. Please check your internet connection and try again.")
             print("  ✓ Dependencies installed")
         else:
             print("  ✓ Dependencies already installed")
         
         # Generate Prisma client
         print("  Generating Prisma client...")
-        subprocess.run(["npx", "prisma", "generate"], check=True, shell=True)
+        try:
+            subprocess.run(["npx", "prisma", "generate"], check=True, shell=True, timeout=120)  # 2 minute timeout
+        except subprocess.TimeoutExpired:
+            raise Exception("Prisma client generation timed out.")
         
         # Run migrations
         # migrate dev: Creates migration files and applies them (for development)
@@ -185,13 +209,16 @@ class NCSInstaller:
         
         # Check if migrations directory exists
         migrations_dir = backend_dir / "prisma" / "migrations"
-        if not migrations_dir.exists() or not any(migrations_dir.iterdir()):
-            # No migrations exist, create initial migration
-            print("  Creating initial migration...")
-            subprocess.run(["npx", "prisma", "migrate", "dev", "--name", "init"], check=True, shell=True)
-        else:
-            # Migrations exist, just apply them
-            subprocess.run(["npx", "prisma", "migrate", "deploy"], check=True, shell=True)
+        try:
+            if not migrations_dir.exists() or not any(migrations_dir.iterdir()):
+                # No migrations exist, create initial migration
+                print("  Creating initial migration...")
+                subprocess.run(["npx", "prisma", "migrate", "dev", "--name", "init"], check=True, shell=True, timeout=300)  # 5 minute timeout
+            else:
+                # Migrations exist, just apply them
+                subprocess.run(["npx", "prisma", "migrate", "deploy"], check=True, shell=True, timeout=300)  # 5 minute timeout
+        except subprocess.TimeoutExpired:
+            raise Exception("Database migration timed out. Please try again.")
         
         os.chdir(self.base_dir)
         print("✓ Migrations complete")

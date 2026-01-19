@@ -1,5 +1,16 @@
 import React, { useState, useEffect } from "react";
-import { Upload, Search, Plus, Edit, Trash2, Download, X, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
+import {
+  Upload,
+  Search,
+  Plus,
+  Edit,
+  Trash2,
+  Download,
+  X,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+} from "lucide-react";
 import { apiService } from "../../../services/api";
 import * as XLSX from "xlsx";
 import { exportTableToPDF } from "../../../utils/pdfExport";
@@ -521,14 +532,17 @@ const BedsDashboard: React.FC = () => {
     deviceIdValue: string;
     roomStation: string;
   };
-  
-  const sortableBeds: SortableBed[] = filteredBeds.map(bed => ({
+
+  const sortableBeds: SortableBed[] = filteredBeds.map((bed) => ({
     ...bed,
-    deviceIdValue: bed.device?.deviceId || '',
-    roomStation: bed.device?.room ? `${bed.device.room.roomNumber} / ${bed.device.room.station?.name || ''}` : '',
+    deviceIdValue: bed.device?.deviceId || "",
+    roomStation: bed.device?.room
+      ? `${bed.device.room.roomNumber} / ${bed.device.room.station?.name || ""}`
+      : "",
   }));
 
-  const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } = useTableSort<SortableBed>(sortableBeds);
+  const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } =
+    useTableSort<SortableBed>(sortableBeds);
 
   return (
     <div className="space-y-6">
@@ -606,58 +620,94 @@ const BedsDashboard: React.FC = () => {
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
-                  <th 
-                    onClick={() => handleSort('portId')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('portId')}`}
+                  <th
+                    onClick={() => handleSort("portId")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "portId"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       Port ID
-                      {getSortIcon('portId') && <span className="text-gray-400">{getSortIcon('portId')}</span>}
+                      {getSortIcon("portId") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("portId")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('portNumber')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('portNumber')}`}
+                  <th
+                    onClick={() => handleSort("portNumber")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "portNumber"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       Port #
-                      {getSortIcon('portNumber') && <span className="text-gray-400">{getSortIcon('portNumber')}</span>}
+                      {getSortIcon("portNumber") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("portNumber")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('portType')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('portType')}`}
+                  <th
+                    onClick={() => handleSort("portType")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "portType"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       Type
-                      {getSortIcon('portType') && <span className="text-gray-400">{getSortIcon('portType')}</span>}
+                      {getSortIcon("portType") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("portType")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('displayName')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('displayName')}`}
+                  <th
+                    onClick={() => handleSort("displayName")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "displayName"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       Display Name
-                      {getSortIcon('displayName') && <span className="text-gray-400">{getSortIcon('displayName')}</span>}
+                      {getSortIcon("displayName") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("displayName")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('deviceIdValue')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('deviceIdValue')}`}
+                  <th
+                    onClick={() => handleSort("deviceIdValue")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "deviceIdValue"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       Device ID
-                      {getSortIcon('deviceIdValue') && <span className="text-gray-400">{getSortIcon('deviceIdValue')}</span>}
+                      {getSortIcon("deviceIdValue") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("deviceIdValue")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('roomStation')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('roomStation')}`}
+                  <th
+                    onClick={() => handleSort("roomStation")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
+                      "roomStation"
+                    )}`}
                   >
                     <div className="flex items-center gap-1">
                       Room/Station
-                      {getSortIcon('roomStation') && <span className="text-gray-400">{getSortIcon('roomStation')}</span>}
+                      {getSortIcon("roomStation") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("roomStation")}
+                        </span>
+                      )}
                     </div>
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -801,7 +851,9 @@ const BedsDashboard: React.FC = () => {
                     .map((room) => ({
                       value: room.id,
                       label: `Room ${room.roomNumber}`,
-                      sublabel: `- ${room.roomType}`,
+                      sublabel: `- ${
+                        room.roomType?.name || room.roomType?.code || "N/A"
+                      }`,
                     }))}
                   value={selectedRoomId}
                   onChange={(value) => setSelectedRoomId(value)}
@@ -983,7 +1035,9 @@ const BedsDashboard: React.FC = () => {
                     .map((room) => ({
                       value: room.id,
                       label: `Room ${room.roomNumber}`,
-                      sublabel: `- ${room.roomType}`,
+                      sublabel: `- ${
+                        room.roomType?.name || room.roomType?.code || "N/A"
+                      }`,
                     }))}
                   value={selectedRoomId}
                   onChange={(value) => {
