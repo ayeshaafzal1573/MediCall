@@ -1,6 +1,6 @@
-import { FastifyRequest, FastifyReply } from 'fastify';
-import { prisma } from '../server';
-import { getUserAccessibleStations } from '../utils/rbac';
+import { FastifyRequest, FastifyReply } from "fastify";
+import { prisma } from "../server";
+import { getUserAccessibleStations } from "../utils/rbac";
 
 export class OverviewController {
   /**
@@ -9,14 +9,15 @@ export class OverviewController {
   static async getOverview(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as any).user;
     const validated = (request as any).validated;
-    const { startDate, endDate, roomId, stationId, responseTimeFilter } = validated?.query || request.query || {};
+    const { startDate, endDate, roomId, stationId, responseTimeFilter } =
+      validated?.query || request.query || {};
 
     // Get accessible stations
     const stationIds = await getUserAccessibleStations(user.id, user.role);
 
     // Build where clause
     const where: any = {
-      eventType: 'CALL',
+      eventType: "CALL",
       stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
     };
 
@@ -135,13 +136,16 @@ export class OverviewController {
     // "all" = Active calls (PENDING/IN_PROGRESS)
     // Other values = Resolved calls filtered by response time
     let callsQuery: any;
-    
-    if (responseTimeFilter && responseTimeFilter !== 'all') {
+
+    if (responseTimeFilter && responseTimeFilter !== "all") {
       // Fetch RESOLVED calls filtered by response time for CURRENT SHIFT ONLY
-      const responseTimeRanges: Record<string, { gte?: number; lte?: number; lt?: number; gt?: number }> = {
+      const responseTimeRanges: Record<
+        string,
+        { gte?: number; lte?: number; lt?: number; gt?: number }
+      > = {
         less3: { lt: 180 }, // Less than 3 minutes (0 to 179 seconds)
-        '3to5': { gte: 180, lte: 300 }, // 3-5 minutes (180 to 300 seconds)
-        '5to10': { gte: 300, lte: 600 }, // 5-10 minutes (300 to 600 seconds)
+        "3to5": { gte: 180, lte: 300 }, // 3-5 minutes (180 to 300 seconds)
+        "5to10": { gte: 300, lte: 600 }, // 5-10 minutes (300 to 600 seconds)
         more10: { gt: 600 }, // More than 10 minutes (> 600 seconds)
       };
 
@@ -153,8 +157,8 @@ export class OverviewController {
         // For resolved calls with response time filter, always use shift timestamp (not startDate/endDate)
         // Prisma comparison operators (lt, gt, gte, lte) automatically exclude null values
         const resolvedWhere: any = {
-          eventType: 'CALL', // Only CALL events, not RESET events
-          status: 'RESOLVED',
+          eventType: "CALL", // Only CALL events, not RESET events
+          status: "RESOLVED",
           responseTimeSeconds: rangeFilter, // This automatically excludes null
           timestamp: {
             gte: shiftStart,
@@ -178,37 +182,36 @@ export class OverviewController {
 
         callsQuery = {
           where: resolvedWhere,
-        include: {
-          port: {
-            include: {
-              device: {
-                include: {
-                  room: {
-                    include: {
-                      station: {
-                        include: { floor: true },
+          include: {
+            port: {
+              include: {
+                device: {
+                  include: {
+                    room: {
+                      include: {
+                        roomType: true,
+                        station: {
+                          include: { floor: true },
+                        },
                       },
                     },
                   },
                 },
               },
             },
-          },
-          loggedByUser: {
-            select: {
-              id: true,
-              name: true,
-              role: true,
+            loggedByUser: {
+              select: {
+                id: true,
+                name: true,
+                role: true,
+              },
             },
           },
-        },
-        orderBy: [
-          { timestamp: 'desc' },
-        ],
-      };
+          orderBy: [{ timestamp: "desc" }],
+        };
       }
     }
-    
+
     if (!callsQuery) {
       // Fallback to active calls if filter was invalid or 'all'
       // Fetch active calls (PENDING or IN_PROGRESS status) for CURRENT SHIFT ONLY
@@ -217,7 +220,7 @@ export class OverviewController {
       callsQuery = {
         where: {
           ...where,
-          status: { in: ['PENDING', 'IN_PROGRESS'] },
+          status: { in: ["PENDING", "IN_PROGRESS"] },
           timestamp: {
             gte: shiftStart,
             lt: shiftEnd,
@@ -230,6 +233,7 @@ export class OverviewController {
                 include: {
                   room: {
                     include: {
+                      roomType: true,
                       station: {
                         include: { floor: true },
                       },
@@ -247,10 +251,7 @@ export class OverviewController {
             },
           },
         },
-        orderBy: [
-          { status: 'asc' },
-          { timestamp: 'desc' },
-        ],
+        orderBy: [{ status: "asc" }, { timestamp: "desc" }],
       };
     }
 
@@ -268,35 +269,39 @@ export class OverviewController {
       };
     });
 
-
     // ALWAYS calculate active calls count for stats (regardless of filter)
     // Use the EXACT same query structure as when filter is 'all' to ensure sync
     // This ensures card count matches table count when filter is 'all'
     const activeCallsStatsWhere = {
       ...where,
-      status: { in: ['PENDING', 'IN_PROGRESS'] },
+      status: { in: ["PENDING", "IN_PROGRESS"] },
       timestamp: {
         gte: shiftStart,
         lt: shiftEnd,
       },
     };
-    
+
     const activeCallsCountForStats = await prisma.callEvent.count({
       where: activeCallsStatsWhere,
     });
-    
+
     // When filter is 'all', verify counts match (for debugging)
-    if ((responseTimeFilter === 'all' || !responseTimeFilter) && activeCalls.length !== activeCallsCountForStats) {
+    if (
+      (responseTimeFilter === "all" || !responseTimeFilter) &&
+      activeCalls.length !== activeCallsCountForStats
+    ) {
       // If counts don't match, log a warning - they should match since queries are identical
       // This helps debug sync issues
-      console.warn(`[Dashboard] Active calls count mismatch: findMany returned ${activeCalls.length}, COUNT returned ${activeCallsCountForStats}. Using COUNT for card.`);
+      console.warn(
+        `[Dashboard] Active calls count mismatch: findMany returned ${activeCalls.length}, COUNT returned ${activeCallsCountForStats}. Using COUNT for card.`
+      );
     }
 
     // Get total stats for the current shift window only
     // Total Calls = All CALL events in current shift (both resolved and in-progress)
     const shiftWhere = {
       ...where,
-      eventType: 'CALL', // Only count CALL events, not RESET events
+      eventType: "CALL", // Only count CALL events, not RESET events
       timestamp: {
         gte: shiftStart,
         lt: shiftEnd,
@@ -334,13 +339,17 @@ export class OverviewController {
       },
     });
 
-    const avgResponseTimeSeconds = avgResponseTimeResult._avg.responseTimeSeconds || 0;
+    const avgResponseTimeSeconds =
+      avgResponseTimeResult._avg.responseTimeSeconds || 0;
 
     return {
       stats: {
         activeCalls: activeCallsCountForStats, // Always use the separate active calls count (current shift only)
         totalCallsToday: totalCalls,
-        avgResponseTime: avgResponseTimeSeconds > 0 ? Math.round((avgResponseTimeSeconds / 60) * 10) / 10 : 0, // Convert to minutes, round to 1 decimal
+        avgResponseTime:
+          avgResponseTimeSeconds > 0
+            ? Math.round((avgResponseTimeSeconds / 60) * 10) / 10
+            : 0, // Convert to minutes, round to 1 decimal
         completionRate: totalCalls > 0 ? (resolvedCalls / totalCalls) * 100 : 0,
       },
       activeCalls: activeCalls, // This contains either active calls or resolved calls based on filter
@@ -348,4 +357,3 @@ export class OverviewController {
     };
   }
 }
-
