@@ -305,7 +305,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
             isShiftIncharge ? "md:grid-cols-1" : "md:grid-cols-4"
           }`}
         >
-          {/* Show only current shift card for SHIFT_INCHARGE, all cards for MANAGER/ADMIN */}
+          {/* Show only current shift card for SHIFT_INCHARGE, all cards for HON/ADMIN */}
           {!isShiftIncharge && (
             <div className="bg-white rounded-lg shadow p-6">
               <div className="flex items-center justify-between mb-2">
@@ -577,7 +577,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
                     : "Night Shift"}
                 </div>
               ) : (
-                /* MANAGER/ADMIN: Show all shift toggle buttons */
+                /* HON/ADMIN: Show all shift toggle buttons */
                 <>
                   <button
                     onClick={() => setSelectedShift("all")}

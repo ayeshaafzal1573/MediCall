@@ -87,7 +87,9 @@ const CallsFrequencyDashboard: React.FC = () => {
       try {
         const [roomsRes, stationsRes] = await Promise.all([
           apiService.getRooms(),
-          canSeeWardFilter ? apiService.getStations() : Promise.resolve({ stations: [] }),
+          canSeeWardFilter
+            ? apiService.getStations()
+            : Promise.resolve({ stations: [] }),
         ]);
         setRooms(roomsRes.rooms);
         if (canSeeWardFilter) {
@@ -270,7 +272,7 @@ const CallsFrequencyDashboard: React.FC = () => {
             isShiftIncharge ? "md:grid-cols-1" : "md:grid-cols-4"
           }`}
         >
-          {/* Show only current shift card for SHIFT_INCHARGE, all cards for MANAGER/ADMIN */}
+          {/* Show only current shift card for SHIFT_INCHARGE, all cards for HON/ADMIN */}
           {!isShiftIncharge && (
             <div className="bg-white rounded-lg shadow p-6">
               <div className="flex items-center justify-between mb-2">

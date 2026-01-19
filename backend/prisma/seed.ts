@@ -449,7 +449,9 @@ async function main() {
   // ============================================
   console.log("🛏️  Creating beds and toilets for all rooms...");
 
-  const allRooms = await prisma.room.findMany();
+  const allRooms = await prisma.room.findMany({
+    include: { roomType: true },
+  });
   let bedCount = 0;
   let toiletCount = 0;
 
@@ -477,7 +479,7 @@ async function main() {
 
     // Check if this is a private room (has its own toilet)
     if (
-      room.roomType === "PRIVATE_ROOM" ||
+      room.roomType.code === "PRIVATE_ROOM" ||
       (parseInt(room.roomNumber) >= 300 && parseInt(room.roomNumber) <= 314)
     ) {
       // Private room - individual toilet

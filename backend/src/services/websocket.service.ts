@@ -1,4 +1,4 @@
-import { WebSocket } from "@fastify/websocket";
+import { WebSocket } from "ws";
 import { EventEmitter } from "events";
 
 interface WebSocketConnection {
@@ -51,7 +51,7 @@ class WebSocketService extends EventEmitter {
       this.connections.delete(connectionId);
     });
 
-    socket.on("error", (error) => {
+    socket.on("error", (error: any) => {
       console.error(`❌ WebSocket error for ${connectionId}:`, error);
       this.connections.delete(connectionId);
     });
@@ -176,7 +176,7 @@ class WebSocketService extends EventEmitter {
       if (
         hasAccess ||
         connection.role === "ADMIN" ||
-        connection.role === "MANAGER"
+        connection.role === "HOUSE_OF_NURSING"
       ) {
         try {
           if (connection.socket.readyState === 1) {
