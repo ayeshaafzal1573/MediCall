@@ -1,6 +1,101 @@
+import { prisma } from "../server";
+
 /**
- * Get current shift based on system time
- * Shift timings:
+ * Default shift timings (fallback if database config is not available)
+ */
+const DEFAULT_SHIFT_TIMINGS = {
+  morningStart: "08:30",
+  morningEnd: "14:30",
+  eveningStart: "14:30",
+  eveningEnd: "20:30",
+  nightStart: "20:30",
+  nightEnd: "08:30",
+};
+
+/**
+ * Convert time string (HH:mm) to minutes since midnight
+ */
+function timeToMinutes(time: string): number {
+  const [hours, minutes] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+/**
+ * Get shift timings from database (with fallback to defaults)
+ */
+export async function getShiftTimingsFromDB(): Promise<{
+  morningStart: string;
+  morningEnd: string;
+  eveningStart: string;
+  eveningEnd: string;
+  nightStart: string;
+  nightEnd: string;
+}> {
+  try {
+    const shiftConfigs = await prisma.systemConfig.findMany({
+      where: {
+        category: "SHIFT",
+      },
+    });
+
+    const timings: Record<string, string> = {};
+    shiftConfigs.forEach((config) => {
+      timings[config.key] = config.value;
+    });
+
+    return {
+      morningStart:
+        timings["SHIFT_MORNING_START"] || DEFAULT_SHIFT_TIMINGS.morningStart,
+      morningEnd:
+        timings["SHIFT_MORNING_END"] || DEFAULT_SHIFT_TIMINGS.morningEnd,
+      eveningStart:
+        timings["SHIFT_EVENING_START"] || DEFAULT_SHIFT_TIMINGS.eveningStart,
+      eveningEnd:
+        timings["SHIFT_EVENING_END"] || DEFAULT_SHIFT_TIMINGS.eveningEnd,
+      nightStart:
+        timings["SHIFT_NIGHT_START"] || DEFAULT_SHIFT_TIMINGS.nightStart,
+      nightEnd: timings["SHIFT_NIGHT_END"] || DEFAULT_SHIFT_TIMINGS.nightEnd,
+    };
+  } catch (error) {
+    console.error(
+      "Error fetching shift timings from database, using defaults:",
+      error,
+    );
+    return DEFAULT_SHIFT_TIMINGS;
+  }
+}
+
+/**
+ * Get current shift based on system time and database configuration
+ * Async version - reads shift timings from database
+ */
+export async function getCurrentShiftAsync(): Promise<
+  "MORNING" | "EVENING" | "NIGHT"
+> {
+  const timings = await getShiftTimingsFromDB();
+
+  const now = new Date();
+  const hour = now.getHours();
+  const minute = now.getMinutes();
+  const currentMinutes = hour * 60 + minute;
+
+  const morningStart = timeToMinutes(timings.morningStart);
+  const eveningStart = timeToMinutes(timings.eveningStart);
+  const nightStart = timeToMinutes(timings.nightStart);
+
+  if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
+    return "MORNING";
+  } else if (currentMinutes >= eveningStart && currentMinutes < nightStart) {
+    return "EVENING";
+  } else {
+    return "NIGHT";
+  }
+}
+
+/**
+ * Get current shift based on system time (uses default/hardcoded values)
+ * Sync version - for backwards compatibility when database access is not needed
+ * Shift timings (default):
  * - MORNING: 08:30 - 14:30
  * - EVENING: 14:30 - 20:30
  * - NIGHT: 20:30 - 08:30
@@ -11,9 +106,9 @@ export function getCurrentShift(): "MORNING" | "EVENING" | "NIGHT" {
   const minute = now.getMinutes();
   const currentMinutes = hour * 60 + minute;
 
-  const morningStart = 8 * 60 + 30; // 08:30
-  const eveningStart = 14 * 60 + 30; // 14:30
-  const nightStart = 20 * 60 + 30; // 20:30
+  const morningStart = timeToMinutes(DEFAULT_SHIFT_TIMINGS.morningStart);
+  const eveningStart = timeToMinutes(DEFAULT_SHIFT_TIMINGS.eveningStart);
+  const nightStart = timeToMinutes(DEFAULT_SHIFT_TIMINGS.nightStart);
 
   if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
     return "MORNING";
@@ -22,4 +117,74 @@ export function getCurrentShift(): "MORNING" | "EVENING" | "NIGHT" {
   } else {
     return "NIGHT";
   }
+}
+
+/**
+ * Get shift for a given timestamp based on database configuration
+ * Useful for determining shift of historical events
+ */
+export async function getShiftForTimestamp(
+  timestamp: Date,
+): Promise<"MORNING" | "EVENING" | "NIGHT"> {
+  const timings = await getShiftTimingsFromDB();
+
+  const hour = timestamp.getHours();
+  const minute = timestamp.getMinutes();
+  const currentMinutes = hour * 60 + minute;
+
+  const morningStart = timeToMinutes(timings.morningStart);
+  const eveningStart = timeToMinutes(timings.eveningStart);
+  const nightStart = timeToMinutes(timings.nightStart);
+
+  if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
+    return "MORNING";
+  } else if (currentMinutes >= eveningStart && currentMinutes < nightStart) {
+    return "EVENING";
+  } else {
+    return "NIGHT";
+  }
+}
+
+/**
+ * Get shift boundaries for a given date
+ * Returns { start: Date, end: Date } for the specified shift on the given date
+ */
+export async function getShiftBoundaries(
+  date: Date,
+  shift: "MORNING" | "EVENING" | "NIGHT",
+): Promise<{ start: Date; end: Date }> {
+  const timings = await getShiftTimingsFromDB();
+
+  const dateStr = date.toISOString().split("T")[0]; // YYYY-MM-DD
+
+  let startTime: string;
+  let endTime: string;
+  let endDateOffset = 0;
+
+  switch (shift) {
+    case "MORNING":
+      startTime = timings.morningStart;
+      endTime = timings.morningEnd;
+      break;
+    case "EVENING":
+      startTime = timings.eveningStart;
+      endTime = timings.eveningEnd;
+      break;
+    case "NIGHT":
+      startTime = timings.nightStart;
+      endTime = timings.nightEnd;
+      // Night shift crosses midnight
+      endDateOffset = 1;
+      break;
+  }
+
+  const start = new Date(`${dateStr}T${startTime}:00`);
+
+  const endDateStr = new Date(date);
+  endDateStr.setDate(endDateStr.getDate() + endDateOffset);
+  const end = new Date(
+    `${endDateStr.toISOString().split("T")[0]}T${endTime}:00`,
+  );
+
+  return { start, end };
 }

@@ -1,7 +1,7 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import { prisma } from "../server";
 import { getUserAccessibleStations } from "../utils/rbac";
-import { getCurrentShift } from "../utils/shift";
+import { getCurrentShiftAsync } from "../utils/shift";
 
 export class CallsFrequencyController {
   /**
@@ -14,7 +14,7 @@ export class CallsFrequencyController {
       validated?.query || request.query || {};
 
     const stationIds = await getUserAccessibleStations(user.id, user.role);
-    const currentShift = getCurrentShift();
+    const currentShift = await getCurrentShiftAsync();
     const isShiftIncharge = user.role === "SNI";
 
     // Base where clause for historical data (respects date range)

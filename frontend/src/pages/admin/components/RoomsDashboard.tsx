@@ -433,28 +433,28 @@ const RoomsDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={() => setShowCreateModal(true)}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] transition-colors flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Add New Room
               </button>
               <button
                 onClick={handleExportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] transition-colors flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Export Excel
               </button>
               <button
                 onClick={handleExportPDF}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] transition-colors flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Export PDF
               </button>
               <button
                 onClick={handleImportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] transition-colors flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 Import Excel
@@ -770,7 +770,7 @@ const RoomsDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleCreateRoom}
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
                 >
                   Add Room
                 </button>
@@ -898,7 +898,7 @@ const RoomsDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleUpdateRoom}
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
                 >
                   Update Room
                 </button>
@@ -922,7 +922,7 @@ const RoomsDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={confirmDelete}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors cursor-pointer"
+                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
               >
                 Yes
               </button>
@@ -931,7 +931,7 @@ const RoomsDashboard: React.FC = () => {
                   setShowDeleteModal(false);
                   setRoomToDelete(null);
                 }}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors cursor-pointer"
+                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
               >
                 No
               </button>
@@ -949,7 +949,7 @@ const RoomsDashboard: React.FC = () => {
             <div className="flex justify-end">
               <button
                 onClick={() => setShowErrorModal(false)}
-                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors cursor-pointer"
+                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
               >
                 OK
               </button>
@@ -1082,7 +1082,7 @@ const RoomsDashboard: React.FC = () => {
                     ) : (
                       <button
                         onClick={handleCreateRoomType}
-                        className="w-full px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors font-medium text-sm"
+                        className="w-full px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors font-medium text-sm"
                       >
                         Create Type
                       </button>

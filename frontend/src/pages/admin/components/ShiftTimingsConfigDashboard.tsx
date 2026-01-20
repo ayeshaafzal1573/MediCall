@@ -1,12 +1,5 @@
 import React, { useState, useEffect } from "react";
-import {
-  Clock,
-  Edit,
-  Trash2,
-  UserPlus,
-  X,
-  Save,
-} from "lucide-react";
+import { Clock, Edit, Trash2, UserPlus, X, Save } from "lucide-react";
 import { apiService } from "../../../services/api";
 import { useAuth } from "../../auth/hooks/useAuth";
 import Toast from "../../../components/Toast";
@@ -35,7 +28,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
   const [showLEDDeleteModal, setShowLEDDeleteModal] = useState(false);
   const [editingLEDConfig, setEditingLEDConfig] = useState<any | null>(null);
   const [ledConfigToDelete, setLedConfigToDelete] = useState<string | null>(
-    null
+    null,
   );
   const [ledConfigFormData, setLedConfigFormData] = useState({
     name: "",
@@ -74,7 +67,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
 
   const showToastNotification = (
     message: string,
-    type: "success" | "error" = "success"
+    type: "success" | "error" = "success",
   ) => {
     setToastMessage(message);
     setToastType(type);
@@ -93,7 +86,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
       console.error("Error updating shift timings:", error);
       showToastNotification(
         error.message || "Failed to update shift timings",
-        "error"
+        "error",
       );
     } finally {
       setSaving(false);
@@ -113,13 +106,13 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
       });
       showToastNotification(
         "LED Indicator Config created successfully",
-        "success"
+        "success",
       );
       fetchLEDConfigs();
     } catch (error: any) {
       showToastNotification(
         error.message || "Failed to create LED Indicator Config",
-        "error"
+        "error",
       );
     }
   };
@@ -129,7 +122,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
     try {
       await apiService.updateLEDIndicatorConfig(
         editingLEDConfig.id,
-        ledConfigFormData
+        ledConfigFormData,
       );
       setShowLEDConfigModal(false);
       setEditingLEDConfig(null);
@@ -142,13 +135,13 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
       });
       showToastNotification(
         "LED Indicator Config updated successfully",
-        "success"
+        "success",
       );
       fetchLEDConfigs();
     } catch (error: any) {
       showToastNotification(
         error.message || "Failed to update LED Indicator Config",
-        "error"
+        "error",
       );
     }
   };
@@ -161,13 +154,13 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
       setLedConfigToDelete(null);
       showToastNotification(
         "LED Indicator Config deleted successfully",
-        "success"
+        "success",
       );
       fetchLEDConfigs();
     } catch (error: any) {
       showToastNotification(
         error.message || "Failed to delete LED Indicator Config",
-        "error"
+        "error",
       );
     }
   };
@@ -193,12 +186,12 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
       <div className="p-6 border-b border-gray-200">
-        <div className="flex justify-between items-start mb-6">
+        <div className="flex justify-between items-start">
           <div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">
+            <h2 className="text-2xl font-bold text-gray-900 mb-1">
               Shift Timings & LED Configuration
             </h2>
             <p className="text-sm text-gray-600">
@@ -224,7 +217,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
             <button
               onClick={handleUpdateShiftTimings}
               disabled={saving}
-              className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Save className="w-4 h-4" />
               {saving ? "Saving..." : "Save Changes"}
@@ -390,7 +383,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                   });
                   setShowLEDConfigModal(true);
                 }}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] transition-colors flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <UserPlus className="w-4 h-4" />
                 Add Configuration
@@ -612,8 +605,8 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
                 />
                 <p className="text-xs text-gray-500 mt-1">
-                  Orange indicator: &gt; {ledConfigFormData.greenThreshold}{" "}
-                  and &lt;= this value (in minutes)
+                  Orange indicator: &gt; {ledConfigFormData.greenThreshold} and
+                  &lt;= this value (in minutes)
                 </p>
               </div>
 
@@ -679,7 +672,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                       ? handleUpdateLEDConfig
                       : handleCreateLEDConfig
                   }
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
                 >
                   {editingLEDConfig ? "Update" : "Add Config"}
                 </button>
@@ -715,7 +708,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={handleDeleteLEDConfig}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors cursor-pointer"
+                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
               >
                 Yes, Delete
               </button>
@@ -724,7 +717,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                   setShowLEDDeleteModal(false);
                   setLedConfigToDelete(null);
                 }}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors cursor-pointer"
+                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
               >
                 Cancel
               </button>

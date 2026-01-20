@@ -352,28 +352,28 @@ const DevicesDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={() => setShowCreateModal(true)}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] transition-colors flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Add New Device
               </button>
               <button
                 onClick={handleExportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] transition-colors flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Export Excel
               </button>
               <button
                 onClick={handleExportPDF}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] transition-colors flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Export PDF
               </button>
               <button
                 onClick={handleImportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] transition-colors flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 Import Excel
@@ -735,7 +735,7 @@ const DevicesDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleCreateDevice}
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors cursor-pointer text-sm"
+                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer text-sm"
                 >
                   Add Device
                 </button>
@@ -804,7 +804,7 @@ const DevicesDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleAssignRoom}
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors cursor-pointer text-sm"
+                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer text-sm"
                 >
                   Assign Room
                 </button>
@@ -832,7 +832,7 @@ const DevicesDashboard: React.FC = () => {
             <div className="flex justify-end">
               <button
                 onClick={() => setShowErrorModal(false)}
-                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors cursor-pointer"
+                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
               >
                 OK
               </button>

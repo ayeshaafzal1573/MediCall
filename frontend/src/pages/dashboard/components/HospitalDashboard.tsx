@@ -7,8 +7,6 @@ import {
   Home,
   LogOut,
   User,
-  ChevronLeft,
-  ChevronRight,
   Bed,
   Building2,
   Users,
@@ -30,7 +28,6 @@ import StaffManagementDashboard from "../../admin/components/StaffManagementDash
 import DevicesDashboard from "../../admin/components/DevicesDashboard";
 import ReportingDashboard from "../../admin/components/ReportingDashboard";
 import asaniLogo from "../../../assets/asani-logo.jpg";
-import imamLogo from "../../../assets/imam-logo.png";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { websocketService } from "../../../services/websocket";
 import type { WebSocketMessage } from "../../../types";
@@ -175,11 +172,11 @@ const HospitalDashboard: React.FC = () => {
 
     const unsubscribeConnected = websocketService.on(
       "connected",
-      handleConnected
+      handleConnected,
     );
     const unsubscribeDisconnected = websocketService.on(
       "disconnected",
-      handleDisconnected
+      handleDisconnected,
     );
     const unsubscribeMessage = websocketService.on("message", handleMessage);
 
@@ -211,18 +208,18 @@ const HospitalDashboard: React.FC = () => {
     { key: "rooms", label: "Rooms", icon: DoorOpen, adminOnly: true },
     { key: "stations", label: "Stations", icon: Building2, adminOnly: true },
     { key: "floors", label: "Floors", icon: Layers, adminOnly: true },
-    {
-      key: "shift-timings",
-      label: "Shift Timings & LED Config",
-      icon: Clock,
-      adminOnly: true,
-    },
     { key: "staff", label: "Staff Management", icon: Users, adminOnly: true },
     { key: "devices", label: "Devices", icon: Cpu, adminOnly: true },
     {
       key: "reporting",
       label: "Staff Activity Report",
       icon: FileText,
+      adminOnly: true,
+    },
+    {
+      key: "shift-timings",
+      label: "Shift Timings & LED Config",
+      icon: Clock,
       adminOnly: true,
     },
   ];
@@ -232,12 +229,12 @@ const HospitalDashboard: React.FC = () => {
     user?.role === "ADMIN"
       ? [...regularNavItems, ...adminNavItems] // ADMIN (Super User) sees all dashboards
       : user?.role === "HON" || user?.role === "HN"
-      ? regularNavItems // HON/HN see all regular dashboards (all wards or assigned ward)
-      : user?.role === "SNI" // SI sees filtered dashboards (assigned ward & shift)
-      ? regularNavItems.filter((item) =>
-          ["overview", "LED", "frequency", "response"].includes(item.key)
-        )
-      : regularNavItems;
+        ? regularNavItems // HON/HN see all regular dashboards (all wards or assigned ward)
+        : user?.role === "SNI" // SI sees filtered dashboards (assigned ward & shift)
+          ? regularNavItems.filter((item) =>
+              ["overview", "LED", "frequency", "response"].includes(item.key),
+            )
+          : regularNavItems;
 
   // Sync activeTab with URL location changes
   useEffect(() => {
@@ -302,26 +299,20 @@ const HospitalDashboard: React.FC = () => {
         {/* Logo Section */}
         <div className="p-4 flex items-center justify-center border-b border-gray-200 min-h-[80px]">
           {!sidebarCollapsed ? (
-            <div className="flex items-center justify-center gap-4 w-full">
+            <div className="flex items-center justify-center w-full">
               <img
                 src={asaniLogo}
                 alt="Asani Logo"
-                className="h-10 w-auto object-contain cursor-pointer hover:opacity-80 transition-opacity"
+                className="h-12 w-auto object-contain cursor-pointer hover:opacity-80 transition-opacity"
                 onClick={() => window.open("https://asani.io", "_blank")}
-              />
-              <img
-                src={imamLogo}
-                alt="Imam Clinic Logo"
-                className="h-10 w-auto object-contain cursor-pointer hover:opacity-80 transition-opacity"
-                onClick={() => window.open("https://www.imamclinic.com/", "_blank")}
               />
             </div>
           ) : (
             <div className="w-full flex items-center justify-center">
               <img
-                src={asaniLogo}
-                alt="Asani Logo"
-                className="h-10 w-10 object-contain cursor-pointer hover:opacity-80 transition-opacity rounded"
+                src="/favicon.ico"
+                alt="NCS"
+                className="h-10 w-10 object-contain cursor-pointer hover:opacity-80 transition-opacity"
                 onClick={() => window.open("https://asani.io", "_blank")}
               />
             </div>
@@ -422,23 +413,6 @@ const HospitalDashboard: React.FC = () => {
               )}
             </div>
           )}
-
-          {/* Collapse/Expand Toggle */}
-          <button
-            onClick={toggleSidebar}
-            className="w-full py-2 border-t border-gray-200 flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-colors"
-            title={
-              sidebarCollapsed
-                ? "Expand Sidebar (Ctrl+B)"
-                : "Collapse Sidebar (Ctrl+B)"
-            }
-          >
-            {sidebarCollapsed ? (
-              <ChevronRight className="w-5 h-5" />
-            ) : (
-              <ChevronLeft className="w-5 h-5" />
-            )}
-          </button>
         </div>
       </aside>
 
