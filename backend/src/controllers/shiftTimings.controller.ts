@@ -3,44 +3,33 @@ import { prisma } from "../server";
 
 export class ShiftTimingsController {
   /**
-   * Get active shift timings
+   * Get all shift timings
    */
   static async getAll(request: FastifyRequest, reply: FastifyReply) {
     try {
-      // Get active shift timing configuration
-      let shiftTiming = await prisma.shiftTiming.findFirst({
+      const shiftConfigs = await prisma.systemConfig.findMany({
         where: {
-          isActive: true,
+          category: "SHIFT",
         },
         orderBy: {
-          updatedAt: "desc",
+          key: "asc",
         },
       });
 
-      // If no active configuration exists, create default one
-      if (!shiftTiming) {
-        shiftTiming = await prisma.shiftTiming.create({
-          data: {
-            morningStart: "08:30",
-            morningEnd: "14:30",
-            eveningStart: "14:30",
-            eveningEnd: "20:30",
-            nightStart: "20:30",
-            nightEnd: "08:30",
-            isActive: true,
-            description: "Default shift timings",
-          },
-        });
-      }
+      // Convert to a more usable format
+      const timings: Record<string, string> = {};
+      shiftConfigs.forEach((config) => {
+        timings[config.key] = config.value;
+      });
 
       return {
         timings: {
-          morningStart: shiftTiming.morningStart,
-          morningEnd: shiftTiming.morningEnd,
-          eveningStart: shiftTiming.eveningStart,
-          eveningEnd: shiftTiming.eveningEnd,
-          nightStart: shiftTiming.nightStart,
-          nightEnd: shiftTiming.nightEnd,
+          morningStart: timings["SHIFT_MORNING_START"] || "08:30",
+          morningEnd: timings["SHIFT_MORNING_END"] || "14:30",
+          eveningStart: timings["SHIFT_EVENING_START"] || "14:30",
+          eveningEnd: timings["SHIFT_EVENING_END"] || "20:30",
+          nightStart: timings["SHIFT_NIGHT_START"] || "20:30",
+          nightEnd: timings["SHIFT_NIGHT_END"] || "08:30",
         },
       };
     } catch (error) {
@@ -62,79 +51,67 @@ export class ShiftTimingsController {
         eveningEnd?: string;
         nightStart?: string;
         nightEnd?: string;
-        description?: string;
       };
 
       // Validate time format (HH:MM)
       const timeRegex = /^([0-1][0-9]|2[0-3]):[0-5][0-9]$/;
-      const timingsToValidate = [
-        { field: "morningStart", value: body.morningStart },
-        { field: "morningEnd", value: body.morningEnd },
-        { field: "eveningStart", value: body.eveningStart },
-        { field: "eveningEnd", value: body.eveningEnd },
-        { field: "nightStart", value: body.nightStart },
-        { field: "nightEnd", value: body.nightEnd },
+      const timingsToUpdate = [
+        { key: "SHIFT_MORNING_START", value: body.morningStart },
+        { key: "SHIFT_MORNING_END", value: body.morningEnd },
+        { key: "SHIFT_EVENING_START", value: body.eveningStart },
+        { key: "SHIFT_EVENING_END", value: body.eveningEnd },
+        { key: "SHIFT_NIGHT_START", value: body.nightStart },
+        { key: "SHIFT_NIGHT_END", value: body.nightEnd },
       ];
 
-      for (const timing of timingsToValidate) {
-        if (timing.value && !timeRegex.test(timing.value)) {
-          return reply
-            .code(400)
-            .send({ error: `Invalid time format for ${timing.field}. Use HH:MM format.` });
+      for (const timing of timingsToUpdate) {
+        if (timing.value) {
+          if (!timeRegex.test(timing.value)) {
+            return reply
+              .code(400)
+              .send({ error: `Invalid time format for ${timing.key}. Use HH:MM format.` });
+          }
+
+          await prisma.systemConfig.upsert({
+            where: { key: timing.key },
+            update: {
+              value: timing.value,
+              updatedBy: user?.id || user?.name || "System",
+            },
+            create: {
+              key: timing.key,
+              value: timing.value,
+              category: "SHIFT",
+              description: `${timing.key.replace("SHIFT_", "").replace("_", " ")} time`,
+              updatedBy: user?.id || user?.name || "System",
+            },
+          });
         }
       }
 
-      // Get current active configuration
-      const currentActive = await prisma.shiftTiming.findFirst({
-        where: { isActive: true },
+      // Return updated timings
+      const shiftConfigs = await prisma.systemConfig.findMany({
+        where: {
+          category: "SHIFT",
+        },
+        orderBy: {
+          key: "asc",
+        },
       });
 
-      // Prepare update data
-      const updateData: any = {
-        updatedBy: user?.id || user?.name || "System",
-      };
-
-      if (body.morningStart) updateData.morningStart = body.morningStart;
-      if (body.morningEnd) updateData.morningEnd = body.morningEnd;
-      if (body.eveningStart) updateData.eveningStart = body.eveningStart;
-      if (body.eveningEnd) updateData.eveningEnd = body.eveningEnd;
-      if (body.nightStart) updateData.nightStart = body.nightStart;
-      if (body.nightEnd) updateData.nightEnd = body.nightEnd;
-      if (body.description !== undefined) updateData.description = body.description;
-
-      let updatedTiming;
-
-      if (currentActive) {
-        // Update existing active configuration
-        updatedTiming = await prisma.shiftTiming.update({
-          where: { id: currentActive.id },
-          data: updateData,
-        });
-      } else {
-        // Create new active configuration with defaults
-        updatedTiming = await prisma.shiftTiming.create({
-          data: {
-            morningStart: body.morningStart || "08:30",
-            morningEnd: body.morningEnd || "14:30",
-            eveningStart: body.eveningStart || "14:30",
-            eveningEnd: body.eveningEnd || "20:30",
-            nightStart: body.nightStart || "20:30",
-            nightEnd: body.nightEnd || "08:30",
-            isActive: true,
-            description: body.description || "Shift timings configuration",
-            updatedBy: user?.id || user?.name || "System",
-          },
-        });
-      }
+      const timings: Record<string, string> = {};
+      shiftConfigs.forEach((config) => {
+        timings[config.key] = config.value;
+      });
 
       return {
         timings: {
-          morningStart: updatedTiming.morningStart,
-          morningEnd: updatedTiming.morningEnd,
-          eveningStart: updatedTiming.eveningStart,
-          eveningEnd: updatedTiming.eveningEnd,
-          nightStart: updatedTiming.nightStart,
-          nightEnd: updatedTiming.nightEnd,
+          morningStart: timings["SHIFT_MORNING_START"] || "08:30",
+          morningEnd: timings["SHIFT_MORNING_END"] || "14:30",
+          eveningStart: timings["SHIFT_EVENING_START"] || "14:30",
+          eveningEnd: timings["SHIFT_EVENING_END"] || "20:30",
+          nightStart: timings["SHIFT_NIGHT_START"] || "20:30",
+          nightEnd: timings["SHIFT_NIGHT_END"] || "08:30",
         },
         message: "Shift timings updated successfully",
       };
