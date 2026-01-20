@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { Eye, EyeOff, User, Lock, AlertCircle } from "lucide-react";
 import asaniLogo from "../../../assets/asani-logo.jpg";
+import imamLogo from "../../../assets/imam-logo.png";
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -31,18 +32,35 @@ const Login: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0D5A96] via-blue-600 to-cyan-500 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-[#0D5A96] flex items-center justify-center p-4">
       <div className="max-w-md w-full space-y-8 animate-fade-in">
         {/* Header */}
         <div className="text-center">
-          <div className="flex justify-center mb-6 animate-bounce-in">
-            <div className="bg-white p-4 rounded-2xl shadow-2xl transform hover:scale-105 transition-transform duration-300">
+          <div className="flex justify-center gap-4 mb-6 animate-bounce-in">
+            <a
+              href="https://asani.io"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bg-white p-4 rounded-2xl shadow-2xl transform hover:scale-105 transition-transform duration-300 cursor-pointer"
+            >
               <img
                 src={asaniLogo}
                 alt="Asani Logo"
-                className="w-32 h-auto rounded-lg"
+                className="w-28 h-auto rounded-lg"
               />
-            </div>
+            </a>
+            <a
+              href="https://www.imamclinic.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bg-white p-4 rounded-2xl shadow-2xl transform hover:scale-105 transition-transform duration-300 cursor-pointer"
+            >
+              <img
+                src={imamLogo}
+                alt="Imam Clinic Logo"
+                className="w-28 h-auto rounded-lg"
+              />
+            </a>
           </div>
           <h2 className="text-4xl font-bold text-white mb-2 drop-shadow-lg">
             Nurse Calling System
@@ -143,7 +161,7 @@ const Login: React.FC = () => {
         {/* Footer */}
         <div className="text-center">
           <p className="text-white/90 text-sm">
-            Nurse Calling System • Powered by{" "}
+            Powered by{" "}
             <a
               href="https://asani.io"
               target="_blank"

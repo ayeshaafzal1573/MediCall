@@ -19,6 +19,7 @@ import eventRoutes from "./routes/event.routes";
 import userRoutes from "./routes/user.routes";
 import mqttRoutes from "./routes/mqtt.routes";
 import stationRoutes from "./routes/station.routes";
+import shiftTimingsRoutes from "./routes/shiftTimings.routes";
 
 // Load environment variables
 dotenv.config();
@@ -78,6 +79,7 @@ async function build() {
   await fastify.register(userRoutes, { prefix: "/api/users" });
   await fastify.register(mqttRoutes, { prefix: "/api/mqtt" });
   await fastify.register(stationRoutes, { prefix: "/api/stations" });
+  await fastify.register(shiftTimingsRoutes, { prefix: "/api" });
 
   // Import and register new routes
   const roomRoutes = await import("./routes/room.routes");

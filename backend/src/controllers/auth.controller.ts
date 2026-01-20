@@ -111,9 +111,9 @@ export class AuthController {
       console.error("Error creating login log:", error);
     }
 
-    // Get accessible stations for SHIFT_INCHARGE
+    // Get accessible stations for SNI
     const stations =
-      user.role === "SHIFT_INCHARGE"
+      user.role === "SNI"
         ? user.stationAssignments.map((a) => a.stationId)
         : [];
 

@@ -81,16 +81,16 @@ export class UserController {
     const { email, password, name, role, stationIds, shift } =
       (request.body as any) || {};
 
-    // ADMIN can create all, HOUSE_OF_NURSING can create HOUSE_NURSING/SHIFT_INCHARGE
+    // ADMIN can create all, HON can create HN/SNI
     if (
-      user.role === "HOUSE_OF_NURSING" &&
-      (role === "ADMIN" || role === "HOUSE_OF_NURSING")
+      user.role === "HON" &&
+      (role === "ADMIN" || role === "HON")
     ) {
       return reply
         .code(403)
         .send({
           error:
-            "HOUSE_OF_NURSING can only create HOUSE_NURSING or SHIFT_INCHARGE users",
+            "HON can only create HN or SNI users",
         });
     }
 
@@ -117,9 +117,9 @@ export class UserController {
       },
     });
 
-    // Assign stations if provided and user is SHIFT_INCHARGE or HOUSE_NURSING
+    // Assign stations if provided and user is SNI or HN
     if (
-      (role === "SHIFT_INCHARGE" || role === "HOUSE_NURSING") &&
+      (role === "SNI" || role === "HN") &&
       stationIds &&
       Array.isArray(stationIds)
     ) {
@@ -184,7 +184,7 @@ export class UserController {
             email,
             password: hashedPassword,
             name,
-            role: role || "SHIFT_INCHARGE",
+            role: role || "SNI",
             shift: shift || null,
           },
         });
@@ -249,8 +249,8 @@ export class UserController {
     if (
       stationIds &&
       Array.isArray(stationIds) &&
-      (updatedUser.role === "SHIFT_INCHARGE" ||
-        updatedUser.role === "HOUSE_NURSING")
+      (updatedUser.role === "SNI" ||
+        updatedUser.role === "HN")
     ) {
       // Delete all current assignments for this user
       await prisma.userStationAssignment.deleteMany({

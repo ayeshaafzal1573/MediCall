@@ -59,7 +59,7 @@ export default async function eventRoutes(fastify: FastifyInstance) {
     EventController.reset
   );
 
-  // Log event (for SHIFT_INCHARGE)
+  // Log event (for SNI)
   fastify.post(
     '/:eventId/log',
     {
@@ -71,7 +71,7 @@ export default async function eventRoutes(fastify: FastifyInstance) {
             reply.code(401).send({ error: 'Unauthorized' });
           }
         },
-        requireRole('SHIFT_INCHARGE'),
+        requireRole('SNI'),
         validate(eventLogSchema),
       ],
     },

@@ -106,7 +106,7 @@ const LEDDashboard: React.FC = () => {
     const fetchStats = async () => {
       try {
         const filters: any = {};
-        if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+        if (user?.role === "SNI" && user.stationAssignments?.[0]) {
           filters.stationId = user.stationAssignments[0].stationId;
         }
 
@@ -133,8 +133,8 @@ const LEDDashboard: React.FC = () => {
           status: "PENDING",
         };
 
-        // For SHIFT_INCHARGE, only get their station
-        if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+        // For SNI, only get their station
+        if (user?.role === "SNI" && user.stationAssignments?.[0]) {
           filters.stationId = user.stationAssignments[0].stationId;
         }
 
@@ -175,8 +175,8 @@ const LEDDashboard: React.FC = () => {
           filters.stationId = activeTab;
         }
 
-        // For SHIFT_INCHARGE, ensure we only get their station
-        if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+        // For SNI, ensure we only get their station
+        if (user?.role === "SNI" && user.stationAssignments?.[0]) {
           filters.stationId = user.stationAssignments[0].stationId;
         }
 
@@ -240,17 +240,17 @@ const LEDDashboard: React.FC = () => {
       // Prepare filters
       const filters: any = { status: "PENDING" };
       if (activeTab) filters.stationId = activeTab;
-      if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+      if (user?.role === "SNI" && user.stationAssignments?.[0]) {
         filters.stationId = user.stationAssignments[0].stationId;
       }
 
       const statsFilters: any = {};
-      if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+      if (user?.role === "SNI" && user.stationAssignments?.[0]) {
         statsFilters.stationId = user.stationAssignments[0].stationId;
       }
 
       const allFilters: any = { status: "PENDING" };
-      if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+      if (user?.role === "SNI" && user.stationAssignments?.[0]) {
         allFilters.stationId = user.stationAssignments[0].stationId;
       }
 
@@ -342,7 +342,7 @@ const LEDDashboard: React.FC = () => {
     const calls = Array.from(callMap.values()).filter((call) => {
       // Filter by station
       if (activeTab && call.stationId !== activeTab) return false;
-      if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+      if (user?.role === "SNI" && user.stationAssignments?.[0]) {
         if (call.stationId !== user.stationAssignments[0].stationId)
           return false;
       }

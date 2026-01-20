@@ -8,8 +8,8 @@ export async function getUserAccessibleStations(
   userId: string,
   userRole: UserRole
 ): Promise<string[]> {
-  // ADMIN and HOUSE_OF_NURSING can access all stations
-  if (userRole === "ADMIN" || userRole === "HOUSE_OF_NURSING") {
+  // ADMIN and HON can access all stations
+  if (userRole === "ADMIN" || userRole === "HON") {
     const allStations = await prisma.station.findMany({
       where: { isActive: true },
       select: { id: true },
@@ -17,8 +17,8 @@ export async function getUserAccessibleStations(
     return allStations.map((s) => s.id);
   }
 
-  // HOUSE_NURSING and SHIFT_INCHARGE - only assigned stations
-  if (userRole === "HOUSE_NURSING" || userRole === "SHIFT_INCHARGE") {
+  // HN and SNI - only assigned stations
+  if (userRole === "HN" || userRole === "SNI") {
     const assignments = await prisma.userStationAssignment.findMany({
       where: {
         userId,
@@ -40,11 +40,11 @@ export async function hasStationAccess(
   userRole: UserRole,
   stationId: string
 ): Promise<boolean> {
-  if (userRole === "ADMIN" || userRole === "HOUSE_OF_NURSING") {
+  if (userRole === "ADMIN" || userRole === "HON") {
     return true;
   }
 
-  if (userRole === "HOUSE_NURSING" || userRole === "SHIFT_INCHARGE") {
+  if (userRole === "HN" || userRole === "SNI") {
     const assignment = await prisma.userStationAssignment.findFirst({
       where: {
         userId,
@@ -77,17 +77,17 @@ export function canPerformAction(
       return userRole === "ADMIN";
     case "manage_station":
       // Only Admin and HON can manage stations
-      return userRole === "ADMIN" || userRole === "HOUSE_OF_NURSING";
+      return userRole === "ADMIN" || userRole === "HON";
     case "export_excel":
       // Admin, HON, and HN can export
       return (
         userRole === "ADMIN" ||
-        userRole === "HOUSE_OF_NURSING" ||
-        userRole === "HOUSE_NURSING"
+        userRole === "HON" ||
+        userRole === "HN"
       );
     case "view_all":
       // Admin and HON can view all stations
-      return userRole === "ADMIN" || userRole === "HOUSE_OF_NURSING";
+      return userRole === "ADMIN" || userRole === "HON";
     default:
       return false;
   }

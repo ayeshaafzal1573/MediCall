@@ -91,8 +91,8 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
           responseTimeFilter,
         };
 
-        // Add station filter for SHIFT_INCHARGE
-        if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+        // Add station filter for SNI
+        if (user?.role === "SNI" && user.stationAssignments?.[0]) {
           filters.stationId = user.stationAssignments[0].stationId;
         }
 
@@ -162,7 +162,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
       );
 
       const filters: DashboardFilters = { responseTimeFilter: "all" };
-      if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+      if (user?.role === "SNI" && user.stationAssignments?.[0]) {
         filters.stationId = user.stationAssignments[0].stationId;
       }
 
@@ -571,7 +571,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                   </button>
                 </>
               )}
-              {(user?.role === "SHIFT_INCHARGE" ||
+              {(user?.role === "SNI" ||
                 user?.role === "HOUSE_OF_NURSING") && (
                 <button
                   onClick={() => {

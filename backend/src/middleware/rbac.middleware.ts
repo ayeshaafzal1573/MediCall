@@ -78,16 +78,16 @@ export function requireStationAccess() {
 export const requireAdmin = requireRole("ADMIN");
 
 /**
- * RBAC Middleware - Check if user is ADMIN or HOUSE_OF_NURSING
+ * RBAC Middleware - Check if user is ADMIN or HON
  */
-export const requireManager = requireRole("ADMIN", "HOUSE_OF_NURSING");
+export const requireManager = requireRole("ADMIN", "HON");
 
 /**
  * RBAC Middleware - Check if user is any of the roles
  */
 export const requireAnyRole = requireRole(
   "ADMIN",
-  "HOUSE_OF_NURSING",
-  "HOUSE_NURSING",
-  "SHIFT_INCHARGE"
+  "HON",
+  "HN",
+  "SNI"
 );

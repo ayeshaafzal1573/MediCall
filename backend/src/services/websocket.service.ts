@@ -176,7 +176,7 @@ class WebSocketService extends EventEmitter {
       if (
         hasAccess ||
         connection.role === "ADMIN" ||
-        connection.role === "HOUSE_OF_NURSING"
+        connection.role === "HON"
       ) {
         try {
           if (connection.socket.readyState === 1) {

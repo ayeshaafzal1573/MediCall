@@ -322,12 +322,12 @@ model DeviceSyncEvent {
 // USER & NURSE MODELS (RBAC)
 // ============================================
 
-/// UserRole enum - Four roles: ADMIN, HOUSE_OF_NURSING, HOUSE_NURSING, SHIFT_INCHARGE
+/// UserRole enum - Four roles: ADMIN, HON, HN, SNI
 enum UserRole {
-  ADMIN              // Super user - full system access
-  HOUSE_OF_NURSING   // HON - All wards & all shifts
-  HOUSE_NURSING      // HN - 1 ward assigned & all shifts
-  SHIFT_INCHARGE     // SI - Only assigned ward & shift
+  ADMIN              // Administration IT - Super user - full system access
+  HON                // Head of Nursing - All wards & all shifts
+  HN                 // Head Nurse - 1 ward assigned & all shifts
+  SNI                // Shift Incharge - Only assigned ward & shift
 }
 
 /// User represents system users with RBAC
@@ -382,7 +382,7 @@ model UserStationAssignment {
   @@index([isActive])
 }
 
-// Note: Nurses are not stored in database - SHIFT_INCHARGE assigns any nurse name to calls
+// Note: Nurses are not stored in database - SNI (Shift Incharge) assigns any nurse name to calls
 
 // ============================================
 // USER ACTIVITY & REPORTING MODELS
@@ -460,12 +460,12 @@ model CallEvent {
   
   // Response tracking (for reset events)
   responseTimeSeconds Int?     // Time taken to respond in seconds (calculated: resetTime - callTime)
-  resetBy            String?   @db.VarChar(100) // Nurse name assigned by SHIFT_INCHARGE who reset
+  resetBy            String?   @db.VarChar(100) // Nurse name assigned by SNI (Shift Incharge) who reset
   resetAt            DateTime? // When the call was reset
   
   // Logged By - Shift In-charge who logged this event
   loggedBy           String?   @db.VarChar(100) // Name of Shift In-charge
-  loggedByUserId        String?   // Reference to User who logged (for SHIFT_INCHARGE)
+  loggedByUserId        String?   // Reference to User who logged (for SNI)
   
   // MQTT Communication
   mqttTopic          String?   @db.VarChar(500) // e.g., "ah/2/NCS/D-201/1/t"
@@ -503,7 +503,7 @@ model CallEvent {
   loggedByUser  User?  @relation("UserLoggedEvents", fields: [loggedByUserId], references: [id], onDelete: SetNull)
   
   // Nurse tracking (nurses are just names, not stored in DB)
-  assignedNurseName String? @db.VarChar(100) // Nurse name assigned by SHIFT_INCHARGE
+  assignedNurseName String? @db.VarChar(100) // Nurse name assigned by SNI (Shift Incharge)
 
   @@map("call_events")
   @@index([portId])

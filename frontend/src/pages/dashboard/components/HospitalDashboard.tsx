@@ -25,10 +25,12 @@ import BedsDashboard from "../../admin/components/BedsDashboard";
 import RoomsDashboard from "../../admin/components/RoomsDashboard";
 import StationsDashboard from "../../admin/components/StationsDashboard";
 import FloorsDashboard from "../../admin/components/FloorsDashboard";
+import ShiftTimingsConfigDashboard from "../../admin/components/ShiftTimingsConfigDashboard";
 import StaffManagementDashboard from "../../admin/components/StaffManagementDashboard";
 import DevicesDashboard from "../../admin/components/DevicesDashboard";
 import ReportingDashboard from "../../admin/components/ReportingDashboard";
 import asaniLogo from "../../../assets/asani-logo.jpg";
+import imamLogo from "../../../assets/imam-logo.png";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { websocketService } from "../../../services/websocket";
 import type { WebSocketMessage } from "../../../types";
@@ -42,6 +44,7 @@ type TabKey =
   | "rooms"
   | "stations"
   | "floors"
+  | "shift-timings"
   | "staff"
   | "devices"
   | "reporting";
@@ -70,6 +73,7 @@ const HospitalDashboard: React.FC = () => {
       "rooms",
       "stations",
       "floors",
+      "shift-timings",
       "staff",
       "devices",
       "reporting",
@@ -101,6 +105,7 @@ const HospitalDashboard: React.FC = () => {
       "rooms",
       "stations",
       "floors",
+      "shift-timings",
       "staff",
       "devices",
       "reporting",
@@ -205,10 +210,11 @@ const HospitalDashboard: React.FC = () => {
     { key: "beds", label: "Beds", icon: Bed, adminOnly: true },
     { key: "rooms", label: "Rooms", icon: DoorOpen, adminOnly: true },
     { key: "stations", label: "Stations", icon: Building2, adminOnly: true },
+    { key: "floors", label: "Floors", icon: Layers, adminOnly: true },
     {
-      key: "floors",
-      label: "Floors & LED Configs",
-      icon: Layers,
+      key: "shift-timings",
+      label: "Shift Timings & LED Config",
+      icon: Clock,
       adminOnly: true,
     },
     { key: "staff", label: "Staff Management", icon: Users, adminOnly: true },
@@ -225,9 +231,9 @@ const HospitalDashboard: React.FC = () => {
   const navItems =
     user?.role === "ADMIN"
       ? [...regularNavItems, ...adminNavItems] // ADMIN (Super User) sees all dashboards
-      : user?.role === "HOUSE_OF_NURSING" || user?.role === "HOUSE_NURSING"
+      : user?.role === "HON" || user?.role === "HN"
       ? regularNavItems // HON/HN see all regular dashboards (all wards or assigned ward)
-      : user?.role === "SHIFT_INCHARGE" // SI sees filtered dashboards (assigned ward & shift)
+      : user?.role === "SNI" // SI sees filtered dashboards (assigned ward & shift)
       ? regularNavItems.filter((item) =>
           ["overview", "LED", "frequency", "response"].includes(item.key)
         )
@@ -246,6 +252,7 @@ const HospitalDashboard: React.FC = () => {
       "rooms",
       "stations",
       "floors",
+      "shift-timings",
       "staff",
       "devices",
       "reporting",
@@ -272,11 +279,11 @@ const HospitalDashboard: React.FC = () => {
     switch (role) {
       case "ADMIN":
         return "SA"; // Super Admin
-      case "HOUSE_OF_NURSING":
+      case "HON":
         return "HON"; // House of Nursing
-      case "HOUSE_NURSING":
+      case "HN":
         return "HN"; // House Nursing
-      case "SHIFT_INCHARGE":
+      case "SNI":
         return "SI"; // Shift Incharge
       default:
         return role.substring(0, 2).toUpperCase();
@@ -295,20 +302,26 @@ const HospitalDashboard: React.FC = () => {
         {/* Logo Section */}
         <div className="p-4 flex items-center justify-center border-b border-gray-200 min-h-[80px]">
           {!sidebarCollapsed ? (
-            <div className="flex items-center justify-center w-full">
+            <div className="flex items-center justify-center gap-4 w-full">
               <img
                 src={asaniLogo}
                 alt="Asani Logo"
-                className="h-12 w-auto object-contain cursor-pointer hover:opacity-80 transition-opacity"
+                className="h-10 w-auto object-contain cursor-pointer hover:opacity-80 transition-opacity"
                 onClick={() => window.open("https://asani.io", "_blank")}
+              />
+              <img
+                src={imamLogo}
+                alt="Imam Clinic Logo"
+                className="h-10 w-auto object-contain cursor-pointer hover:opacity-80 transition-opacity"
+                onClick={() => window.open("https://www.imamclinic.com/", "_blank")}
               />
             </div>
           ) : (
             <div className="w-full flex items-center justify-center">
               <img
-                src="/favicon.ico"
-                alt="Logo"
-                className="h-10 w-10 object-contain cursor-pointer hover:opacity-80 transition-opacity"
+                src={asaniLogo}
+                alt="Asani Logo"
+                className="h-10 w-10 object-contain cursor-pointer hover:opacity-80 transition-opacity rounded"
                 onClick={() => window.open("https://asani.io", "_blank")}
               />
             </div>
@@ -439,6 +452,7 @@ const HospitalDashboard: React.FC = () => {
         {activeTab === "rooms" && <RoomsDashboard />}
         {activeTab === "stations" && <StationsDashboard />}
         {activeTab === "floors" && <FloorsDashboard />}
+        {activeTab === "shift-timings" && <ShiftTimingsConfigDashboard />}
         {activeTab === "staff" && <StaffManagementDashboard />}
         {activeTab === "devices" && <DevicesDashboard />}
         {activeTab === "reporting" && <ReportingDashboard />}

@@ -344,7 +344,7 @@ class ApiService {
     email: string;
     password: string;
     name: string;
-    role: "ADMIN" | "HOUSE_OF_NURSING" | "HOUSE_NURSING" | "SHIFT_INCHARGE";
+    role: "ADMIN" | "HON" | "HN" | "SNI";
     stationIds?: string[];
     shift?: string;
   }): Promise<{ user: User }> {
@@ -360,7 +360,7 @@ class ApiService {
       name?: string;
       email?: string;
       password?: string;
-      role?: "ADMIN" | "HOUSE_OF_NURSING" | "HOUSE_NURSING" | "SHIFT_INCHARGE";
+      role?: "ADMIN" | "HON" | "HN" | "SNI";
       isActive?: boolean;
       stationIds?: string[];
       shift?: string;
@@ -760,6 +760,63 @@ class ApiService {
   async deleteLEDIndicatorConfig(id: string): Promise<{ message: string }> {
     return this.request<{ message: string }>(`/api/led-indicators/${id}`, {
       method: "DELETE",
+    });
+  }
+
+  // Shift Timings endpoints
+  async getShiftTimings(): Promise<{
+    timings: {
+      morningStart: string;
+      morningEnd: string;
+      eveningStart: string;
+      eveningEnd: string;
+      nightStart: string;
+      nightEnd: string;
+    };
+  }> {
+    return this.request<{
+      timings: {
+        morningStart: string;
+        morningEnd: string;
+        eveningStart: string;
+        eveningEnd: string;
+        nightStart: string;
+        nightEnd: string;
+      };
+    }>("/api/shift-timings");
+  }
+
+  async updateShiftTimings(timings: {
+    morningStart?: string;
+    morningEnd?: string;
+    eveningStart?: string;
+    eveningEnd?: string;
+    nightStart?: string;
+    nightEnd?: string;
+  }): Promise<{
+    timings: {
+      morningStart: string;
+      morningEnd: string;
+      eveningStart: string;
+      eveningEnd: string;
+      nightStart: string;
+      nightEnd: string;
+    };
+    message: string;
+  }> {
+    return this.request<{
+      timings: {
+        morningStart: string;
+        morningEnd: string;
+        eveningStart: string;
+        eveningEnd: string;
+        nightStart: string;
+        nightEnd: string;
+      };
+      message: string;
+    }>("/api/shift-timings", {
+      method: "PUT",
+      body: JSON.stringify(timings),
     });
   }
 }

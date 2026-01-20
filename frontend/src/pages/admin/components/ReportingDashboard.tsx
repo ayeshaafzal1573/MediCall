@@ -248,14 +248,14 @@ const ReportingDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={handleExportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Export Excel
               </button>
               <button
                 onClick={handleExportPDF}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <FileText className="w-4 h-4" />
                 Export PDF
@@ -469,8 +469,8 @@ const ReportingDashboard: React.FC = () => {
                         className={`px-2 py-1 text-xs font-medium rounded-full ${
                           log.user.role === "ADMIN"
                             ? "bg-red-100 text-red-800"
-                            : log.user.role === "HOUSE_OF_NURSING" ||
-                              log.user.role === "HOUSE_NURSING"
+                            : log.user.role === "HON" ||
+                              log.user.role === "HN"
                             ? "bg-blue-100 text-blue-800"
                             : "bg-green-100 text-green-800"
                         }`}

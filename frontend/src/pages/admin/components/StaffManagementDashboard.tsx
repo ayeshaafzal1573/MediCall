@@ -43,7 +43,7 @@ const StaffManagementDashboard: React.FC = () => {
     email: "",
     password: "",
     name: "",
-    role: UserRole.SHIFT_INCHARGE,
+    role: UserRole.SNI,
     stationIds: [] as string[],
     shift: "",
   });
@@ -100,7 +100,7 @@ const StaffManagementDashboard: React.FC = () => {
         email: "",
         password: "",
         name: "",
-        role: UserRole.SHIFT_INCHARGE,
+        role: UserRole.SNI,
         stationIds: [],
         shift: "",
       });
@@ -245,7 +245,7 @@ const StaffManagementDashboard: React.FC = () => {
             role: (
               row.Role ||
               row.role ||
-              "SHIFT_INCHARGE"
+              "SNI"
             ).toUpperCase() as any,
             shift: (row.Shift || row.shift || "").toUpperCase(),
             stationIds: stationIds,
@@ -328,7 +328,7 @@ const StaffManagementDashboard: React.FC = () => {
               {user?.role === "ADMIN" && (
                 <button
                   onClick={() => setShowCreateModal(true)}
-                  className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+                  className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] transition-colors flex items-center gap-2 cursor-pointer"
                 >
                   <UserPlus className="w-4 h-4" />
                   Add New Staff
@@ -336,21 +336,21 @@ const StaffManagementDashboard: React.FC = () => {
               )}
               <button
                 onClick={handleExportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors cursor-pointer flex items-center gap-2"
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] transition-colors cursor-pointer flex items-center gap-2"
               >
                 <Download className="w-4 h-4" />
                 Export Excel
               </button>
               <button
                 onClick={handleExportPDF}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors cursor-pointer flex items-center gap-2"
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] transition-colors cursor-pointer flex items-center gap-2"
               >
                 <Download className="w-4 h-4" />
                 Export PDF
               </button>
               <button
                 onClick={handleImportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 Import Excel
@@ -572,11 +572,11 @@ const StaffManagementDashboard: React.FC = () => {
                 >
                   {user?.role === "ADMIN" && (
                     <>
-                      <option value="HOUSE_OF_NURSING">HOUSE OF NURSING</option>
-                      <option value="HOUSE_NURSING">HOUSE NURSING</option>
+                      <option value="HON">Head of Nursing</option>
+                      <option value="HN">Head Nurse</option>
                     </>
                   )}
-                  <option value="SHIFT_INCHARGE">SHIFT_INCHARGE</option>
+                  <option value="SNI">Shift Incharge</option>
                 </select>
               </div>
               <div>
@@ -632,7 +632,7 @@ const StaffManagementDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleCreateUser}
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer text-sm"
+                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors cursor-pointer text-sm"
                 >
                   Add Staff
                 </button>
@@ -717,11 +717,11 @@ const StaffManagementDashboard: React.FC = () => {
                 >
                   {user?.role === "ADMIN" && (
                     <>
-                      <option value="HOUSE_OF_NURSING">HOUSE OF NURSING</option>
-                      <option value="HOUSE_NURSING">HOUSE NURSING</option>
+                      <option value="HON">Head of Nursing</option>
+                      <option value="HN">Head Nurse</option>
                     </>
                   )}
-                  <option value="SHIFT_INCHARGE">SHIFT_INCHARGE</option>
+                  <option value="SNI">Shift Incharge</option>
                 </select>
               </div>
               <div>
@@ -780,7 +780,7 @@ const StaffManagementDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleUpdateUser}
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer text-sm"
+                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors cursor-pointer text-sm"
                 >
                   Update Staff
                 </button>
@@ -816,7 +816,7 @@ const StaffManagementDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={confirmDelete}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors cursor-pointer"
               >
                 Yes, Delete
               </button>
@@ -825,7 +825,7 @@ const StaffManagementDashboard: React.FC = () => {
                   setShowDeleteModal(false);
                   setUserToDelete(null);
                 }}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -843,7 +843,7 @@ const StaffManagementDashboard: React.FC = () => {
             <div className="flex justify-end">
               <button
                 onClick={() => setShowErrorModal(false)}
-                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] transition-colors cursor-pointer"
               >
                 OK
               </button>

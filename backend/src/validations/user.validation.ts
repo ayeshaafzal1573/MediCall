@@ -3,7 +3,7 @@ import { z } from "zod";
 export const userListSchema = z.object({
   query: z.object({
     role: z
-      .enum(["ADMIN", "HOUSE_OF_NURSING", "HOUSE_NURSING", "SHIFT_INCHARGE"])
+      .enum(["ADMIN", "HON", "HN", "SNI"])
       .optional(),
     stationId: z.string().uuid().optional(),
   }),
@@ -22,9 +22,9 @@ export const userCreateSchema = z.object({
     name: z.string().min(1, "Name is required"),
     role: z.enum([
       "ADMIN",
-      "HOUSE_OF_NURSING",
-      "HOUSE_NURSING",
-      "SHIFT_INCHARGE",
+      "HON",
+      "HN",
+      "SNI",
     ]),
     stationIds: z.array(z.string().uuid()).optional(),
     shift: z.string().optional(),
@@ -39,7 +39,7 @@ export const userUpdateSchema = z.object({
     email: z.string().email("Invalid email format").optional(),
     name: z.string().min(1, "Name is required").optional(),
     role: z
-      .enum(["ADMIN", "HOUSE_OF_NURSING", "HOUSE_NURSING", "SHIFT_INCHARGE"])
+      .enum(["ADMIN", "HON", "HN", "SNI"])
       .optional(),
     isActive: z.boolean().optional(),
     stationIds: z.array(z.string().uuid()).optional(),

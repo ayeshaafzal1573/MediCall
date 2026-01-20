@@ -1,9 +1,9 @@
 // User Types
 export enum UserRole {
-  ADMIN = "ADMIN", // Super user - full system access
-  HOUSE_OF_NURSING = "HOUSE_OF_NURSING", // HON - All wards & all shifts
-  HOUSE_NURSING = "HOUSE_NURSING", // HN - 1 ward assigned & all shifts
-  SHIFT_INCHARGE = "SHIFT_INCHARGE", // SI - Only assigned ward & shift
+  ADMIN = "ADMIN", // Administration IT - Super user - full system access
+  HON = "HON", // Head of Nursing - All wards & all shifts
+  HN = "HN", // Head Nurse - 1 ward assigned & all shifts
+  SNI = "SNI", // Shift Incharge - Only assigned ward & shift
 }
 
 export interface User {
