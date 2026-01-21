@@ -36,7 +36,7 @@ const CallsFrequencyBarChart: React.FC<CallsFrequencyBarChartProps> = ({
     });
 
     if (isShiftIncharge) {
-      // For SHIFT_INCHARGE, show only their current shift
+      // For SNI, show only their current shift
       const shiftKey = currentShift.toLowerCase() as
         | "morning"
         | "evening"

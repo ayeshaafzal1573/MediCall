@@ -129,7 +129,7 @@ const RoomsDashboard: React.FC = () => {
 
   const showToastMessage = (
     message: string,
-    type: "success" | "error" = "success"
+    type: "success" | "error" = "success",
   ) => {
     setToastMessage(message);
     setToastType(type);
@@ -298,13 +298,13 @@ const RoomsDashboard: React.FC = () => {
               rt.code?.toLowerCase() ===
                 roomTypeName?.toString().toLowerCase() ||
               rt.shortName?.toLowerCase() ===
-                roomTypeName?.toString().toLowerCase()
+                roomTypeName?.toString().toLowerCase(),
           );
 
           const stationName = row.StationName || row.stationName;
           const foundStation = stations.find(
             (s) =>
-              s.name?.toLowerCase() === stationName?.toString().toLowerCase()
+              s.name?.toLowerCase() === stationName?.toString().toLowerCase(),
           );
 
           return {
@@ -325,7 +325,7 @@ const RoomsDashboard: React.FC = () => {
         await apiService.bulkCreateRooms(roomsToImport);
         showToastMessage(
           `Successfully imported ${roomsToImport.length} room(s)`,
-          "success"
+          "success",
         );
         fetchRooms();
       } catch (error: any) {
@@ -333,7 +333,7 @@ const RoomsDashboard: React.FC = () => {
         showToastMessage(
           error.message ||
             "Failed to import Excel file. Please check the format.",
-          "error"
+          "error",
         );
       }
     };
@@ -346,7 +346,7 @@ const RoomsDashboard: React.FC = () => {
       "Room Number": room.roomNumber,
       "Display Name": room.displayName || "-",
       Type: room.roomType?.name || "-",
-      Station: room.station?.name || "N/A",
+      Ward: room.station?.name || "N/A",
       Floor: room.station?.floor?.name || "",
       Devices: room.devices?.length || 0,
     }));
@@ -356,7 +356,7 @@ const RoomsDashboard: React.FC = () => {
     XLSX.utils.book_append_sheet(workbook, worksheet, "Rooms");
     XLSX.writeFile(
       workbook,
-      `rooms_${new Date().toISOString().split("T")[0]}.xlsx`
+      `rooms_${new Date().toISOString().split("T")[0]}.xlsx`,
     );
   };
 
@@ -365,7 +365,7 @@ const RoomsDashboard: React.FC = () => {
       "Room Number",
       "Display Name",
       "Type",
-      "Station",
+      "Ward",
       "Floor",
       "Devices",
     ];
@@ -382,7 +382,7 @@ const RoomsDashboard: React.FC = () => {
       "Hospital Rooms List",
       headers,
       data,
-      "Rooms"
+      "Rooms",
     );
   };
 
@@ -391,12 +391,12 @@ const RoomsDashboard: React.FC = () => {
       room.roomNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
       room.roomType?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       room.displayName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      room.station?.name.toLowerCase().includes(searchQuery.toLowerCase())
+      room.station?.name.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   // Check if any room has ports assigned (hide PORTS column if all are 0)
   const hasAnyPorts = filteredRooms.some(
-    (room) => (room.ports?.length || 0) > 0
+    (room) => (room.ports?.length || 0) > 0,
   );
 
   // Add sorting support
@@ -406,16 +406,18 @@ const RoomsDashboard: React.FC = () => {
     deviceCount: number;
     activePortsCount: number;
   };
-  
-  const sortableRooms: SortableRoom[] = filteredRooms.map(room => ({
+
+  const sortableRooms: SortableRoom[] = filteredRooms.map((room) => ({
     ...room,
-    roomTypeName: room.roomType?.name || '',
-    stationName: room.station?.name || '',
+    roomTypeName: room.roomType?.name || "",
+    stationName: room.station?.name || "",
     deviceCount: room.devices?.length || 0,
-    activePortsCount: room.ports?.filter((p: any) => p.isActive !== false).length || 0,
+    activePortsCount:
+      room.ports?.filter((p: any) => p.isActive !== false).length || 0,
   }));
 
-  const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } = useTableSort<SortableRoom>(sortableRooms);
+  const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } =
+    useTableSort<SortableRoom>(sortableRooms);
 
   return (
     <div className="space-y-6">
@@ -433,28 +435,32 @@ const RoomsDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={() => setShowCreateModal(true)}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Add New Room
               </button>
               <button
                 onClick={handleExportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Export Excel
               </button>
               <button
                 onClick={handleExportPDF}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Export PDF
               </button>
               <button
                 onClick={handleImportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 Import Excel
@@ -475,7 +481,7 @@ const RoomsDashboard: React.FC = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
             <input
               type="text"
-              placeholder="Search rooms by number, type, name, or station..."
+              placeholder="Search rooms by number, type, name, or ward..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent"
@@ -493,59 +499,83 @@ const RoomsDashboard: React.FC = () => {
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
-                  <th 
-                    onClick={() => handleSort('roomNumber')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('roomNumber')}`}
+                  <th
+                    onClick={() => handleSort("roomNumber")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("roomNumber")}`}
                   >
                     <div className="flex items-center gap-1">
                       Room Number
-                      {getSortIcon('roomNumber') && <span className="text-gray-400">{getSortIcon('roomNumber')}</span>}
+                      {getSortIcon("roomNumber") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("roomNumber")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('displayName')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('displayName')}`}
+                  <th
+                    onClick={() => handleSort("displayName")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("displayName")}`}
                   >
                     <div className="flex items-center gap-1">
                       Display Name
-                      {getSortIcon('displayName') && <span className="text-gray-400">{getSortIcon('displayName')}</span>}
+                      {getSortIcon("displayName") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("displayName")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('roomTypeName')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('roomTypeName')}`}
+                  <th
+                    onClick={() => handleSort("roomTypeName")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("roomTypeName")}`}
                   >
                     <div className="flex items-center gap-1">
                       Type
-                      {getSortIcon('roomTypeName') && <span className="text-gray-400">{getSortIcon('roomTypeName')}</span>}
+                      {getSortIcon("roomTypeName") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("roomTypeName")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('stationName')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('stationName')}`}
+                  <th
+                    onClick={() => handleSort("stationName")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("stationName")}`}
                   >
                     <div className="flex items-center gap-1">
-                      Station
-                      {getSortIcon('stationName') && <span className="text-gray-400">{getSortIcon('stationName')}</span>}
+                      Ward
+                      {getSortIcon("stationName") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("stationName")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('deviceCount')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('deviceCount')}`}
+                  <th
+                    onClick={() => handleSort("deviceCount")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("deviceCount")}`}
                   >
                     <div className="flex items-center gap-1">
                       Devices
-                      {getSortIcon('deviceCount') && <span className="text-gray-400">{getSortIcon('deviceCount')}</span>}
+                      {getSortIcon("deviceCount") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("deviceCount")}
+                        </span>
+                      )}
                     </div>
                   </th>
                   {hasAnyPorts && (
-                    <th 
-                      onClick={() => handleSort('activePortsCount')}
-                      className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('activePortsCount')}`}
+                    <th
+                      onClick={() => handleSort("activePortsCount")}
+                      className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("activePortsCount")}`}
                     >
                       <div className="flex items-center gap-1">
                         Active Ports
-                        {getSortIcon('activePortsCount') && <span className="text-gray-400">{getSortIcon('activePortsCount')}</span>}
+                        {getSortIcon("activePortsCount") && (
+                          <span className="text-gray-400">
+                            {getSortIcon("activePortsCount")}
+                          </span>
+                        )}
                       </div>
                     </th>
                   )}
@@ -590,7 +620,7 @@ const RoomsDashboard: React.FC = () => {
                           room.ports.some((port: any) => {
                             // Check if port's device is not in this room's devices
                             const deviceIsExternal = !room.devices?.some(
-                              (dev: any) => dev.id === port.deviceId
+                              (dev: any) => dev.id === port.deviceId,
                             );
                             return deviceIsExternal;
                           }) && (
@@ -653,7 +683,7 @@ const RoomsDashboard: React.FC = () => {
 
       {/* Create Room Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold">Add New Room</h3>
@@ -728,7 +758,7 @@ const RoomsDashboard: React.FC = () => {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Station *
+                  Ward *
                 </label>
                 <SearchableDropdown
                   options={stations.map((station) => ({
@@ -740,8 +770,8 @@ const RoomsDashboard: React.FC = () => {
                   onChange={(value) =>
                     setFormData({ ...formData, stationId: value })
                   }
-                  placeholder="-- Select a Station --"
-                  emptyMessage="No stations found"
+                  placeholder="-- Select a Ward --"
+                  emptyMessage="No wards found"
                 />
               </div>
               <div>
@@ -770,7 +800,8 @@ const RoomsDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleCreateRoom}
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                  style={{ backgroundColor: "#4F90C0" }}
+                  className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
                 >
                   Add Room
                 </button>
@@ -782,7 +813,7 @@ const RoomsDashboard: React.FC = () => {
 
       {/* Edit Room Modal */}
       {showEditModal && selectedRoom && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold">Edit Room</h3>
@@ -856,7 +887,7 @@ const RoomsDashboard: React.FC = () => {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Station *
+                  Ward *
                 </label>
                 <SearchableDropdown
                   options={stations.map((station) => ({
@@ -868,8 +899,8 @@ const RoomsDashboard: React.FC = () => {
                   onChange={(value) =>
                     setFormData({ ...formData, stationId: value })
                   }
-                  placeholder="-- Select a Station --"
-                  emptyMessage="No stations found"
+                  placeholder="-- Select a Ward --"
+                  emptyMessage="No wards found"
                 />
               </div>
               <div>
@@ -898,7 +929,8 @@ const RoomsDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleUpdateRoom}
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                  style={{ backgroundColor: "#4F90C0" }}
+                  className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
                 >
                   Update Room
                 </button>
@@ -910,7 +942,7 @@ const RoomsDashboard: React.FC = () => {
 
       {/* Delete Confirmation Modal */}
       {showDeleteModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <h3 className="text-xl font-semibold mb-4 text-gray-900">
               Delete Room?
@@ -922,7 +954,8 @@ const RoomsDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={confirmDelete}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Yes
               </button>
@@ -931,7 +964,8 @@ const RoomsDashboard: React.FC = () => {
                   setShowDeleteModal(false);
                   setRoomToDelete(null);
                 }}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 No
               </button>
@@ -942,14 +976,15 @@ const RoomsDashboard: React.FC = () => {
 
       {/* Error Modal */}
       {showErrorModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <h3 className="text-xl font-semibold mb-4 text-gray-900">Error</h3>
             <p className="text-gray-600 mb-6">{errorMessage}</p>
             <div className="flex justify-end">
               <button
                 onClick={() => setShowErrorModal(false)}
-                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 OK
               </button>
@@ -960,7 +995,7 @@ const RoomsDashboard: React.FC = () => {
 
       {/* Manage Room Types Modal */}
       {showCreateRoomTypeModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[85vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-xl font-bold text-gray-900">
@@ -1082,7 +1117,8 @@ const RoomsDashboard: React.FC = () => {
                     ) : (
                       <button
                         onClick={handleCreateRoomType}
-                        className="w-full px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors font-medium text-sm"
+                        style={{ backgroundColor: "#4F90C0" }}
+                        className="w-full px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity font-medium text-sm"
                       >
                         Create Type
                       </button>
@@ -1150,7 +1186,7 @@ const RoomsDashboard: React.FC = () => {
 
       {/* Delete Room Type Confirmation Modal */}
       {showDeleteRoomTypeModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <h3 className="text-xl font-semibold mb-4 text-gray-900">
               Delete Room Type?

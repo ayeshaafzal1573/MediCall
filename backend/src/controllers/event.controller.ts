@@ -183,7 +183,7 @@ export class EventController {
   }
 
   /**
-   * Log event (for SHIFT_INCHARGE)
+   * Log event (for SNI)
    */
   static async log(request: FastifyRequest, reply: FastifyReply) {
     const { eventId } = (request.params as any);

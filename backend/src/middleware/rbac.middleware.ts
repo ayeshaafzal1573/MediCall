@@ -33,7 +33,7 @@ export function requireAction(action: Parameters<typeof canPerformAction>[1]) {
       return reply.code(401).send({ error: "Unauthorized" });
     }
 
-    if (!canPerformAction(user.role, action)) {
+    if (!(await canPerformAction(user.role, action, user.roleId))) {
       return reply.code(403).send({
         error: "Forbidden",
         message: `You don't have permission to ${action}`,
@@ -61,7 +61,12 @@ export function requireStationAccess() {
       return reply.code(400).send({ error: "Station ID is required" });
     }
 
-    const hasAccess = await hasStationAccess(user.id, user.role, stationId);
+    const hasAccess = await hasStationAccess(
+      user.id,
+      user.role,
+      stationId,
+      user.roleId,
+    );
 
     if (!hasAccess) {
       return reply.code(403).send({
@@ -78,16 +83,11 @@ export function requireStationAccess() {
 export const requireAdmin = requireRole("ADMIN");
 
 /**
- * RBAC Middleware - Check if user is ADMIN or HOUSE_OF_NURSING
+ * RBAC Middleware - Check if user is ADMIN or HON
  */
-export const requireManager = requireRole("ADMIN", "HOUSE_OF_NURSING");
+export const requireManager = requireRole("ADMIN", "HON");
 
 /**
  * RBAC Middleware - Check if user is any of the roles
  */
-export const requireAnyRole = requireRole(
-  "ADMIN",
-  "HOUSE_OF_NURSING",
-  "HOUSE_NURSING",
-  "SHIFT_INCHARGE"
-);
+export const requireAnyRole = requireRole("ADMIN", "HON", "HN", "SNI");

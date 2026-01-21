@@ -27,6 +27,10 @@ interface LoginLog {
     name: string;
     email: string;
     role: string;
+    roleRef?: {
+      name: string;
+      code: string;
+    } | null;
   };
 }
 
@@ -37,7 +41,7 @@ const ReportingDashboard: React.FC = () => {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [timePeriod, setTimePeriod] = useState<"24h" | "7d" | "30d" | "custom">(
-    "24h"
+    "24h",
   );
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
@@ -95,7 +99,7 @@ const ReportingDashboard: React.FC = () => {
 
   const showToastNotification = (
     message: string,
-    type: "success" | "error" = "success"
+    type: "success" | "error" = "success",
   ) => {
     setToastMessage(message);
     setToastType(type);
@@ -134,7 +138,7 @@ const ReportingDashboard: React.FC = () => {
       log.user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
       log.user.role.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (log.ipAddress &&
-        log.ipAddress.toLowerCase().includes(searchQuery.toLowerCase()))
+        log.ipAddress.toLowerCase().includes(searchQuery.toLowerCase())),
   );
 
   // Add sorting support - create a sortable data structure
@@ -158,7 +162,7 @@ const ReportingDashboard: React.FC = () => {
     const dataToExport = filteredLogs.map((log) => ({
       User: log.user.name,
       Email: log.user.email,
-      Role: log.user.role.replace(/_/g, " "),
+      Role: log.user.roleRef?.name || log.user.role.replace(/_/g, " "),
       "Login Time": formatDateTime(log.loginAt),
       "Logout Time": formatDateTime(log.logoutAt),
       "Session Duration": formatDuration(log.sessionDuration),
@@ -170,7 +174,7 @@ const ReportingDashboard: React.FC = () => {
     XLSX.utils.book_append_sheet(workbook, worksheet, "Login Logs");
     XLSX.writeFile(
       workbook,
-      `user_login_logs_${new Date().toISOString().split("T")[0]}.xlsx`
+      `user_login_logs_${new Date().toISOString().split("T")[0]}.xlsx`,
     );
     showToastNotification("Excel exported successfully", "success");
   };
@@ -188,7 +192,7 @@ const ReportingDashboard: React.FC = () => {
     const data = sortedData.map((log) => [
       log.user.name,
       log.user.email,
-      log.user.role.replace(/_/g, " "),
+      log.user.roleRef?.name || log.user.role.replace(/_/g, " "),
       formatDateTime(log.loginAt),
       formatDateTime(log.logoutAt),
       formatDuration(log.sessionDuration),
@@ -200,7 +204,7 @@ const ReportingDashboard: React.FC = () => {
       "User Activity Logs",
       headers,
       data,
-      "Login Logs"
+      "Login Logs",
     );
     showToastNotification("PDF exported successfully", "success");
   };
@@ -248,14 +252,16 @@ const ReportingDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={handleExportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Export Excel
               </button>
               <button
                 onClick={handleExportPDF}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <FileText className="w-4 h-4" />
                 Export PDF
@@ -273,7 +279,7 @@ const ReportingDashboard: React.FC = () => {
                 value={timePeriod}
                 onChange={(e) =>
                   handleTimePeriodChange(
-                    e.target.value as "24h" | "7d" | "30d" | "custom"
+                    e.target.value as "24h" | "7d" | "30d" | "custom",
                   )
                 }
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent bg-white text-sm cursor-pointer hover:border-gray-400 transition-colors"
@@ -351,7 +357,7 @@ const ReportingDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("userName")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "userName"
+                      "userName",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
@@ -366,7 +372,7 @@ const ReportingDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("userEmail")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "userEmail"
+                      "userEmail",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
@@ -381,7 +387,7 @@ const ReportingDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("userRole")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "userRole"
+                      "userRole",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
@@ -396,7 +402,7 @@ const ReportingDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("loginAt")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "loginAt"
+                      "loginAt",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
@@ -411,7 +417,7 @@ const ReportingDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("logoutAt")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "logoutAt"
+                      "logoutAt",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
@@ -426,7 +432,7 @@ const ReportingDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("sessionDuration")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "sessionDuration"
+                      "sessionDuration",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
@@ -434,21 +440,6 @@ const ReportingDashboard: React.FC = () => {
                       {getSortIcon("sessionDuration") && (
                         <span className="text-gray-400">
                           {getSortIcon("sessionDuration")}
-                        </span>
-                      )}
-                    </div>
-                  </th>
-                  <th
-                    onClick={() => handleSort("ipAddress")}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "ipAddress"
-                    )}`}
-                  >
-                    <div className="flex items-center gap-1">
-                      IP Address
-                      {getSortIcon("ipAddress") && (
-                        <span className="text-gray-400">
-                          {getSortIcon("ipAddress")}
                         </span>
                       )}
                     </div>
@@ -469,13 +460,13 @@ const ReportingDashboard: React.FC = () => {
                         className={`px-2 py-1 text-xs font-medium rounded-full ${
                           log.user.role === "ADMIN"
                             ? "bg-red-100 text-red-800"
-                            : log.user.role === "HOUSE_OF_NURSING" ||
-                              log.user.role === "HOUSE_NURSING"
-                            ? "bg-blue-100 text-blue-800"
-                            : "bg-green-100 text-green-800"
+                            : log.user.role === "HON" || log.user.role === "HN"
+                              ? "bg-blue-100 text-blue-800"
+                              : "bg-green-100 text-green-800"
                         }`}
                       >
-                        {log.user.role.replace(/_/g, " ")}
+                        {log.user.roleRef?.name ||
+                          log.user.role.replace(/_/g, " ")}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -486,9 +477,6 @@ const ReportingDashboard: React.FC = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {formatDuration(log.sessionDuration)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {log.ipAddress || "N/A"}
                     </td>
                   </tr>
                 ))}

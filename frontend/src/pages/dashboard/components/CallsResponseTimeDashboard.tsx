@@ -7,6 +7,7 @@ import { exportResponseTimeToPDF } from "../../../utils/pdfExport";
 import { exportResponseTimeToExcel } from "../../../utils/excelExport";
 import ResponseTimeChart from "../../../components/charts/ResponseTimeChart";
 import { useTableSort } from "../../../hooks/useTableSort";
+import { useShiftTimings } from "../../../hooks/useShiftTimings";
 
 // Sortable trend type for table
 type SortableResponseTrend = {
@@ -19,6 +20,7 @@ type SortableResponseTrend = {
 
 const CallsResponseTimeDashboard: React.FC = () => {
   const { user } = useAuth();
+  const { getCurrentShift, getShiftTimingDisplay } = useShiftTimings();
   const [loading, setLoading] = useState(true);
   const [rooms, setRooms] = useState<any[]>([]);
   const [stations, setStations] = useState<any[]>([]);
@@ -55,30 +57,10 @@ const CallsResponseTimeDashboard: React.FC = () => {
     responseTimeFilter: "all",
   });
 
-  // Get current shift
-  const getCurrentShift = (): "MORNING" | "EVENING" | "NIGHT" => {
-    const now = new Date();
-    const hour = now.getHours();
-    const minute = now.getMinutes();
-    const currentMinutes = hour * 60 + minute;
-
-    const morningStart = 8 * 60 + 30; // 08:30
-    const eveningStart = 14 * 60 + 30; // 14:30
-    const nightStart = 20 * 60 + 30; // 20:30
-
-    if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
-      return "MORNING";
-    } else if (currentMinutes >= eveningStart && currentMinutes < nightStart) {
-      return "EVENING";
-    } else {
-      return "NIGHT";
-    }
-  };
-
-  const currentShift = getCurrentShift();
-  const isShiftIncharge = user?.role === "SHIFT_INCHARGE";
-  const isHeadNurse = user?.role === "HOUSE_NURSING";
-  const isHouseOfNursing = user?.role === "HOUSE_OF_NURSING";
+  const currentShift = getCurrentShift() as "MORNING" | "EVENING" | "NIGHT";
+  const isShiftIncharge = user?.role === "SNI";
+  const isHeadNurse = user?.role === "HN";
+  const isHouseOfNursing = user?.role === "HON";
   const isAdmin = user?.role === "ADMIN";
 
   // Determine if user can see all filters or only ward filter
@@ -92,7 +74,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
         const [roomsRes, stationsRes, usersRes] = await Promise.all([
           apiService.getRooms(),
           apiService.getStations(),
-          apiService.getUsers({ role: "SHIFT_INCHARGE" }),
+          apiService.getUsers({ role: "SNI" }),
         ]);
         console.log("Fetched rooms:", roomsRes.rooms);
         setRooms(roomsRes.rooms);
@@ -139,13 +121,13 @@ const CallsResponseTimeDashboard: React.FC = () => {
 
   // Update filters when user changes (for RBAC-based filtering)
   useEffect(() => {
-    if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+    if (user?.role === "SNI" && user.stationAssignments?.[0]) {
       // SI: Only their assigned ward & shift
       setFilters((prev) => ({
         ...prev,
         stationId: user.stationAssignments[0].stationId,
       }));
-    } else if (user?.role === "HOUSE_NURSING" && user.stationAssignments?.[0]) {
+    } else if (user?.role === "HN" && user.stationAssignments?.[0]) {
       // HN: Only their assigned ward, all shifts
       setFilters((prev) => ({
         ...prev,
@@ -305,7 +287,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
             isShiftIncharge ? "md:grid-cols-1" : "md:grid-cols-4"
           }`}
         >
-          {/* Show only current shift card for SHIFT_INCHARGE, all cards for HON/ADMIN */}
+          {/* Show only current shift card for SNI, all cards for HON/ADMIN */}
           {!isShiftIncharge && (
             <div className="bg-white rounded-lg shadow p-6">
               <div className="flex items-center justify-between mb-2">
@@ -327,7 +309,9 @@ const CallsResponseTimeDashboard: React.FC = () => {
               <p className="text-3xl font-bold text-green-600 mt-2">
                 {formatTime(Math.round(shiftAverages.morning))}
               </p>
-              <p className="text-xs text-gray-500 mt-1">08:30 AM - 02:30 PM</p>
+              <p className="text-xs text-gray-500 mt-1">
+                {getShiftTimingDisplay("MORNING")}
+              </p>
             </div>
           )}
           {(!isShiftIncharge || currentShift === "EVENING") && (
@@ -339,7 +323,9 @@ const CallsResponseTimeDashboard: React.FC = () => {
               <p className="text-3xl font-bold text-orange-600 mt-2">
                 {formatTime(Math.round(shiftAverages.evening))}
               </p>
-              <p className="text-xs text-gray-500 mt-1">02:30 PM - 08:30 PM</p>
+              <p className="text-xs text-gray-500 mt-1">
+                {getShiftTimingDisplay("EVENING")}
+              </p>
             </div>
           )}
           {(!isShiftIncharge || currentShift === "NIGHT") && (
@@ -351,7 +337,9 @@ const CallsResponseTimeDashboard: React.FC = () => {
               <p className="text-3xl font-bold text-purple-600 mt-2">
                 {formatTime(Math.round(shiftAverages.night))}
               </p>
-              <p className="text-xs text-gray-500 mt-1">08:30 PM - 08:30 AM</p>
+              <p className="text-xs text-gray-500 mt-1">
+                {getShiftTimingDisplay("NIGHT")}
+              </p>
             </div>
           )}
         </div>
@@ -500,7 +488,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
                       })
                     }
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-                    disabled={isHeadNurse || isShiftIncharge} // HN and SI have fixed ward
+                    disabled={isHeadNurse || isShiftIncharge} // HN and SNI have fixed ward
                   >
                     <option value="">All Wards</option>
                     {stations.map((station) => (
@@ -565,7 +553,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
             {/* Shift Selection Buttons */}
             <div className="flex gap-2 mb-6">
               {isShiftIncharge ? (
-                /* SHIFT_INCHARGE: Show only their current shift button (non-clickable) */
+                /* SNI: Show only their current shift button (non-clickable) */
                 <div
                   style={{ backgroundColor: "#4F90C0" }}
                   className="px-4 py-2 rounded-lg font-medium text-white"
@@ -573,8 +561,8 @@ const CallsResponseTimeDashboard: React.FC = () => {
                   {currentShift === "MORNING"
                     ? "Morning Shift"
                     : currentShift === "EVENING"
-                    ? "Evening Shift"
-                    : "Night Shift"}
+                      ? "Evening Shift"
+                      : "Night Shift"}
                 </div>
               ) : (
                 /* HON/ADMIN: Show all shift toggle buttons */
@@ -666,7 +654,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
                       <th
                         onClick={() => handleResponseSort("date")}
                         className={`px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
-                          "date"
+                          "date",
                         )}`}
                       >
                         <div className="flex items-center gap-1">
@@ -681,7 +669,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
                       <th
                         onClick={() => handleResponseSort("morning")}
                         className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
-                          "morning"
+                          "morning",
                         )}`}
                       >
                         <div className="flex items-center justify-center gap-1">
@@ -697,7 +685,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
                       <th
                         onClick={() => handleResponseSort("evening")}
                         className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
-                          "evening"
+                          "evening",
                         )}`}
                       >
                         <div className="flex items-center justify-center gap-1">
@@ -713,7 +701,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
                       <th
                         onClick={() => handleResponseSort("night")}
                         className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
-                          "night"
+                          "night",
                         )}`}
                       >
                         <div className="flex items-center justify-center gap-1">
@@ -729,7 +717,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
                       <th
                         onClick={() => handleResponseSort("total")}
                         className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
-                          "total"
+                          "total",
                         )}`}
                       >
                         <div className="flex items-center justify-center gap-1">
@@ -776,13 +764,13 @@ const CallsResponseTimeDashboard: React.FC = () => {
                       <td className="px-4 py-3 text-sm text-center font-bold text-green-600">
                         {(() => {
                           const validTrends = data.trends.filter(
-                            (t) => t.morning > 0
+                            (t) => t.morning > 0,
                           );
                           const avg =
                             validTrends.length > 0
                               ? validTrends.reduce(
                                   (sum, t) => sum + t.morning,
-                                  0
+                                  0,
                                 ) / validTrends.length
                               : 0;
                           return formatMinutes(avg);
@@ -791,13 +779,13 @@ const CallsResponseTimeDashboard: React.FC = () => {
                       <td className="px-4 py-3 text-sm text-center font-bold text-orange-600">
                         {(() => {
                           const validTrends = data.trends.filter(
-                            (t) => t.evening > 0
+                            (t) => t.evening > 0,
                           );
                           const avg =
                             validTrends.length > 0
                               ? validTrends.reduce(
                                   (sum, t) => sum + t.evening,
-                                  0
+                                  0,
                                 ) / validTrends.length
                               : 0;
                           return formatMinutes(avg);
@@ -806,13 +794,13 @@ const CallsResponseTimeDashboard: React.FC = () => {
                       <td className="px-4 py-3 text-sm text-center font-bold text-purple-600">
                         {(() => {
                           const validTrends = data.trends.filter(
-                            (t) => t.night > 0
+                            (t) => t.night > 0,
                           );
                           const avg =
                             validTrends.length > 0
                               ? validTrends.reduce(
                                   (sum, t) => sum + t.night,
-                                  0
+                                  0,
                                 ) / validTrends.length
                               : 0;
                           return formatMinutes(avg);
@@ -821,13 +809,13 @@ const CallsResponseTimeDashboard: React.FC = () => {
                       <td className="px-4 py-3 text-sm text-center font-bold text-gray-900">
                         {(() => {
                           const validTrends = data.trends.filter(
-                            (t) => t.total > 0
+                            (t) => t.total > 0,
                           );
                           const avg =
                             validTrends.length > 0
                               ? validTrends.reduce(
                                   (sum, t) => sum + t.total,
-                                  0
+                                  0,
                                 ) / validTrends.length
                               : 0;
                           return formatMinutes(avg);

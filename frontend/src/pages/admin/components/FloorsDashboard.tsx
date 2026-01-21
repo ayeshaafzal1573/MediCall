@@ -55,35 +55,9 @@ const FloorsDashboard: React.FC = () => {
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState<"success" | "error">("success");
 
-  // LED Indicator Config state
-  const [ledConfigs, setLedConfigs] = useState<any[]>([]);
-  const [showLEDConfigModal, setShowLEDConfigModal] = useState(false);
-  const [showLEDDeleteModal, setShowLEDDeleteModal] = useState(false);
-  const [editingLEDConfig, setEditingLEDConfig] = useState<any | null>(null);
-  const [ledConfigToDelete, setLedConfigToDelete] = useState<string | null>(
-    null
-  );
-  const [ledConfigFormData, setLedConfigFormData] = useState({
-    name: "",
-    greenThreshold: 5,
-    orangeThreshold: 10,
-    description: "",
-    isActive: false,
-  });
-
   useEffect(() => {
     fetchFloors();
-    fetchLEDConfigs();
   }, []);
-
-  const fetchLEDConfigs = async () => {
-    try {
-      const response = await apiService.getLEDIndicatorConfigs();
-      setLedConfigs(response.configs);
-    } catch (error) {
-      console.error("Error fetching LED indicator configs:", error);
-    }
-  };
 
   const showError = (message: string) => {
     setErrorMessage(message);
@@ -92,7 +66,7 @@ const FloorsDashboard: React.FC = () => {
 
   const showToastNotification = (
     message: string,
-    type: "success" | "error" = "success"
+    type: "success" | "error" = "success",
   ) => {
     setToastMessage(message);
     setToastType(type);
@@ -195,7 +169,7 @@ const FloorsDashboard: React.FC = () => {
     XLSX.utils.book_append_sheet(workbook, worksheet, "Floors");
     XLSX.writeFile(
       workbook,
-      `floors_${new Date().toISOString().split("T")[0]}.xlsx`
+      `floors_${new Date().toISOString().split("T")[0]}.xlsx`,
     );
   };
 
@@ -211,7 +185,7 @@ const FloorsDashboard: React.FC = () => {
       "Hospital Floors List",
       headers,
       data,
-      "Floors"
+      "Floors",
     );
   };
 
@@ -219,7 +193,7 @@ const FloorsDashboard: React.FC = () => {
     (floor) =>
       (floor.name &&
         floor.name.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      floor.floorNumber.toString().includes(searchQuery)
+      floor.floorNumber.toString().includes(searchQuery),
   );
 
   // Add sorting support
@@ -234,91 +208,6 @@ const FloorsDashboard: React.FC = () => {
 
   const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } =
     useTableSort<SortableFloor>(sortableFloors);
-
-  // LED Indicator Config handlers
-  const handleCreateLEDConfig = async () => {
-    try {
-      await apiService.createLEDIndicatorConfig(ledConfigFormData);
-      setShowLEDConfigModal(false);
-      setLedConfigFormData({
-        name: "",
-        greenThreshold: 5,
-        orangeThreshold: 10,
-        description: "",
-        isActive: false,
-      });
-      showToastNotification(
-        "LED Indicator Config created successfully",
-        "success"
-      );
-      fetchLEDConfigs();
-    } catch (error: any) {
-      showToastNotification(
-        error.message || "Failed to create LED Indicator Config",
-        "error"
-      );
-    }
-  };
-
-  const handleUpdateLEDConfig = async () => {
-    if (!editingLEDConfig) return;
-    try {
-      await apiService.updateLEDIndicatorConfig(
-        editingLEDConfig.id,
-        ledConfigFormData
-      );
-      setShowLEDConfigModal(false);
-      setEditingLEDConfig(null);
-      setLedConfigFormData({
-        name: "",
-        greenThreshold: 5,
-        orangeThreshold: 10,
-        description: "",
-        isActive: false,
-      });
-      showToastNotification(
-        "LED Indicator Config updated successfully",
-        "success"
-      );
-      fetchLEDConfigs();
-    } catch (error: any) {
-      showToastNotification(
-        error.message || "Failed to update LED Indicator Config",
-        "error"
-      );
-    }
-  };
-
-  const handleDeleteLEDConfig = async () => {
-    if (!ledConfigToDelete) return;
-    try {
-      await apiService.deleteLEDIndicatorConfig(ledConfigToDelete);
-      setShowLEDDeleteModal(false);
-      setLedConfigToDelete(null);
-      showToastNotification(
-        "LED Indicator Config deleted successfully",
-        "success"
-      );
-      fetchLEDConfigs();
-    } catch (error: any) {
-      showToastNotification(
-        error.message || "Failed to delete LED Indicator Config",
-        "error"
-      );
-    }
-  };
-
-  const handleEditLEDConfig = (config: any) => {
-    setEditingLEDConfig(config);
-    setLedConfigFormData({
-      name: config.name,
-      greenThreshold: config.greenThreshold,
-      orangeThreshold: config.orangeThreshold,
-      description: config.description || "",
-      isActive: config.isActive,
-    });
-    setShowLEDConfigModal(true);
-  };
 
   const handleImportExcel = () => {
     const input = document.createElement("input");
@@ -353,17 +242,17 @@ const FloorsDashboard: React.FC = () => {
         if (result.created === 0) {
           showToastNotification(
             `Import failed. ${result.failed} floor(s) could not be created.`,
-            "error"
+            "error",
           );
         } else if (result.failed > 0) {
           showToastNotification(
             `Partial import: ${result.created} created, ${result.failed} failed`,
-            "error"
+            "error",
           );
         } else {
           showToastNotification(
             `Successfully imported ${result.created} floor(s)`,
-            "success"
+            "success",
           );
         }
         fetchFloors();
@@ -372,7 +261,7 @@ const FloorsDashboard: React.FC = () => {
         showToastNotification(
           error.message ||
             "Failed to import Excel file. Please check the format.",
-          "error"
+          "error",
         );
       }
     };
@@ -395,28 +284,32 @@ const FloorsDashboard: React.FC = () => {
           <div className="flex gap-3">
             <button
               onClick={() => setShowCreateModal(true)}
-              className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              style={{ backgroundColor: "#4F90C0" }}
+              className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Add New Floor
             </button>
             <button
               onClick={handleExportExcel}
-              className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              style={{ backgroundColor: "#4F90C0" }}
+              className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
             >
               <Download className="w-4 h-4" />
               Export Excel
             </button>
             <button
               onClick={handleExportPDF}
-              className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              style={{ backgroundColor: "#4F90C0" }}
+              className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
             >
               <Download className="w-4 h-4" />
               Export PDF
             </button>
             <button
               onClick={handleImportExcel}
-              className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+              style={{ backgroundColor: "#4F90C0" }}
+              className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
             >
               <Upload className="w-4 h-4" />
               Import Excel
@@ -459,7 +352,7 @@ const FloorsDashboard: React.FC = () => {
                 <th
                   onClick={() => handleSort("floorNumber")}
                   className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                    "floorNumber"
+                    "floorNumber",
                   )}`}
                 >
                   <div className="flex items-center gap-1">
@@ -474,7 +367,7 @@ const FloorsDashboard: React.FC = () => {
                 <th
                   onClick={() => handleSort("name")}
                   className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                    "name"
+                    "name",
                   )}`}
                 >
                   <div className="flex items-center gap-1">
@@ -489,7 +382,7 @@ const FloorsDashboard: React.FC = () => {
                 <th
                   onClick={() => handleSort("stationCount")}
                   className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                    "stationCount"
+                    "stationCount",
                   )}`}
                 >
                   <div className="flex items-center gap-1">
@@ -557,7 +450,7 @@ const FloorsDashboard: React.FC = () => {
 
       {/* Create Floor Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">Add New Floor</h3>
@@ -604,23 +497,6 @@ const FloorsDashboard: React.FC = () => {
                   placeholder="e.g., First Floor, Ground Floor"
                 />
               </div>
-              <div className="flex items-center">
-                <input
-                  type="checkbox"
-                  id="isActive"
-                  checked={formData.isActive}
-                  onChange={(e) =>
-                    setFormData({ ...formData, isActive: e.target.checked })
-                  }
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
-                <label
-                  htmlFor="isActive"
-                  className="ml-2 text-sm text-gray-700"
-                >
-                  Active
-                </label>
-              </div>
             </div>
             <div className="flex justify-end gap-3 mt-6">
               <button
@@ -634,7 +510,8 @@ const FloorsDashboard: React.FC = () => {
               </button>
               <button
                 onClick={handleCreateFloor}
-                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer text-sm"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
               >
                 Add Floor
               </button>
@@ -645,7 +522,7 @@ const FloorsDashboard: React.FC = () => {
 
       {/* Edit Floor Modal */}
       {showEditModal && selectedFloor && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">Edit Floor</h3>
@@ -691,23 +568,6 @@ const FloorsDashboard: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
                 />
               </div>
-              <div className="flex items-center">
-                <input
-                  type="checkbox"
-                  id="isActiveEdit"
-                  checked={formData.isActive}
-                  onChange={(e) =>
-                    setFormData({ ...formData, isActive: e.target.checked })
-                  }
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
-                <label
-                  htmlFor="isActiveEdit"
-                  className="ml-2 text-sm text-gray-700"
-                >
-                  Active
-                </label>
-              </div>
             </div>
             <div className="flex justify-end gap-3 mt-6">
               <button
@@ -722,7 +582,8 @@ const FloorsDashboard: React.FC = () => {
               </button>
               <button
                 onClick={handleUpdateFloor}
-                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer text-sm"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
               >
                 Update Floor
               </button>
@@ -733,7 +594,7 @@ const FloorsDashboard: React.FC = () => {
 
       {/* Delete Confirmation Modal */}
       {showDeleteModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold text-gray-900">
@@ -757,7 +618,8 @@ const FloorsDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={confirmDelete}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Yes
               </button>
@@ -766,7 +628,8 @@ const FloorsDashboard: React.FC = () => {
                   setShowDeleteModal(false);
                   setFloorToDelete(null);
                 }}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 No
               </button>
@@ -777,7 +640,7 @@ const FloorsDashboard: React.FC = () => {
 
       {/* Error Modal */}
       {showErrorModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold text-gray-900">Error</h3>
@@ -793,383 +656,10 @@ const FloorsDashboard: React.FC = () => {
             <div className="flex justify-end">
               <button
                 onClick={() => setShowErrorModal(false)}
-                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 OK
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* LED Indicator Config Section */}
-      <div className="bg-white rounded-lg shadow">
-        <div className="p-6 border-b border-gray-200">
-          <div className="flex justify-between items-start mb-6">
-            <div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                LED Dashboard Configurable Indicator
-              </h2>
-              <p className="text-sm text-gray-600">
-                Configure color thresholds for LED dashboard indicators (Green,
-                Orange, Red)
-              </p>
-            </div>
-            {user?.role === "ADMIN" && (
-              <button
-                onClick={() => {
-                  setEditingLEDConfig(null);
-                  setLedConfigFormData({
-                    name: "",
-                    greenThreshold: 5,
-                    orangeThreshold: 10,
-                    description: "",
-                    isActive: false,
-                  });
-                  setShowLEDConfigModal(true);
-                }}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
-              >
-                <UserPlus className="w-4 h-4" />
-                Add Configuration
-              </button>
-            )}
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Name
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Green (min)
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Orange (min)
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Red (min)
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Description
-                  </th>
-                  {user?.role === "ADMIN" && (
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Actions
-                    </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {ledConfigs.map((config) => (
-                  <tr key={config.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      {config.name}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      0 - {config.greenThreshold}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      &gt; {config.greenThreshold} - {config.orangeThreshold}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      &gt; {config.orangeThreshold}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span
-                        className={`px-2 py-1 text-xs font-medium rounded-full ${
-                          config.isActive
-                            ? "bg-green-100 text-green-800"
-                            : "bg-gray-100 text-gray-800"
-                        }`}
-                      >
-                        {config.isActive ? "Active" : "Inactive"}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-sm text-gray-500">
-                      {config.description || "-"}
-                    </td>
-                    {user?.role === "ADMIN" && (
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                        <button
-                          onClick={() => handleEditLEDConfig(config)}
-                          className="text-blue-600 hover:text-blue-900 mr-4 cursor-pointer"
-                        >
-                          <Edit className="w-4 h-4 inline" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setLedConfigToDelete(config.id);
-                            setShowLEDDeleteModal(true);
-                          }}
-                          className="text-red-600 hover:text-red-900 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4 inline" />
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-                {ledConfigs.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={user?.role === "ADMIN" ? 7 : 6}
-                      className="px-6 py-8 text-center text-gray-500"
-                    >
-                      No LED indicator configurations found
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      {/* LED Indicator Config Modal */}
-      {showLEDConfigModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">
-                {editingLEDConfig ? "Edit" : "Add"} LED Indicator Config
-              </h3>
-              <button
-                onClick={() => {
-                  setShowLEDConfigModal(false);
-                  setEditingLEDConfig(null);
-                  setLedConfigFormData({
-                    name: "",
-                    greenThreshold: 5,
-                    orangeThreshold: 10,
-                    description: "",
-                    isActive: false,
-                  });
-                }}
-                className="text-gray-400 hover:text-gray-600 cursor-pointer"
-                aria-label="Close"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Name *
-                </label>
-                <input
-                  type="text"
-                  value={ledConfigFormData.name}
-                  onChange={(e) =>
-                    setLedConfigFormData({
-                      ...ledConfigFormData,
-                      name: e.target.value,
-                    })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                  placeholder="e.g., Default, Custom"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Green Threshold (minutes) *
-                </label>
-                <input
-                  type="text"
-                  value={ledConfigFormData.greenThreshold}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    // Only allow numbers (no negative, no decimals)
-                    if (value === "" || /^\d+$/.test(value)) {
-                      setLedConfigFormData({
-                        ...ledConfigFormData,
-                        greenThreshold: value === "" ? 0 : parseInt(value, 10),
-                      });
-                    }
-                  }}
-                  onBlur={(e) => {
-                    // Ensure value is not empty on blur
-                    if (
-                      e.target.value === "" ||
-                      parseInt(e.target.value, 10) < 0
-                    ) {
-                      setLedConfigFormData({
-                        ...ledConfigFormData,
-                        greenThreshold: 0,
-                      });
-                    }
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                />
-                <p className="text-xs text-gray-500 mt-1">
-                  Green indicator: 0 to this value (in minutes)
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Orange Threshold (minutes) *
-                </label>
-                <input
-                  type="text"
-                  value={ledConfigFormData.orangeThreshold}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    // Only allow numbers (no negative, no decimals)
-                    if (value === "" || /^\d+$/.test(value)) {
-                      const numValue = value === "" ? 0 : parseInt(value, 10);
-                      // Ensure orange threshold is greater than green threshold
-                      if (
-                        numValue > ledConfigFormData.greenThreshold ||
-                        value === ""
-                      ) {
-                        setLedConfigFormData({
-                          ...ledConfigFormData,
-                          orangeThreshold: numValue,
-                        });
-                      }
-                    }
-                  }}
-                  onBlur={(e) => {
-                    // Ensure value is valid on blur
-                    const numValue = parseInt(e.target.value, 10);
-                    if (isNaN(numValue) || numValue < 0) {
-                      setLedConfigFormData({
-                        ...ledConfigFormData,
-                        orangeThreshold: ledConfigFormData.greenThreshold + 1,
-                      });
-                    } else if (numValue <= ledConfigFormData.greenThreshold) {
-                      setLedConfigFormData({
-                        ...ledConfigFormData,
-                        orangeThreshold: ledConfigFormData.greenThreshold + 1,
-                      });
-                    }
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                />
-                <p className="text-xs text-gray-500 mt-1">
-                  Orange indicator: &gt; {ledConfigFormData.greenThreshold} and
-                  &lt;= this value (in minutes)
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Description
-                </label>
-                <textarea
-                  value={ledConfigFormData.description}
-                  onChange={(e) =>
-                    setLedConfigFormData({
-                      ...ledConfigFormData,
-                      description: e.target.value,
-                    })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
-                  rows={3}
-                  placeholder="Optional description"
-                />
-              </div>
-
-              <div className="flex items-center">
-                <input
-                  type="checkbox"
-                  id="isActive"
-                  checked={ledConfigFormData.isActive}
-                  onChange={(e) =>
-                    setLedConfigFormData({
-                      ...ledConfigFormData,
-                      isActive: e.target.checked,
-                    })
-                  }
-                  className="w-4 h-4 text-[#0D5A96] border-gray-300 rounded focus:ring-[#0D5A96]"
-                />
-                <label
-                  htmlFor="isActive"
-                  className="ml-2 text-sm text-gray-700"
-                >
-                  Set as active configuration
-                </label>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-4">
-                <button
-                  onClick={() => {
-                    setShowLEDConfigModal(false);
-                    setEditingLEDConfig(null);
-                    setLedConfigFormData({
-                      name: "",
-                      greenThreshold: 5,
-                      orangeThreshold: 10,
-                      description: "",
-                      isActive: false,
-                    });
-                  }}
-                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={
-                    editingLEDConfig
-                      ? handleUpdateLEDConfig
-                      : handleCreateLEDConfig
-                  }
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
-                >
-                  {editingLEDConfig ? "Update" : "Add Config"}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* LED Config Delete Confirmation Modal */}
-      {showLEDDeleteModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">
-                Delete Configuration?
-              </h3>
-              <button
-                onClick={() => {
-                  setShowLEDDeleteModal(false);
-                  setLedConfigToDelete(null);
-                }}
-                className="text-gray-400 hover:text-gray-600 cursor-pointer"
-                aria-label="Close"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-gray-600 mb-6">
-              Are you sure you want to delete this LED indicator configuration?
-              This action cannot be undone.
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={handleDeleteLEDConfig}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
-              >
-                Yes, Delete
-              </button>
-              <button
-                onClick={() => {
-                  setShowLEDDeleteModal(false);
-                  setLedConfigToDelete(null);
-                }}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
-              >
-                Cancel
               </button>
             </div>
           </div>

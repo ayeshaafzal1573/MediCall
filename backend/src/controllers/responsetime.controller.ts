@@ -1,7 +1,7 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import { prisma } from "../server";
 import { getUserAccessibleStations } from "../utils/rbac";
-import { getCurrentShift } from "../utils/shift";
+import { getCurrentShiftAsync } from "../utils/shift";
 
 export class ResponseTimeController {
   /**
@@ -14,8 +14,8 @@ export class ResponseTimeController {
       validated?.query || request.query || {};
 
     const stationIds = await getUserAccessibleStations(user.id, user.role);
-    const currentShift = getCurrentShift();
-    const isShiftIncharge = user.role === "SHIFT_INCHARGE";
+    const currentShift = await getCurrentShiftAsync();
+    const isShiftIncharge = user.role === "SNI";
 
     // Base where clause for historical data
     const historicalWhere: any = {
@@ -24,7 +24,7 @@ export class ResponseTimeController {
       stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
     };
 
-    // For SHIFT_INCHARGE, filter historical data by their shift
+    // For SNI, filter historical data by their shift
     if (isShiftIncharge) {
       historicalWhere.shift = currentShift;
     }
@@ -168,7 +168,10 @@ export class ResponseTimeController {
         };
       }
 
-      const shiftKey = reset.shift.toLowerCase() as "morning" | "evening" | "night";
+      const shiftKey = reset.shift.toLowerCase() as
+        | "morning"
+        | "evening"
+        | "night";
       trendsData[date][shiftKey].sum += responseTime;
       trendsData[date][shiftKey].count += 1;
       trendsData[date].total.sum += responseTime;
@@ -186,8 +189,10 @@ export class ResponseTimeController {
       const data = trendsData[date];
       return {
         date,
-        morning: data.morning.count > 0 ? data.morning.sum / data.morning.count : 0,
-        evening: data.evening.count > 0 ? data.evening.sum / data.evening.count : 0,
+        morning:
+          data.morning.count > 0 ? data.morning.sum / data.morning.count : 0,
+        evening:
+          data.evening.count > 0 ? data.evening.sum / data.evening.count : 0,
         night: data.night.count > 0 ? data.night.sum / data.night.count : 0,
         total: data.total.count > 0 ? data.total.sum / data.total.count : 0,
       };

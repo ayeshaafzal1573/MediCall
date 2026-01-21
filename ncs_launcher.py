@@ -16,11 +16,28 @@ import atexit
 import threading
 import signal
 
+# Force unbuffered output (critical for PyInstaller exe)
+os.environ['PYTHONUNBUFFERED'] = '1'
+
+def print_flush(msg=""):
+    """Print with immediate flush for real-time output"""
+    print(msg)
+    sys.stdout.flush()
+
+# Override print for this module
+_original_print = print
+def print(*args, **kwargs):
+    """Custom print that always flushes"""
+    kwargs.setdefault('flush', True)
+    _original_print(*args, **kwargs)
+    sys.stdout.flush()
+
 # Fix encoding issues on Windows
 if sys.platform == 'win32':
     import io
-    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
-    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+    # Reconfigure stdout/stderr with line buffering
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace', line_buffering=True)
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace', line_buffering=True)
 
 # Global process tracking
 backend_process = None
@@ -214,11 +231,24 @@ def check_port_in_use(port):
         return False
 
 def stream_output(process, prefix, color_code=""):
-    """Stream process output in real-time"""
+    """Stream process output in real-time with flushing and encoding handling"""
     try:
-        for line in iter(process.stdout.readline, ''):
+        while True:
+            line = process.stdout.readline()
+            if not line:
+                break
+            # Handle both bytes and string
+            if isinstance(line, bytes):
+                try:
+                    line = line.decode('utf-8', errors='replace')
+                except:
+                    line = str(line)
             if line:
-                print(f"[{prefix}] {line.rstrip()}")
+                msg = f"[{prefix}] {line.rstrip()}"
+                _original_print(msg, flush=True)
+                sys.stdout.flush()
+    except Exception as e:
+        _original_print(f"[{prefix}] Stream error: {e}", flush=True)
     except:
         pass
 
@@ -236,14 +266,20 @@ def run_install_ncs(project_root: Path):
     print("   Please do not close this window.\n")
     
     try:
+        # Set environment for UTF-8 output
+        env = os.environ.copy()
+        env['PYTHONIOENCODING'] = 'utf-8'
+        env['PYTHONUNBUFFERED'] = '1'
+        
         # Run install_ncs.py with real-time output streaming
+        # Use binary mode and decode manually to handle encoding issues
         process = subprocess.Popen(
-            [sys.executable, str(install_script)],
+            [sys.executable, "-u", str(install_script)],  # -u for unbuffered
             cwd=str(project_root),
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            text=True,
-            bufsize=1
+            bufsize=0,  # Unbuffered
+            env=env
         )
         
         # Stream output in real-time
@@ -257,7 +293,11 @@ def run_install_ncs(project_root: Path):
                 # Process finished, drain remaining output
                 remaining = process.stdout.read()
                 if remaining:
-                    print(remaining, end='')
+                    try:
+                        text = remaining.decode('utf-8', errors='replace')
+                        _original_print(text, end='', flush=True)
+                    except:
+                        pass
                 break
             
             # Check for timeout
@@ -281,10 +321,14 @@ Troubleshooting steps:
 - If installers are running, wait for them to complete and run this again
 - Try running the installation with a stable internet connection"""
             
-            # Read and display output (non-blocking would be better but this works)
+            # Read and display output (read bytes and decode)
             line = process.stdout.readline()
             if line:
-                print(line, end='')
+                try:
+                    text = line.decode('utf-8', errors='replace')
+                    _original_print(text, end='', flush=True)
+                except:
+                    pass
         
         if return_code == 0:
             return True, "Installation completed successfully"

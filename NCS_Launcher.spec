@@ -26,7 +26,47 @@ for file_name in installer_files:
     if file_path.exists():
         datas.append((str(file_path), '.'))
 
-# Project folders - bundle entire folders recursively
+# Project folders - collect files manually, excluding node_modules and build artifacts
+def collect_folder_excluding(folder_path, dest_name, excludes=None):
+    """Recursively collect files from a folder, excluding specified patterns"""
+    if excludes is None:
+        excludes = []
+    
+    collected = []
+    folder = Path(folder_path)
+    
+    for item in folder.rglob('*'):
+        if item.is_file():
+            # Check if any parent directory matches an exclude pattern
+            rel_path = item.relative_to(folder)
+            skip = False
+            for exclude in excludes:
+                if exclude in str(rel_path):
+                    skip = True
+                    break
+            
+            if not skip:
+                # Calculate destination path
+                dest_path = str(Path(dest_name) / rel_path.parent)
+                collected.append((str(item), dest_path))
+    
+    return collected
+
+# Patterns to exclude from bundling
+exclude_patterns = [
+    'node_modules',
+    '.cache',
+    '__pycache__',
+    '.git',
+    'dist',
+    '.next',
+    '.turbo',
+    'coverage',
+    '.env',
+    '.venv',
+    'venv',
+]
+
 project_folders = [
     'backend',
     'frontend',
@@ -36,11 +76,11 @@ project_folders = [
 for folder_name in project_folders:
     folder_path = project_root / folder_name
     if folder_path.exists() and folder_path.is_dir():
-        datas.append((str(folder_path), folder_name))
+        folder_files = collect_folder_excluding(folder_path, folder_name, exclude_patterns)
+        datas.extend(folder_files)
+        print(f"📂 {folder_name}: {len(folder_files)} files collected")
 
-print(f"📦 Bundling {len(datas)} data items:")
-for src, dest in datas:
-    print(f"   {src} -> {dest}")
+print(f"📦 Total data items: {len(datas)}")
 
 a = Analysis(
     ['ncs_launcher.py'],

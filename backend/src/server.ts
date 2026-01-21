@@ -19,6 +19,8 @@ import eventRoutes from "./routes/event.routes";
 import userRoutes from "./routes/user.routes";
 import mqttRoutes from "./routes/mqtt.routes";
 import stationRoutes from "./routes/station.routes";
+import shiftTimingsRoutes from "./routes/shiftTimings.routes";
+import rolesRoutes from "./routes/roles.routes";
 
 // Load environment variables
 dotenv.config();
@@ -78,6 +80,7 @@ async function build() {
   await fastify.register(userRoutes, { prefix: "/api/users" });
   await fastify.register(mqttRoutes, { prefix: "/api/mqtt" });
   await fastify.register(stationRoutes, { prefix: "/api/stations" });
+  await fastify.register(shiftTimingsRoutes, { prefix: "/api" });
 
   // Import and register new routes
   const roomRoutes = await import("./routes/room.routes");
@@ -88,6 +91,7 @@ async function build() {
   await fastify.register(bedRoutes.default, { prefix: "/api/beds" });
   await fastify.register(floorRoutes.default, { prefix: "/api/floors" });
   await fastify.register(roomTypeRoutes.default, { prefix: "/api/room-types" });
+  await fastify.register(rolesRoutes, { prefix: "/api" });
 
   // WebSocket endpoint
   fastify.get("/ws", { websocket: true }, (connection, req) => {

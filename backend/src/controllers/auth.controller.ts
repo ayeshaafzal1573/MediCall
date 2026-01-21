@@ -19,6 +19,7 @@ export class AuthController {
     const user = await prisma.user.findUnique({
       where: { email },
       include: {
+        roleRef: true,
         stationAssignments: {
           where: { isActive: true },
           include: {
@@ -49,6 +50,7 @@ export class AuthController {
       id: user.id,
       email: user.email,
       role: user.role,
+      roleId: user.roleId,
       name: user.name,
     });
 
@@ -104,16 +106,16 @@ export class AuthController {
       console.log(
         `[LOGIN] Created login log for user ${user.id}, IP: ${
           loginLog.ipAddress || "N/A"
-        }`
+        }`,
       );
     } catch (error) {
       // Log error but don't fail login
       console.error("Error creating login log:", error);
     }
 
-    // Get accessible stations for SHIFT_INCHARGE
+    // Get accessible stations for SNI
     const stations =
-      user.role === "SHIFT_INCHARGE"
+      user.role === "SNI"
         ? user.stationAssignments.map((a) => a.stationId)
         : [];
 
@@ -124,6 +126,8 @@ export class AuthController {
         email: user.email,
         name: user.name,
         role: user.role,
+        roleId: user.roleId,
+        roleRef: user.roleRef,
         stationAssignments: user.stationAssignments,
       },
     };
@@ -205,7 +209,7 @@ export class AuthController {
       if (loginLog) {
         const logoutAt = new Date();
         const sessionDuration = Math.floor(
-          (logoutAt.getTime() - loginLog.loginAt.getTime()) / 1000
+          (logoutAt.getTime() - loginLog.loginAt.getTime()) / 1000,
         );
 
         // Update login log with logout time and session duration
@@ -218,7 +222,7 @@ export class AuthController {
         });
 
         console.log(
-          `[LOGOUT] Updated login log for user ${user.id}, loginLogId: ${loginLog.id}, session duration: ${sessionDuration}s, logoutAt: ${updated.logoutAt}`
+          `[LOGOUT] Updated login log for user ${user.id}, loginLogId: ${loginLog.id}, session duration: ${sessionDuration}s, logoutAt: ${updated.logoutAt}`,
         );
       } else {
         console.warn(`[LOGOUT] No active login log found for user ${user.id}`);

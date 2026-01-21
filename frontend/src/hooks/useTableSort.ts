@@ -1,23 +1,26 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo } from "react";
 
-export type SortDirection = 'asc' | 'desc' | null;
+export type SortDirection = "asc" | "desc" | null;
 export type SortConfig<T> = {
   key: keyof T | null;
   direction: SortDirection;
 };
 
-export function useTableSort<T>(data: T[]) {
+export function useTableSort<T>(
+  data: T[],
+  initialSortConfig?: { key: keyof T; direction: "asc" | "desc" },
+) {
   const [sortConfig, setSortConfig] = useState<SortConfig<T>>({
-    key: null,
-    direction: null,
+    key: initialSortConfig?.key || null,
+    direction: initialSortConfig?.direction || null,
   });
 
   const handleSort = (key: keyof T) => {
-    let direction: SortDirection = 'asc';
-    
-    if (sortConfig.key === key && sortConfig.direction === 'asc') {
-      direction = 'desc';
-    } else if (sortConfig.key === key && sortConfig.direction === 'desc') {
+    let direction: SortDirection = "asc";
+
+    if (sortConfig.key === key && sortConfig.direction === "asc") {
+      direction = "desc";
+    } else if (sortConfig.key === key && sortConfig.direction === "desc") {
       direction = null;
       setSortConfig({ key: null, direction: null });
       return;
@@ -45,33 +48,33 @@ export function useTableSort<T>(data: T[]) {
       let bCompare: any = bValue;
 
       // If it's an object with common properties, try to extract a comparable value
-      if (typeof aValue === 'object' && aValue !== null) {
-        if ('name' in aValue) {
+      if (typeof aValue === "object" && aValue !== null) {
+        if ("name" in aValue) {
           aCompare = (aValue as any).name;
           bCompare = (bValue as any).name;
-        } else if ('email' in aValue) {
+        } else if ("email" in aValue) {
           aCompare = (aValue as any).email;
           bCompare = (bValue as any).email;
         }
       }
 
       // Compare values
-      if (typeof aCompare === 'string' && typeof bCompare === 'string') {
-        const comparison = aCompare.localeCompare(bCompare, undefined, { 
-          numeric: true, 
-          sensitivity: 'base' 
+      if (typeof aCompare === "string" && typeof bCompare === "string") {
+        const comparison = aCompare.localeCompare(bCompare, undefined, {
+          numeric: true,
+          sensitivity: "base",
         });
-        return sortConfig.direction === 'asc' ? comparison : -comparison;
+        return sortConfig.direction === "asc" ? comparison : -comparison;
       }
 
-      if (typeof aCompare === 'number' && typeof bCompare === 'number') {
-        return sortConfig.direction === 'asc' 
-          ? aCompare - bCompare 
+      if (typeof aCompare === "number" && typeof bCompare === "number") {
+        return sortConfig.direction === "asc"
+          ? aCompare - bCompare
           : bCompare - aCompare;
       }
 
       if (aCompare instanceof Date && bCompare instanceof Date) {
-        return sortConfig.direction === 'asc'
+        return sortConfig.direction === "asc"
           ? aCompare.getTime() - bCompare.getTime()
           : bCompare.getTime() - aCompare.getTime();
       }
@@ -79,11 +82,11 @@ export function useTableSort<T>(data: T[]) {
       // Fallback to string comparison
       const aStr = String(aCompare);
       const bStr = String(bCompare);
-      const comparison = aStr.localeCompare(bStr, undefined, { 
-        numeric: true, 
-        sensitivity: 'base' 
+      const comparison = aStr.localeCompare(bStr, undefined, {
+        numeric: true,
+        sensitivity: "base",
       });
-      return sortConfig.direction === 'asc' ? comparison : -comparison;
+      return sortConfig.direction === "asc" ? comparison : -comparison;
     });
   }, [data, sortConfig]);
 
@@ -91,14 +94,14 @@ export function useTableSort<T>(data: T[]) {
     if (sortConfig.key !== key) {
       return null; // No icon when not sorted
     }
-    return sortConfig.direction === 'asc' ? '↑' : '↓';
+    return sortConfig.direction === "asc" ? "↑" : "↓";
   };
 
   const getSortClass = (key: keyof T) => {
     if (sortConfig.key === key) {
-      return 'cursor-pointer select-none hover:text-gray-700';
+      return "cursor-pointer select-none hover:text-gray-700";
     }
-    return 'cursor-pointer select-none hover:text-gray-700';
+    return "cursor-pointer select-none hover:text-gray-700";
   };
 
   return {

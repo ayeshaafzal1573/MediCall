@@ -11,6 +11,7 @@ import type {
 import { Shift } from "../../../types";
 import { exportOverviewToPDF } from "../../../utils/pdfExport";
 import { exportOverviewToExcel } from "../../../utils/excelExport";
+import { useShiftTimings } from "../../../hooks/useShiftTimings";
 
 interface OverviewDashboardProps {
   realTimeData?: CallEvent[];
@@ -20,6 +21,9 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
   realTimeData = [],
 }) => {
   const { user } = useAuth();
+  const { getCurrentShift, getShiftTimingDisplay: getShiftTiming } =
+    useShiftTimings();
+
   const [filteredData, setFilteredData] = useState<CallEvent[]>([]);
   const [responseTimeFilter, setResponseTimeFilter] = useState<
     "all" | "less3" | "3to5" | "5to10" | "more10"
@@ -34,40 +38,6 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
   const [filterLoading, setFilterLoading] = useState(false);
   const [now, setNow] = useState<Date>(new Date());
   const [callMap, setCallMap] = useState<Map<string, CallEvent>>(new Map());
-
-  // Get current shift
-  const getCurrentShift = useCallback((): Shift => {
-    const now = new Date();
-    const hour = now.getHours();
-    const minute = now.getMinutes();
-    const currentMinutes = hour * 60 + minute;
-
-    const morningStart = 8 * 60 + 30; // 08:30
-    const eveningStart = 14 * 60 + 30; // 14:30
-    const nightStart = 20 * 60 + 30; // 20:30
-
-    if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
-      return Shift.MORNING;
-    } else if (currentMinutes >= eveningStart && currentMinutes < nightStart) {
-      return Shift.EVENING;
-    } else {
-      return Shift.NIGHT;
-    }
-  }, []);
-
-  // Get shift timing for display
-  const getShiftTiming = useCallback((shift: Shift): string => {
-    switch (shift) {
-      case "MORNING":
-        return "08:30 AM - 02:30 PM";
-      case "EVENING":
-        return "02:30 PM - 08:30 PM";
-      case "NIGHT":
-        return "08:30 PM - 08:30 AM";
-      default:
-        return "";
-    }
-  }, []);
 
   // Track previous filter to detect changes
   const prevFilterRef = React.useRef<string>(responseTimeFilter);
@@ -91,8 +61,8 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
           responseTimeFilter,
         };
 
-        // Add station filter for SHIFT_INCHARGE
-        if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+        // Add station filter for SNI
+        if (user?.role === "SNI" && user.stationAssignments?.[0]) {
           filters.stationId = user.stationAssignments[0].stationId;
         }
 
@@ -158,11 +128,11 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
       const isActive = status === 1;
 
       console.log(
-        `[Overview] MQTT Event: device=${deviceId}, unit=${unitNum}, status=${status}, isActive=${isActive}`
+        `[Overview] MQTT Event: device=${deviceId}, unit=${unitNum}, status=${status}, isActive=${isActive}`,
       );
 
       const filters: DashboardFilters = { responseTimeFilter: "all" };
-      if (user?.role === "SHIFT_INCHARGE" && user.stationAssignments?.[0]) {
+      if (user?.role === "SNI" && user.stationAssignments?.[0]) {
         filters.stationId = user.stationAssignments[0].stationId;
       }
 
@@ -191,7 +161,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
           if (!isMounted) return;
 
           console.log(
-            `[Overview] API response: ${response.activeCalls.length} active calls, stats.activeCalls=${response.stats.activeCalls}`
+            `[Overview] API response: ${response.activeCalls.length} active calls, stats.activeCalls=${response.stats.activeCalls}`,
           );
 
           setStats(response.stats);
@@ -214,8 +184,8 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
 
     console.log(
       `[Overview] WebSocket listener attached, total listeners: ${websocketService.getListenerCount(
-        "MQTT_MESSAGE"
-      )}`
+        "MQTT_MESSAGE",
+      )}`,
     );
 
     return () => {
@@ -223,8 +193,8 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
       unsubscribe();
       console.log(
         `[Overview] WebSocket listener cleaned up, remaining: ${websocketService.getListenerCount(
-          "MQTT_MESSAGE"
-        )}`
+          "MQTT_MESSAGE",
+        )}`,
       );
     };
   }, [responseTimeFilter, user]);
@@ -268,7 +238,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
       const diffSecs = Math.floor((diffMs % 60000) / 1000);
       return `${diffMins}:${diffSecs.toString().padStart(2, "0")}`;
     },
-    [now]
+    [now],
   );
 
   // Get wait time color
@@ -280,14 +250,14 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
       }
       const diffMins = Math.max(
         0,
-        Math.floor((now.getTime() - callTime.getTime()) / 60000)
+        Math.floor((now.getTime() - callTime.getTime()) / 60000),
       );
 
       if (diffMins < 3) return "bg-yellow-100 text-yellow-800";
       if (diffMins < 5) return "bg-orange-100 text-orange-800";
       return "bg-red-100 text-red-800";
     },
-    [now]
+    [now],
   );
 
   const currentShift = getCurrentShift();
@@ -332,7 +302,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
         activeCallsList.length === activeCallsFromAPI.length
       ) {
         const allActiveInList = activeCallsList.every(
-          (call) => call.status === "PENDING" || call.status === "IN_PROGRESS"
+          (call) => call.status === "PENDING" || call.status === "IN_PROGRESS",
         );
         if (allActiveInList) {
           // Use real-time data (all counts match and data is valid)
@@ -478,7 +448,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
               <p className="text-xs text-gray-500">
                 {stats.totalCallsToday > 0
                   ? `${Math.round(
-                      (stats.completionRate / 100) * stats.totalCallsToday
+                      (stats.completionRate / 100) * stats.totalCallsToday,
                     )} of ${stats.totalCallsToday} calls resolved`
                   : "No calls today"}
               </p>
@@ -513,7 +483,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                 value={responseTimeFilter}
                 onChange={(e) =>
                   setResponseTimeFilter(
-                    e.target.value as typeof responseTimeFilter
+                    e.target.value as typeof responseTimeFilter,
                   )
                 }
                 className="px-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 cursor-pointer"
@@ -530,7 +500,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                     onClick={() => {
                       const filterLabel =
                         responseTimeFilters.find(
-                          (f) => f.value === responseTimeFilter
+                          (f) => f.value === responseTimeFilter,
                         )?.label || "All Responses";
                       exportOverviewToExcel(sortedData, filterLabel);
                     }}
@@ -544,7 +514,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                     onClick={() => {
                       const filterLabel =
                         responseTimeFilters.find(
-                          (f) => f.value === responseTimeFilter
+                          (f) => f.value === responseTimeFilter,
                         )?.label || "All Responses";
                       const currentShift = getShiftTiming(getCurrentShift());
                       const currentDate = new Date().toLocaleString("en-US", {
@@ -560,7 +530,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                         sortedData,
                         filterLabel,
                         currentShift,
-                        currentDate
+                        currentDate,
                       );
                     }}
                     style={{ backgroundColor: "#4F90C0" }}
@@ -571,13 +541,12 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                   </button>
                 </>
               )}
-              {(user?.role === "SHIFT_INCHARGE" ||
-                user?.role === "HOUSE_OF_NURSING") && (
+              {(user?.role === "SNI" || user?.role === "HON") && (
                 <button
                   onClick={() => {
                     const filterLabel =
                       responseTimeFilters.find(
-                        (f) => f.value === responseTimeFilter
+                        (f) => f.value === responseTimeFilter,
                       )?.label || "All Responses";
                     const currentShift = getShiftTiming(getCurrentShift());
                     const currentDate = new Date().toLocaleString("en-US", {
@@ -593,7 +562,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                       sortedData,
                       filterLabel,
                       currentShift,
-                      currentDate
+                      currentDate,
                     );
                   }}
                   style={{ backgroundColor: "#4F90C0" }}
@@ -700,22 +669,22 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                             call.status === "PENDING"
                               ? "bg-yellow-100 text-yellow-800"
                               : call.status === "IN_PROGRESS"
-                              ? "bg-blue-100 text-blue-800"
-                              : "bg-green-100 text-green-800"
+                                ? "bg-blue-100 text-blue-800"
+                                : "bg-green-100 text-green-800"
                           }`}
                         >
                           {call.status === "PENDING"
                             ? "In Progress"
                             : call.status === "IN_PROGRESS"
-                            ? "In Progress"
-                            : "Resolved"}
+                              ? "In Progress"
+                              : "Resolved"}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         {responseTimeFilter === "all" ? (
                           <div
                             className={`px-3 py-1 rounded-lg text-sm font-medium flex items-center gap-1 ${getWaitTimeColor(
-                              call.timestamp
+                              call.timestamp,
                             )}`}
                           >
                             <Clock className="w-3 h-3" />
@@ -727,7 +696,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                             {call.responseTimeSeconds !== null &&
                             call.responseTimeSeconds !== undefined
                               ? `${Math.floor(
-                                  call.responseTimeSeconds / 60
+                                  call.responseTimeSeconds / 60,
                                 )} min ${call.responseTimeSeconds % 60} sec`
                               : "N/A"}
                           </div>

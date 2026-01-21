@@ -10,16 +10,18 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { apiService } from "../../../services/api";
-import { useAuth } from "../../auth/hooks/useAuth";
-import type { User } from "../../../types";
+import type { User, Role } from "../../../types";
 import { UserRole } from "../../../types";
 import * as XLSX from "xlsx";
 import { exportTableToPDF } from "../../../utils/pdfExport";
 import { downloadStaffTemplate } from "../../../utils/excelTemplates";
 import Toast from "../../../components/Toast";
 import { useTableSort } from "../../../hooks/useTableSort";
+import { useAuth } from "../../auth/hooks/useAuth";
 
 const StaffManagementDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -37,22 +39,38 @@ const StaffManagementDashboard: React.FC = () => {
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState<"success" | "error">("success");
+  const [roles, setRoles] = useState<Role[]>([]);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [userToDelete, setUserToDelete] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showEditPassword, setShowEditPassword] = useState(false);
   const [formData, setFormData] = useState({
     email: "",
     password: "",
     name: "",
-    role: UserRole.SHIFT_INCHARGE,
+    role: UserRole.SNI,
+    roleId: "",
     stationIds: [] as string[],
     shift: "",
   });
 
-
   useEffect(() => {
     fetchUsers();
     fetchStations();
+    fetchRoles();
   }, []);
+
+  const fetchRoles = async () => {
+    try {
+      const response = await apiService.getRoles();
+      // Filter out ADMIN role so it doesn't appear in dropdowns
+      const allRoles = response.roles as unknown as Role[];
+      const filtered = allRoles.filter((r) => r.code !== "ADMIN");
+      setRoles(filtered);
+    } catch (error) {
+      console.error("Error fetching roles:", error);
+    }
+  };
 
   const fetchUsers = async (): Promise<void> => {
     try {
@@ -82,7 +100,7 @@ const StaffManagementDashboard: React.FC = () => {
 
   const showToastNotification = (
     message: string,
-    type: "success" | "error" = "success"
+    type: "success" | "error" = "success",
   ) => {
     setToastMessage(message);
     setToastType(type);
@@ -94,29 +112,60 @@ const StaffManagementDashboard: React.FC = () => {
 
   const handleCreateUser = async (): Promise<void> => {
     try {
-      await apiService.createUser(formData as any);
+      // Ensure role is a valid legacy enum value, otherwise fallback to SNI
+      // This is required because the DB role column is an Enum, but dynamic roles can have any code.
+      const validLegacyRoles = ["ADMIN", "HON", "HN", "SNI"];
+      const legacyRole = validLegacyRoles.includes(formData.role)
+        ? formData.role
+        : "SNI";
+
+      const createData: any = {
+        email: formData.email,
+        password: formData.password,
+        name: formData.name,
+        role: legacyRole,
+        stationIds: formData.stationIds,
+        shift: formData.shift,
+      };
+
+      // Only include roleId if it's a valid non-empty string
+      if (formData.roleId && formData.roleId.trim() !== "") {
+        createData.roleId = formData.roleId;
+      }
+
+      await apiService.createUser(createData);
+      showToastNotification("User created successfully");
       setShowCreateModal(false);
+      setShowPassword(false);
       setFormData({
         email: "",
         password: "",
         name: "",
-        role: UserRole.SHIFT_INCHARGE,
+        role: UserRole.SNI,
+        roleId: "",
         stationIds: [],
         shift: "",
       });
       fetchUsers();
     } catch (error: any) {
-      alert(error.message || "Failed to create user");
+      showToastNotification(error.message || "Failed to create user", "error");
     }
   };
 
   const handleUpdateUser = async (): Promise<void> => {
     if (!selectedUser) return;
     try {
+      // Ensure role is a valid legacy enum value, otherwise fallback to SNI
+      const validLegacyRoles = ["ADMIN", "HON", "HN", "SNI"];
+      const legacyRole = validLegacyRoles.includes(formData.role)
+        ? formData.role
+        : "SNI";
+
       const updateData: any = {
         name: formData.name,
         email: formData.email,
-        role: formData.role,
+        role: legacyRole,
+        roleId: formData.roleId || undefined,
         stationIds: formData.stationIds,
         shift: formData.shift,
       };
@@ -127,11 +176,13 @@ const StaffManagementDashboard: React.FC = () => {
       }
 
       await apiService.updateUser(selectedUser.id, updateData);
+      showToastNotification("User updated successfully");
       setShowEditModal(false);
+      setShowEditPassword(false);
       setSelectedUser(null);
       fetchUsers();
     } catch (error: any) {
-      alert(error.message || "Failed to update user");
+      showToastNotification(error.message || "Failed to update user", "error");
     }
   };
 
@@ -148,7 +199,7 @@ const StaffManagementDashboard: React.FC = () => {
       setUserToDelete(null);
       fetchUsers();
     } catch (error: any) {
-      alert(error.message || "Failed to delete user");
+      showToastNotification(error.message || "Failed to delete user", "error");
     }
   };
 
@@ -159,6 +210,7 @@ const StaffManagementDashboard: React.FC = () => {
       password: "",
       name: userToEdit.name,
       role: userToEdit.role,
+      roleId: userToEdit.roleId || "",
       stationIds: userToEdit.stationAssignments?.map((a) => a.stationId) || [],
       shift: (userToEdit as any).shift || "",
     });
@@ -172,7 +224,7 @@ const StaffManagementDashboard: React.FC = () => {
       Email: u.email,
       Role: u.role.replace(/_/g, " "),
       Shift: (u as any).shift || "-",
-      "Assigned Stations":
+      "Assigned Wards":
         u.stationAssignments && u.stationAssignments.length > 0
           ? u.stationAssignments.map((a) => a.station?.name || "N/A").join(", ")
           : "-",
@@ -183,12 +235,12 @@ const StaffManagementDashboard: React.FC = () => {
     XLSX.utils.book_append_sheet(workbook, worksheet, "Staff");
     XLSX.writeFile(
       workbook,
-      `staff_${new Date().toISOString().split("T")[0]}.xlsx`
+      `staff_${new Date().toISOString().split("T")[0]}.xlsx`,
     );
   };
 
   const handleExportPDF = () => {
-    const headers = ["Name", "Email", "Role", "Shift", "Assigned Stations"];
+    const headers = ["Name", "Email", "Role", "Shift", "Assigned Wards"];
     const data = sortedData.map((u) => [
       u.name,
       u.email,
@@ -203,7 +255,7 @@ const StaffManagementDashboard: React.FC = () => {
       "Hospital Staff Members",
       headers,
       data,
-      "Staff"
+      "Staff",
     );
   };
 
@@ -242,11 +294,7 @@ const StaffManagementDashboard: React.FC = () => {
               row.password ||
               "Hospital@123"
             ).toString(),
-            role: (
-              row.Role ||
-              row.role ||
-              "SHIFT_INCHARGE"
-            ).toUpperCase() as any,
+            role: (row.Role || row.role || "SNI").toUpperCase() as any,
             shift: (row.Shift || row.shift || "").toUpperCase(),
             stationIds: stationIds,
           };
@@ -264,17 +312,17 @@ const StaffManagementDashboard: React.FC = () => {
         if (result.created === 0) {
           showToastNotification(
             `Import failed. ${result.failed} user(s) could not be created.`,
-            "error"
+            "error",
           );
         } else if (result.failed > 0) {
           showToastNotification(
             `Partial import: ${result.created} created, ${result.failed} failed`,
-            "error"
+            "error",
           );
         } else {
           showToastNotification(
             `Successfully imported ${result.created} user(s)`,
-            "success"
+            "success",
           );
         }
         fetchUsers();
@@ -283,7 +331,7 @@ const StaffManagementDashboard: React.FC = () => {
         showToastNotification(
           error.message ||
             "Failed to import Excel file. Please check the format.",
-          "error"
+          "error",
         );
       }
     };
@@ -294,7 +342,7 @@ const StaffManagementDashboard: React.FC = () => {
     (u) =>
       u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      u.role.toLowerCase().includes(searchQuery.toLowerCase())
+      u.role.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   // Add sorting support
@@ -302,14 +350,15 @@ const StaffManagementDashboard: React.FC = () => {
     shiftValue: string;
     stationCount: number;
   };
-  
-  const sortableUsers: SortableUser[] = filteredUsers.map(u => ({
+
+  const sortableUsers: SortableUser[] = filteredUsers.map((u) => ({
     ...u,
-    shiftValue: (u as any).shift || '',
+    shiftValue: (u as any).shift || "",
     stationCount: u.stationAssignments?.length || 0,
   }));
 
-  const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } = useTableSort<SortableUser>(sortableUsers);
+  const { sortedData, handleSort, getSortIcon, getSortClass } =
+    useTableSort<SortableUser>(sortableUsers);
 
   return (
     <div className="space-y-6">
@@ -318,7 +367,7 @@ const StaffManagementDashboard: React.FC = () => {
           <div className="flex justify-between items-start mb-6">
             <div>
               <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                Staff Manager
+                Staff Management
               </h2>
               <p className="text-sm text-gray-600">
                 Manage hospital staff members and their role assignments
@@ -328,7 +377,8 @@ const StaffManagementDashboard: React.FC = () => {
               {user?.role === "ADMIN" && (
                 <button
                   onClick={() => setShowCreateModal(true)}
-                  className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+                  style={{ backgroundColor: "#4F90C0" }}
+                  className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
                 >
                   <UserPlus className="w-4 h-4" />
                   Add New Staff
@@ -336,21 +386,24 @@ const StaffManagementDashboard: React.FC = () => {
               )}
               <button
                 onClick={handleExportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors cursor-pointer flex items-center gap-2"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer flex items-center gap-2"
               >
                 <Download className="w-4 h-4" />
                 Export Excel
               </button>
               <button
                 onClick={handleExportPDF}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors cursor-pointer flex items-center gap-2"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer flex items-center gap-2"
               >
                 <Download className="w-4 h-4" />
                 Export PDF
               </button>
               <button
                 onClick={handleImportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 Import Excel
@@ -389,49 +442,69 @@ const StaffManagementDashboard: React.FC = () => {
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
-                  <th 
-                    onClick={() => handleSort('name')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('name')}`}
+                  <th
+                    onClick={() => handleSort("name")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("name")}`}
                   >
                     <div className="flex items-center gap-1">
                       Name
-                      {getSortIcon('name') && <span className="text-gray-400">{getSortIcon('name')}</span>}
+                      {getSortIcon("name") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("name")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('email')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('email')}`}
+                  <th
+                    onClick={() => handleSort("email")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("email")}`}
                   >
                     <div className="flex items-center gap-1">
                       Email
-                      {getSortIcon('email') && <span className="text-gray-400">{getSortIcon('email')}</span>}
+                      {getSortIcon("email") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("email")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('role')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('role')}`}
+                  <th
+                    onClick={() => handleSort("role")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("role")}`}
                   >
                     <div className="flex items-center gap-1">
                       Role
-                      {getSortIcon('role') && <span className="text-gray-400">{getSortIcon('role')}</span>}
+                      {getSortIcon("role") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("role")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('shiftValue')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('shiftValue')}`}
+                  <th
+                    onClick={() => handleSort("shiftValue")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("shiftValue")}`}
                   >
                     <div className="flex items-center gap-1">
                       Shift
-                      {getSortIcon('shiftValue') && <span className="text-gray-400">{getSortIcon('shiftValue')}</span>}
+                      {getSortIcon("shiftValue") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("shiftValue")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('stationCount')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('stationCount')}`}
+                  <th
+                    onClick={() => handleSort("stationCount")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("stationCount")}`}
                   >
                     <div className="flex items-center gap-1">
-                      Assigned Stations
-                      {getSortIcon('stationCount') && <span className="text-gray-400">{getSortIcon('stationCount')}</span>}
+                      Assigned Wards
+                      {getSortIcon("stationCount") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("stationCount")}
+                        </span>
+                      )}
                     </div>
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -451,15 +524,17 @@ const StaffManagementDashboard: React.FC = () => {
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span
                         className={`px-2 py-1 text-xs font-medium rounded-full ${
-                          u.role === "ADMIN"
+                          u.role === "ADMIN" || u.roleRef?.code === "ADMIN"
                             ? "bg-red-100 text-red-800"
-                            : u.role === "HOUSE_OF_NURSING" ||
-                              u.role === "HOUSE_NURSING"
-                            ? "bg-blue-100 text-blue-800"
-                            : "bg-green-100 text-green-800"
+                            : u.role === "HON" ||
+                                u.role === "HN" ||
+                                u.roleRef?.code === "HON" ||
+                                u.roleRef?.code === "HN"
+                              ? "bg-blue-100 text-blue-800"
+                              : "bg-green-100 text-green-800"
                         }`}
                       >
-                        {u.role.replace(/_/g, " ")}
+                        {u.roleRef?.name || u.role.replace(/_/g, " ")}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -469,7 +544,7 @@ const StaffManagementDashboard: React.FC = () => {
                       {u.stationAssignments && u.stationAssignments.length > 0
                         ? u.stationAssignments
                             .map(
-                              (assignment) => assignment.station?.name || "N/A"
+                              (assignment) => assignment.station?.name || "N/A",
                             )
                             .join(", ")
                         : "-"}
@@ -504,7 +579,7 @@ const StaffManagementDashboard: React.FC = () => {
 
       {/* Create User Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">Add New Staff Member</h3>
@@ -545,38 +620,65 @@ const StaffManagementDashboard: React.FC = () => {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Password
+                  Password *
                 </label>
-                <input
-                  type="password"
-                  value={formData.password}
-                  onChange={(e) =>
-                    setFormData({ ...formData, password: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={formData.password}
+                    onChange={(e) =>
+                      setFormData({ ...formData, password: e.target.value })
+                    }
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg pr-10"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 cursor-pointer"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Role
+                  Role *
                 </label>
                 <select
-                  value={formData.role}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      role: e.target.value as UserRole,
-                    })
-                  }
+                  value={formData.roleId}
+                  onChange={(e) => {
+                    const selectedRoleId = e.target.value;
+                    const selectedRole = roles.find(
+                      (r) => r.id === selectedRoleId,
+                    );
+                    if (selectedRole) {
+                      setFormData({
+                        ...formData,
+                        roleId: selectedRoleId,
+                        role: selectedRole.code as UserRole,
+                      });
+                    } else {
+                      setFormData({
+                        ...formData,
+                        roleId: "",
+                        role: UserRole.SNI,
+                      });
+                    }
+                  }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  required
                 >
-                  {user?.role === "ADMIN" && (
-                    <>
-                      <option value="HOUSE_OF_NURSING">HOUSE OF NURSING</option>
-                      <option value="HOUSE_NURSING">HOUSE NURSING</option>
-                    </>
-                  )}
-                  <option value="SHIFT_INCHARGE">SHIFT_INCHARGE</option>
+                  <option value="">-- Select Role --</option>
+                  {roles.map((role) => (
+                    <option key={role.id} value={role.id}>
+                      {role.name}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
@@ -598,7 +700,7 @@ const StaffManagementDashboard: React.FC = () => {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Assigned Stations
+                  Assigned Wards
                 </label>
                 <select
                   multiple
@@ -606,7 +708,7 @@ const StaffManagementDashboard: React.FC = () => {
                   onChange={(e) => {
                     const selected = Array.from(
                       e.target.selectedOptions,
-                      (option) => option.value
+                      (option) => option.value,
                     );
                     setFormData({ ...formData, stationIds: selected });
                   }}
@@ -620,7 +722,7 @@ const StaffManagementDashboard: React.FC = () => {
                   ))}
                 </select>
                 <p className="text-xs text-gray-500 mt-1">
-                  Hold Ctrl/Cmd to select multiple stations
+                  Hold Ctrl/Cmd to select multiple wards
                 </p>
               </div>
               <div className="flex justify-end gap-3 pt-4">
@@ -632,7 +734,8 @@ const StaffManagementDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleCreateUser}
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer text-sm"
+                  style={{ backgroundColor: "#4F90C0" }}
+                  className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
                   Add Staff
                 </button>
@@ -644,7 +747,7 @@ const StaffManagementDashboard: React.FC = () => {
 
       {/* Edit User Modal */}
       {showEditModal && selectedUser && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">Edit Staff Member</h3>
@@ -691,37 +794,63 @@ const StaffManagementDashboard: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Password (Leave blank to keep current password)
                 </label>
-                <input
-                  type="password"
-                  value={formData.password}
-                  onChange={(e) =>
-                    setFormData({ ...formData, password: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                  placeholder="Enter new password (optional)"
-                />
+                <div className="relative">
+                  <input
+                    type={showEditPassword ? "text" : "password"}
+                    value={formData.password}
+                    onChange={(e) =>
+                      setFormData({ ...formData, password: e.target.value })
+                    }
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg pr-10"
+                    placeholder="Enter new password (optional)"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowEditPassword(!showEditPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 cursor-pointer"
+                  >
+                    {showEditPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Role
+                  Role *
                 </label>
                 <select
-                  value={formData.role}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      role: e.target.value as UserRole,
-                    })
-                  }
+                  value={formData.roleId}
+                  onChange={(e) => {
+                    const selectedRoleId = e.target.value;
+                    const selectedRole = roles.find(
+                      (r) => r.id === selectedRoleId,
+                    );
+                    if (selectedRole) {
+                      setFormData({
+                        ...formData,
+                        roleId: selectedRoleId,
+                        role: selectedRole.code as UserRole,
+                      });
+                    } else {
+                      setFormData({
+                        ...formData,
+                        roleId: "",
+                        role: UserRole.SNI,
+                      });
+                    }
+                  }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  required
                 >
-                  {user?.role === "ADMIN" && (
-                    <>
-                      <option value="HOUSE_OF_NURSING">HOUSE OF NURSING</option>
-                      <option value="HOUSE_NURSING">HOUSE NURSING</option>
-                    </>
-                  )}
-                  <option value="SHIFT_INCHARGE">SHIFT_INCHARGE</option>
+                  <option value="">-- Select Role --</option>
+                  {roles.map((role) => (
+                    <option key={role.id} value={role.id}>
+                      {role.name}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
@@ -743,7 +872,7 @@ const StaffManagementDashboard: React.FC = () => {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Assigned Stations
+                  Assigned Wards
                 </label>
                 <select
                   multiple
@@ -751,7 +880,7 @@ const StaffManagementDashboard: React.FC = () => {
                   onChange={(e) => {
                     const selected = Array.from(
                       e.target.selectedOptions,
-                      (option) => option.value
+                      (option) => option.value,
                     );
                     setFormData({ ...formData, stationIds: selected });
                   }}
@@ -765,7 +894,7 @@ const StaffManagementDashboard: React.FC = () => {
                   ))}
                 </select>
                 <p className="text-xs text-gray-500 mt-1">
-                  Hold Ctrl/Cmd to select multiple stations
+                  Hold Ctrl/Cmd to select multiple wards
                 </p>
               </div>
               <div className="flex justify-end gap-3 pt-4">
@@ -780,7 +909,8 @@ const StaffManagementDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleUpdateUser}
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer text-sm"
+                  style={{ backgroundColor: "#4F90C0" }}
+                  className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
                   Update Staff
                 </button>
@@ -792,7 +922,7 @@ const StaffManagementDashboard: React.FC = () => {
 
       {/* Delete Confirmation Modal */}
       {showDeleteModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold text-gray-900">
@@ -816,7 +946,8 @@ const StaffManagementDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={confirmDelete}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Yes, Delete
               </button>
@@ -825,7 +956,8 @@ const StaffManagementDashboard: React.FC = () => {
                   setShowDeleteModal(false);
                   setUserToDelete(null);
                 }}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Cancel
               </button>
@@ -836,14 +968,15 @@ const StaffManagementDashboard: React.FC = () => {
 
       {/* Error Modal */}
       {showErrorModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <h3 className="text-xl font-semibold mb-4 text-gray-900">Error</h3>
             <p className="text-gray-600 mb-6">{errorMessage}</p>
             <div className="flex justify-end">
               <button
                 onClick={() => setShowErrorModal(false)}
-                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 OK
               </button>
@@ -851,7 +984,6 @@ const StaffManagementDashboard: React.FC = () => {
           </div>
         </div>
       )}
-
 
       {/* Toast Notification */}
       <Toast

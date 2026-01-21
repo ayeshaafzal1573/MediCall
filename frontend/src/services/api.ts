@@ -18,7 +18,7 @@ class ApiService {
 
   private async request<T>(
     endpoint: string,
-    options: RequestInit = {}
+    options: RequestInit = {},
   ): Promise<T> {
     const token = this.getToken();
     const url = `${API_URL}${endpoint}`;
@@ -68,7 +68,7 @@ class ApiService {
       {
         method: "POST",
         body: JSON.stringify({}), // Send empty object to satisfy Fastify's JSON parser
-      }
+      },
     );
   }
 
@@ -125,7 +125,7 @@ class ApiService {
 
     const query = queryParams.toString();
     return this.request(
-      `/api/dashboard/call-frequency${query ? `?${query}` : ""}`
+      `/api/dashboard/call-frequency${query ? `?${query}` : ""}`,
     );
   }
 
@@ -161,7 +161,7 @@ class ApiService {
 
     const query = queryParams.toString();
     return this.request(
-      `/api/dashboard/response-time${query ? `?${query}` : ""}`
+      `/api/dashboard/response-time${query ? `?${query}` : ""}`,
     );
   }
 
@@ -190,7 +190,7 @@ class ApiService {
       {
         method: "POST",
         body: JSON.stringify(deviceData),
-      }
+      },
     );
   }
 
@@ -201,14 +201,14 @@ class ApiService {
       displayName?: string;
       status?: string;
       connectionStatus?: string;
-    }
+    },
   ): Promise<{ success: boolean; message: string; device: Device }> {
     return this.request<{ success: boolean; message: string; device: Device }>(
       `/api/devices/${deviceId}`,
       {
         method: "PUT",
         body: JSON.stringify(deviceData),
-      }
+      },
     );
   }
 
@@ -239,7 +239,7 @@ class ApiService {
       tst?: number; // Test Mode (0=OFF, 1=ON)
       rst?: number; // Restart (1)
       ip?: string; // Update Local IP
-    }
+    },
   ): Promise<{
     success: boolean;
     message: string;
@@ -276,7 +276,7 @@ class ApiService {
 
   async assignNurse(
     eventId: string,
-    nurseName: string
+    nurseName: string,
   ): Promise<{ success: boolean }> {
     return this.request(`/api/events/${eventId}/assign`, {
       method: "POST",
@@ -286,7 +286,7 @@ class ApiService {
 
   async resetCall(
     eventId: string,
-    nurseName: string
+    nurseName: string,
   ): Promise<{ success: boolean }> {
     return this.request(`/api/events/${eventId}/reset`, {
       method: "POST",
@@ -296,7 +296,7 @@ class ApiService {
 
   async logEvent(
     eventId: string,
-    loggedBy: string
+    loggedBy: string,
   ): Promise<{ success: boolean }> {
     return this.request(`/api/events/${eventId}/log`, {
       method: "POST",
@@ -344,7 +344,8 @@ class ApiService {
     email: string;
     password: string;
     name: string;
-    role: "ADMIN" | "HOUSE_OF_NURSING" | "HOUSE_NURSING" | "SHIFT_INCHARGE";
+    role: "ADMIN" | "HON" | "HN" | "SNI";
+    roleId?: string;
     stationIds?: string[];
     shift?: string;
   }): Promise<{ user: User }> {
@@ -360,11 +361,12 @@ class ApiService {
       name?: string;
       email?: string;
       password?: string;
-      role?: "ADMIN" | "HOUSE_OF_NURSING" | "HOUSE_NURSING" | "SHIFT_INCHARGE";
+      role?: "ADMIN" | "HON" | "HN" | "SNI";
+      roleId?: string;
       isActive?: boolean;
       stationIds?: string[];
       shift?: string;
-    }
+    },
   ): Promise<{ user: User }> {
     return this.request<{ user: User }>(`/api/users/${userId}`, {
       method: "PUT",
@@ -408,7 +410,7 @@ class ApiService {
       description?: string;
       screenName?: string;
       isActive?: boolean;
-    }
+    },
   ): Promise<{ station: any }> {
     return this.request<{ station: any }>(`/api/stations/${stationId}`, {
       method: "PUT",
@@ -423,14 +425,14 @@ class ApiService {
   }
 
   async bulkCreateStations(
-    stations: any[]
+    stations: any[],
   ): Promise<{ stations: any[]; count: number }> {
     return this.request<{ stations: any[]; count: number }>(
       "/api/stations/bulk",
       {
         method: "POST",
         body: JSON.stringify({ stations }),
-      }
+      },
     );
   }
 
@@ -466,7 +468,7 @@ class ApiService {
       displayName?: string;
       description?: string;
       isActive?: boolean;
-    }
+    },
   ): Promise<{ room: any }> {
     return this.request<{ room: any }>(`/api/rooms/${roomId}`, {
       method: "PUT",
@@ -481,7 +483,7 @@ class ApiService {
   }
 
   async bulkCreateRooms(
-    rooms: any[]
+    rooms: any[],
   ): Promise<{ rooms: any[]; count: number }> {
     return this.request<{ rooms: any[]; count: number }>("/api/rooms/bulk", {
       method: "POST",
@@ -517,7 +519,7 @@ class ApiService {
       shortName?: string;
       description?: string;
       isActive?: boolean;
-    }
+    },
   ): Promise<{ roomType: any }> {
     return this.request<{ roomType: any }>(`/api/room-types/${roomTypeId}`, {
       method: "PUT",
@@ -568,7 +570,7 @@ class ApiService {
       mqttTopic?: string;
       isActive?: boolean;
       notes?: string;
-    }
+    },
   ): Promise<{ bed: any }> {
     return this.request<{ bed: any }>(`/api/beds/${bedId}`, {
       method: "PUT",
@@ -617,7 +619,7 @@ class ApiService {
       floorNumber?: number;
       description?: string;
       isActive?: boolean;
-    }
+    },
   ): Promise<{ floor: any }> {
     return this.request<{ floor: any }>(`/api/floors/${floorId}`, {
       method: "PUT",
@@ -749,7 +751,7 @@ class ApiService {
       orangeThreshold?: number;
       description?: string;
       isActive?: boolean;
-    }
+    },
   ): Promise<{ config: any }> {
     return this.request<{ config: any }>(`/api/led-indicators/${id}`, {
       method: "PUT",
@@ -759,6 +761,135 @@ class ApiService {
 
   async deleteLEDIndicatorConfig(id: string): Promise<{ message: string }> {
     return this.request<{ message: string }>(`/api/led-indicators/${id}`, {
+      method: "DELETE",
+    });
+  }
+
+  // Shift Timings endpoints
+  async getShiftTimings(): Promise<{
+    timings: {
+      morningStart: string;
+      morningEnd: string;
+      eveningStart: string;
+      eveningEnd: string;
+      nightStart: string;
+      nightEnd: string;
+    };
+  }> {
+    return this.request<{
+      timings: {
+        morningStart: string;
+        morningEnd: string;
+        eveningStart: string;
+        eveningEnd: string;
+        nightStart: string;
+        nightEnd: string;
+      };
+    }>("/api/shift-timings");
+  }
+
+  async updateShiftTimings(timings: {
+    morningStart?: string;
+    morningEnd?: string;
+    eveningStart?: string;
+    eveningEnd?: string;
+    nightStart?: string;
+    nightEnd?: string;
+  }): Promise<{
+    timings: {
+      morningStart: string;
+      morningEnd: string;
+      eveningStart: string;
+      eveningEnd: string;
+      nightStart: string;
+      nightEnd: string;
+    };
+    message: string;
+  }> {
+    return this.request<{
+      timings: {
+        morningStart: string;
+        morningEnd: string;
+        eveningStart: string;
+        eveningEnd: string;
+        nightStart: string;
+        nightEnd: string;
+      };
+      message: string;
+    }>("/api/shift-timings", {
+      method: "PUT",
+      body: JSON.stringify(timings),
+    });
+  }
+
+  // ============================
+  // ROLES API
+  // ============================
+
+  async getRoles(): Promise<{
+    roles: Array<{
+      id: string;
+      code: string;
+      name: string;
+      description?: string;
+      accessLevel: number;
+      canAccessAllStations: boolean;
+      canAccessAllShifts: boolean;
+      isSystemRole: boolean;
+      isActive: boolean;
+      _count?: { users: number };
+    }>;
+  }> {
+    return this.request<{
+      roles: Array<{
+        id: string;
+        code: string;
+        name: string;
+        description?: string;
+        accessLevel: number;
+        canAccessAllStations: boolean;
+        canAccessAllShifts: boolean;
+        isSystemRole: boolean;
+        isActive: boolean;
+        _count?: { users: number };
+      }>;
+    }>("/api/roles");
+  }
+
+  async createRole(data: {
+    code: string;
+    name: string;
+    description?: string;
+    accessLevel?: number;
+    canAccessAllStations?: boolean;
+    canAccessAllShifts?: boolean;
+  }): Promise<{ role: any; message: string }> {
+    return this.request<{ role: any; message: string }>("/api/roles", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateRole(
+    id: string,
+    data: {
+      code?: string;
+      name?: string;
+      description?: string;
+      accessLevel?: number;
+      canAccessAllStations?: boolean;
+      canAccessAllShifts?: boolean;
+      isActive?: boolean;
+    },
+  ): Promise<{ role: any; message: string }> {
+    return this.request<{ role: any; message: string }>(`/api/roles/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteRole(id: string): Promise<{ message: string }> {
+    return this.request<{ message: string }>(`/api/roles/${id}`, {
       method: "DELETE",
     });
   }
