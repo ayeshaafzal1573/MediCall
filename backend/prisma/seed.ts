@@ -441,7 +441,7 @@ async function main() {
     });
   }
   console.log(
-    "✅ Ward-3: 22 rooms created (301-314: 14 private, 351-358: 8 general)\n"
+    "✅ Ward-3: 22 rooms created (301-314: 14 private, 351-358: 8 general)\n",
   );
 
   // ============================================
@@ -553,7 +553,74 @@ async function main() {
   console.log(`✅ Toilets created: ${toiletCount} toilets (deviceId = null)\n`);
 
   // ============================================
-  // 7. CREATE USERS (14 accounts total)
+  // 7. CREATE ROLES
+  // ============================================
+  console.log("🔑 Creating roles...");
+
+  const roleAdmin = await prisma.role.upsert({
+    where: { code: "ADMIN" },
+    update: {},
+    create: {
+      code: "ADMIN",
+      name: "System Administrator",
+      description: "Full system access and configuration",
+      accessLevel: 100,
+      canAccessAllStations: true,
+      canAccessAllShifts: true,
+      isSystemRole: true,
+      isActive: true,
+    },
+  });
+
+  const roleHON = await prisma.role.upsert({
+    where: { code: "HON" },
+    update: {},
+    create: {
+      code: "HON",
+      name: "Head of Nursing",
+      description: "Overview of all wards and shifts",
+      accessLevel: 80,
+      canAccessAllStations: true,
+      canAccessAllShifts: true,
+      isSystemRole: true,
+      isActive: true,
+    },
+  });
+
+  const roleHN = await prisma.role.upsert({
+    where: { code: "HN" },
+    update: {},
+    create: {
+      code: "HN",
+      name: "Head Nurse",
+      description: "Assigned ward management",
+      accessLevel: 60,
+      canAccessAllStations: false,
+      canAccessAllShifts: true,
+      isSystemRole: true,
+      isActive: true,
+    },
+  });
+
+  const roleSNI = await prisma.role.upsert({
+    where: { code: "SNI" },
+    update: {},
+    create: {
+      code: "SNI",
+      name: "Shift Incharge",
+      description: "Specific shift and ward management",
+      accessLevel: 40,
+      canAccessAllStations: false,
+      canAccessAllShifts: false,
+      isSystemRole: true,
+      isActive: true,
+    },
+  });
+
+  console.log("✅ Roles created: ADMIN, HON, HN, SNI\n");
+
+  // ============================================
+  // 8. CREATE USERS (14 accounts total)
   // ============================================
   console.log("👤 Creating users...");
   // Updated password section - only the changed lines
@@ -575,12 +642,15 @@ async function main() {
   // ADMIN: 1 account
   const admin = await prisma.user.upsert({
     where: { email: "admin@imamclinic.com" },
-    update: {},
+    update: {
+      roleId: roleAdmin.id,
+    },
     create: {
       email: "admin@imamclinic.com",
       password: adminPassword,
       name: "System Administrator",
       role: "ADMIN",
+      roleId: roleAdmin.id,
       isActive: true,
     },
   });
@@ -588,12 +658,15 @@ async function main() {
   // HON: 1 account (Head of Nursing - All wards & all shifts)
   const hon = await prisma.user.upsert({
     where: { email: "hon@imamclinic.com" },
-    update: {},
+    update: {
+      roleId: roleHON.id,
+    },
     create: {
       email: "hon@imamclinic.com",
       password: honPassword,
       name: "Head of Nursing",
       role: "HON",
+      roleId: roleHON.id,
       isActive: true,
     },
   });
@@ -601,36 +674,45 @@ async function main() {
   // HN: 3 accounts (Head Nurse - Ward-1, Ward-2, Ward-3)
   const hn1 = await prisma.user.upsert({
     where: { email: "hn.ward1@imamclinic.com" },
-    update: {},
+    update: {
+      roleId: roleHN.id,
+    },
     create: {
       email: "hn.ward1@imamclinic.com",
       password: hnWard1Password,
       name: "Head Nurse Ward-1",
       role: "HN",
+      roleId: roleHN.id,
       isActive: true,
     },
   });
 
   const hn2 = await prisma.user.upsert({
     where: { email: "hn.ward2@imamclinic.com" },
-    update: {},
+    update: {
+      roleId: roleHN.id,
+    },
     create: {
       email: "hn.ward2@imamclinic.com",
       password: hnWard2Password,
       name: "Head Nurse Ward-2",
       role: "HN",
+      roleId: roleHN.id,
       isActive: true,
     },
   });
 
   const hn3 = await prisma.user.upsert({
     where: { email: "hn.ward3@imamclinic.com" },
-    update: {},
+    update: {
+      roleId: roleHN.id,
+    },
     create: {
       email: "hn.ward3@imamclinic.com",
       password: hnWard3Password,
       name: "Head Nurse Ward-3",
       role: "HN",
+      roleId: roleHN.id,
       isActive: true,
     },
   });
@@ -639,12 +721,15 @@ async function main() {
   // Ward-1 SNIs
   const sni1Morning = await prisma.user.upsert({
     where: { email: "sni.ward1.morning@imamclinic.com" },
-    update: {},
+    update: {
+      roleId: roleSNI.id,
+    },
     create: {
       email: "sni.ward1.morning@imamclinic.com",
       password: sniWard1MorningPassword,
       name: "Shift Incharge Ward-1 Morning",
       role: "SNI",
+      roleId: roleSNI.id,
       shift: "MORNING",
       isActive: true,
     },
@@ -652,12 +737,15 @@ async function main() {
 
   const sni1Evening = await prisma.user.upsert({
     where: { email: "sni.ward1.evening@imamclinic.com" },
-    update: {},
+    update: {
+      roleId: roleSNI.id,
+    },
     create: {
       email: "sni.ward1.evening@imamclinic.com",
       password: sniWard1EveningPassword,
       name: "Shift Incharge Ward-1 Evening",
       role: "SNI",
+      roleId: roleSNI.id,
       shift: "EVENING",
       isActive: true,
     },
@@ -665,12 +753,15 @@ async function main() {
 
   const sni1Night = await prisma.user.upsert({
     where: { email: "sni.ward1.night@imamclinic.com" },
-    update: {},
+    update: {
+      roleId: roleSNI.id,
+    },
     create: {
       email: "sni.ward1.night@imamclinic.com",
       password: sniWard1NightPassword,
       name: "Shift Incharge Ward-1 Night",
       role: "SNI",
+      roleId: roleSNI.id,
       shift: "NIGHT",
       isActive: true,
     },
@@ -679,12 +770,15 @@ async function main() {
   // Ward-2 SNIs
   const sni2Morning = await prisma.user.upsert({
     where: { email: "sni.ward2.morning@imamclinic.com" },
-    update: {},
+    update: {
+      roleId: roleSNI.id,
+    },
     create: {
       email: "sni.ward2.morning@imamclinic.com",
       password: sniWard2MorningPassword,
       name: "Shift Incharge Ward-2 Morning",
       role: "SNI",
+      roleId: roleSNI.id,
       shift: "MORNING",
       isActive: true,
     },
@@ -692,12 +786,15 @@ async function main() {
 
   const sni2Evening = await prisma.user.upsert({
     where: { email: "sni.ward2.evening@imamclinic.com" },
-    update: {},
+    update: {
+      roleId: roleSNI.id,
+    },
     create: {
       email: "sni.ward2.evening@imamclinic.com",
       password: sniWard2EveningPassword,
       name: "Shift Incharge Ward-2 Evening",
       role: "SNI",
+      roleId: roleSNI.id,
       shift: "EVENING",
       isActive: true,
     },
@@ -705,12 +802,15 @@ async function main() {
 
   const sni2Night = await prisma.user.upsert({
     where: { email: "sni.ward2.night@imamclinic.com" },
-    update: {},
+    update: {
+      roleId: roleSNI.id,
+    },
     create: {
       email: "sni.ward2.night@imamclinic.com",
       password: sniWard2NightPassword,
       name: "Shift Incharge Ward-2 Night",
       role: "SNI",
+      roleId: roleSNI.id,
       shift: "NIGHT",
       isActive: true,
     },
@@ -719,12 +819,15 @@ async function main() {
   // Ward-3 SNIs
   const sni3Morning = await prisma.user.upsert({
     where: { email: "sni.ward3.morning@imamclinic.com" },
-    update: {},
+    update: {
+      roleId: roleSNI.id,
+    },
     create: {
       email: "sni.ward3.morning@imamclinic.com",
       password: sniWard3MorningPassword,
       name: "Shift Incharge Ward-3 Morning",
       role: "SNI",
+      roleId: roleSNI.id,
       shift: "MORNING",
       isActive: true,
     },
@@ -732,12 +835,15 @@ async function main() {
 
   const sni3Evening = await prisma.user.upsert({
     where: { email: "sni.ward3.evening@imamclinic.com" },
-    update: {},
+    update: {
+      roleId: roleSNI.id,
+    },
     create: {
       email: "sni.ward3.evening@imamclinic.com",
       password: sniWard3EveningPassword,
       name: "Shift Incharge Ward-3 Evening",
       role: "SNI",
+      roleId: roleSNI.id,
       shift: "EVENING",
       isActive: true,
     },
@@ -745,12 +851,15 @@ async function main() {
 
   const sni3Night = await prisma.user.upsert({
     where: { email: "sni.ward3.night@imamclinic.com" },
-    update: {},
+    update: {
+      roleId: roleSNI.id,
+    },
     create: {
       email: "sni.ward3.night@imamclinic.com",
       password: sniWard3NightPassword,
       name: "Shift Incharge Ward-3 Night",
       role: "SNI",
+      roleId: roleSNI.id,
       shift: "NIGHT",
       isActive: true,
     },
@@ -759,7 +868,7 @@ async function main() {
   console.log("✅ Users created (14 accounts: 1 ADMIN, 1 HON, 3 HN, 9 SNI)\n");
 
   // ============================================
-  // 8. ASSIGN USERS TO STATIONS
+  // 9. ASSIGN USERS TO STATIONS
   // ============================================
   console.log("🔗 Assigning users to stations...");
 
@@ -1106,9 +1215,7 @@ async function main() {
   console.log(`   • Beds: ${bedCount} (all with deviceId = null)`);
   console.log(`   • Toilets: ${toiletCount} (all with deviceId = null)`);
   console.log("   • Devices: 0 (created when devices connect via MQTT)");
-  console.log(
-    "   • Users: 14 (1 ADMIN, 1 HON, 3 HN, 9 SNI)"
-  );
+  console.log("   • Users: 14 (1 ADMIN, 1 HON, 3 HN, 9 SNI)");
   console.log("   • System Config: 6 shift settings");
   console.log("   • LED Indicator Config: 1 default configuration");
   console.log("\n📋 Default Login Credentials:");
@@ -1123,15 +1230,33 @@ async function main() {
   console.log("     Ward-2: hn.ward2@imamclinic.com (Password: Hn@W2)");
   console.log("     Ward-3: hn.ward3@imamclinic.com (Password: Hn@W3)");
   console.log("   SNI (Shift Incharge) - 9 accounts:");
-  console.log("     Ward-1 Morning: sni.ward1.morning@imamclinic.com (Password: Sni@W1M)");
-  console.log("     Ward-1 Evening: sni.ward1.evening@imamclinic.com (Password: Sni@W1E)");
-  console.log("     Ward-1 Night: sni.ward1.night@imamclinic.com (Password: Sni@W1N)");
-  console.log("     Ward-2 Morning: sni.ward2.morning@imamclinic.com (Password: Sni@W2M)");
-  console.log("     Ward-2 Evening: sni.ward2.evening@imamclinic.com (Password: Sni@W2E)");
-  console.log("     Ward-2 Night: sni.ward2.night@imamclinic.com (Password: Sni@W2N)");
-  console.log("     Ward-3 Morning: sni.ward3.morning@imamclinic.com (Password: Sni@W3M)");
-  console.log("     Ward-3 Evening: sni.ward3.evening@imamclinic.com (Password: Sni@W3E)");
-  console.log("     Ward-3 Night: sni.ward3.night@imamclinic.com (Password: Sni@W3N)");
+  console.log(
+    "     Ward-1 Morning: sni.ward1.morning@imamclinic.com (Password: Sni@W1M)",
+  );
+  console.log(
+    "     Ward-1 Evening: sni.ward1.evening@imamclinic.com (Password: Sni@W1E)",
+  );
+  console.log(
+    "     Ward-1 Night: sni.ward1.night@imamclinic.com (Password: Sni@W1N)",
+  );
+  console.log(
+    "     Ward-2 Morning: sni.ward2.morning@imamclinic.com (Password: Sni@W2M)",
+  );
+  console.log(
+    "     Ward-2 Evening: sni.ward2.evening@imamclinic.com (Password: Sni@W2E)",
+  );
+  console.log(
+    "     Ward-2 Night: sni.ward2.night@imamclinic.com (Password: Sni@W2N)",
+  );
+  console.log(
+    "     Ward-3 Morning: sni.ward3.morning@imamclinic.com (Password: Sni@W3M)",
+  );
+  console.log(
+    "     Ward-3 Evening: sni.ward3.evening@imamclinic.com (Password: Sni@W3E)",
+  );
+  console.log(
+    "     Ward-3 Night: sni.ward3.night@imamclinic.com (Password: Sni@W3N)",
+  );
   console.log("\n📝 Next Steps:");
   console.log("   1. Connect devices via MQTT (devices will be auto-created)");
   console.log("   2. Assign beds/toilets to devices via Beds Dashboard");

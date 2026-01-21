@@ -27,6 +27,10 @@ interface LoginLog {
     name: string;
     email: string;
     role: string;
+    roleRef?: {
+      name: string;
+      code: string;
+    } | null;
   };
 }
 
@@ -158,7 +162,7 @@ const ReportingDashboard: React.FC = () => {
     const dataToExport = filteredLogs.map((log) => ({
       User: log.user.name,
       Email: log.user.email,
-      Role: log.user.role.replace(/_/g, " "),
+      Role: log.user.roleRef?.name || log.user.role.replace(/_/g, " "),
       "Login Time": formatDateTime(log.loginAt),
       "Logout Time": formatDateTime(log.logoutAt),
       "Session Duration": formatDuration(log.sessionDuration),
@@ -188,7 +192,7 @@ const ReportingDashboard: React.FC = () => {
     const data = sortedData.map((log) => [
       log.user.name,
       log.user.email,
-      log.user.role.replace(/_/g, " "),
+      log.user.roleRef?.name || log.user.role.replace(/_/g, " "),
       formatDateTime(log.loginAt),
       formatDateTime(log.logoutAt),
       formatDuration(log.sessionDuration),
@@ -248,14 +252,16 @@ const ReportingDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={handleExportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Export Excel
               </button>
               <button
                 onClick={handleExportPDF}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <FileText className="w-4 h-4" />
                 Export PDF
@@ -459,7 +465,8 @@ const ReportingDashboard: React.FC = () => {
                               : "bg-green-100 text-green-800"
                         }`}
                       >
-                        {log.user.role.replace(/_/g, " ")}
+                        {log.user.roleRef?.name ||
+                          log.user.role.replace(/_/g, " ")}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">

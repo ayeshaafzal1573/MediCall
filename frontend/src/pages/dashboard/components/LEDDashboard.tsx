@@ -5,10 +5,13 @@ import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
 import { websocketService } from "../../../services/websocket";
 import { Shift } from "../../../types";
+import { useShiftTimings } from "../../../hooks/useShiftTimings";
 import type { CallEvent, WebSocketMessage } from "../../../types";
 
 const LEDDashboard: React.FC = () => {
   const { user } = useAuth();
+  const { getCurrentShift, getShiftTimingDisplay: getShiftTiming } =
+    useShiftTimings();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<string>("");
   const [activeCalls, setActiveCalls] = useState<CallEvent[]>([]);
@@ -112,7 +115,7 @@ const LEDDashboard: React.FC = () => {
 
         const response = await apiService.getOverview(filters);
         setResolvedToday(
-          response.stats.totalCallsToday - response.stats.activeCalls
+          response.stats.totalCallsToday - response.stats.activeCalls,
         );
         setCompletionRate(response.stats.completionRate);
       } catch (error) {
@@ -144,7 +147,7 @@ const LEDDashboard: React.FC = () => {
         const calls = response.events.filter(
           (event) =>
             event.eventType === "CALL" &&
-            (event.status === "PENDING" || event.status === "IN_PROGRESS")
+            (event.status === "PENDING" || event.status === "IN_PROGRESS"),
         );
 
         setAllCalls(calls);
@@ -186,7 +189,7 @@ const LEDDashboard: React.FC = () => {
         const calls = response.events.filter(
           (event) =>
             event.eventType === "CALL" &&
-            (event.status === "PENDING" || event.status === "IN_PROGRESS")
+            (event.status === "PENDING" || event.status === "IN_PROGRESS"),
         );
 
         // Update call map
@@ -234,7 +237,7 @@ const LEDDashboard: React.FC = () => {
       const isActive = status === 1;
 
       console.log(
-        `[LED] MQTT Event: device=${deviceId}, unit=${unitNum}, status=${status}, isActive=${isActive}`
+        `[LED] MQTT Event: device=${deviceId}, unit=${unitNum}, status=${status}, isActive=${isActive}`,
       );
 
       // Prepare filters
@@ -284,11 +287,11 @@ const LEDDashboard: React.FC = () => {
           const calls = eventsResponse.events.filter(
             (event) =>
               event.eventType === "CALL" &&
-              (event.status === "PENDING" || event.status === "IN_PROGRESS")
+              (event.status === "PENDING" || event.status === "IN_PROGRESS"),
           );
 
           console.log(
-            `[LED] API response: ${calls.length} active calls for current tab`
+            `[LED] API response: ${calls.length} active calls for current tab`,
           );
 
           // Update call map
@@ -301,7 +304,7 @@ const LEDDashboard: React.FC = () => {
           // Update stats
           setResolvedToday(
             statsResponse.stats.totalCallsToday -
-              statsResponse.stats.activeCalls
+              statsResponse.stats.activeCalls,
           );
           setCompletionRate(statsResponse.stats.completionRate);
 
@@ -309,7 +312,7 @@ const LEDDashboard: React.FC = () => {
           const allCallsList = allEventsResponse.events.filter(
             (event) =>
               event.eventType === "CALL" &&
-              (event.status === "PENDING" || event.status === "IN_PROGRESS")
+              (event.status === "PENDING" || event.status === "IN_PROGRESS"),
           );
           setAllCalls(allCallsList);
         })
@@ -322,8 +325,8 @@ const LEDDashboard: React.FC = () => {
 
     console.log(
       `[LED] WebSocket listener attached, total listeners: ${websocketService.getListenerCount(
-        "MQTT_MESSAGE"
-      )}`
+        "MQTT_MESSAGE",
+      )}`,
     );
 
     return () => {
@@ -331,8 +334,8 @@ const LEDDashboard: React.FC = () => {
       unsubscribe();
       console.log(
         `[LED] WebSocket listener cleaned up, remaining: ${websocketService.getListenerCount(
-          "MQTT_MESSAGE"
-        )}`
+          "MQTT_MESSAGE",
+        )}`,
       );
     };
   }, [activeTab, user]);
@@ -353,40 +356,6 @@ const LEDDashboard: React.FC = () => {
     });
     setActiveCalls(calls);
   }, [callMap, activeTab, user]);
-
-  // Get current shift
-  const getCurrentShift = useCallback((): Shift => {
-    const now = new Date();
-    const hour = now.getHours();
-    const minute = now.getMinutes();
-    const currentMinutes = hour * 60 + minute;
-
-    const morningStart = 8 * 60 + 30; // 08:30
-    const eveningStart = 14 * 60 + 30; // 14:30
-    const nightStart = 20 * 60 + 30; // 20:30
-
-    if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
-      return Shift.MORNING;
-    } else if (currentMinutes >= eveningStart && currentMinutes < nightStart) {
-      return Shift.EVENING;
-    } else {
-      return Shift.NIGHT;
-    }
-  }, []);
-
-  // Get shift timing for display
-  const getShiftTiming = useCallback((shift: Shift): string => {
-    switch (shift) {
-      case "MORNING":
-        return "08:30 AM - 02:30 PM";
-      case "EVENING":
-        return "02:30 PM - 08:30 PM";
-      case "NIGHT":
-        return "08:30 PM - 08:30 AM";
-      default:
-        return "";
-    }
-  }, []);
 
   // Format device display - display room type as received from backend
   const formatDeviceDisplay = useCallback((call: CallEvent) => {
@@ -433,7 +402,7 @@ const LEDDashboard: React.FC = () => {
       const callTime = new Date(call.timestamp);
       return Math.floor((currentTime.getTime() - callTime.getTime()) / 1000);
     },
-    [currentTime]
+    [currentTime],
   );
 
   // Get priority color based on LED Indicator Config thresholds
@@ -446,7 +415,7 @@ const LEDDashboard: React.FC = () => {
       if (duration <= orangeThresholdSeconds) return "bg-orange-500";
       return "bg-red-500";
     },
-    [ledConfig]
+    [ledConfig],
   );
 
   // Get urgency badge color based on LED Indicator Config thresholds (seconds-based)
@@ -460,7 +429,7 @@ const LEDDashboard: React.FC = () => {
         return "bg-orange-100 text-orange-800";
       return "bg-red-100 text-red-800";
     },
-    [ledConfig]
+    [ledConfig],
   );
 
   const currentShift = getCurrentShift();
@@ -471,7 +440,7 @@ const LEDDashboard: React.FC = () => {
     (stationId: string): number => {
       return allCalls.filter((call) => call.stationId === stationId).length;
     },
-    [allCalls]
+    [allCalls],
   );
 
   // Main LED Display Component
@@ -655,7 +624,7 @@ const LEDDashboard: React.FC = () => {
                 // Pad with empty cards to show minimum 15 items
                 Array(Math.max(0, 15 - activeCalls.length))
                   .fill(null)
-                  .map((_, i) => ({ id: `empty-${i}`, isEmpty: true })) as any
+                  .map((_, i) => ({ id: `empty-${i}`, isEmpty: true })) as any,
               )
               .slice(0, 15) // Show exactly 15 cards
               .map((call: any) => {

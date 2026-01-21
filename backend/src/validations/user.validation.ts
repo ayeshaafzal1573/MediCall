@@ -2,9 +2,7 @@ import { z } from "zod";
 
 export const userListSchema = z.object({
   query: z.object({
-    role: z
-      .enum(["ADMIN", "HON", "HN", "SNI"])
-      .optional(),
+    role: z.enum(["ADMIN", "HON", "HN", "SNI"]).optional(),
     stationId: z.string().uuid().optional(),
   }),
 });
@@ -20,12 +18,8 @@ export const userCreateSchema = z.object({
     email: z.string().email("Invalid email format"),
     password: z.string().min(6, "Password must be at least 6 characters"),
     name: z.string().min(1, "Name is required"),
-    role: z.enum([
-      "ADMIN",
-      "HON",
-      "HN",
-      "SNI",
-    ]),
+    role: z.enum(["ADMIN", "HON", "HN", "SNI"]),
+    roleId: z.string().uuid().optional(),
     stationIds: z.array(z.string().uuid()).optional(),
     shift: z.string().optional(),
   }),
@@ -38,9 +32,8 @@ export const userUpdateSchema = z.object({
   body: z.object({
     email: z.string().email("Invalid email format").optional(),
     name: z.string().min(1, "Name is required").optional(),
-    role: z
-      .enum(["ADMIN", "HON", "HN", "SNI"])
-      .optional(),
+    role: z.enum(["ADMIN", "HON", "HN", "SNI"]).optional(),
+    roleId: z.string().uuid().optional(),
     isActive: z.boolean().optional(),
     stationIds: z.array(z.string().uuid()).optional(),
     shift: z.string().optional(),

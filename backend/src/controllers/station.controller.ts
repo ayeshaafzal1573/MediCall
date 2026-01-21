@@ -68,7 +68,7 @@ export class StationController {
     });
 
     if (!station) {
-      return reply.code(404).send({ error: "Station not found" });
+      return reply.code(404).send({ error: "Ward not found" });
     }
 
     // Check access
@@ -128,7 +128,7 @@ export class StationController {
           .send({ error: "Invalid input", details: error.errors });
       }
       if (error.code === "P2025") {
-        return reply.code(404).send({ error: "Station not found" });
+        return reply.code(404).send({ error: "Ward not found" });
       }
       throw error;
     }
@@ -148,7 +148,7 @@ export class StationController {
       return { success: true };
     } catch (error: any) {
       if (error.code === "P2025") {
-        return reply.code(404).send({ error: "Station not found" });
+        return reply.code(404).send({ error: "Ward not found" });
       }
       throw error;
     }
@@ -168,8 +168,8 @@ export class StationController {
             include: {
               floor: true,
             },
-          })
-        )
+          }),
+        ),
       );
 
       return { stations: createdStations, count: createdStations.length };

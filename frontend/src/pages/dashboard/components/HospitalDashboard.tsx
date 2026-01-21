@@ -1,4 +1,10 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  useMemo,
+} from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   Bell,
@@ -6,7 +12,6 @@ import {
   BarChart3,
   Home,
   LogOut,
-  User,
   Bed,
   Building2,
   Users,
@@ -14,6 +19,9 @@ import {
   DoorOpen,
   Layers,
   FileText,
+  ChevronLeft,
+  ChevronRight,
+  Shield,
 } from "lucide-react";
 import OverviewDashboard from "./OverviewDashboard";
 import CallsFrequencyDashboard from "./CallsFrequencyDashboard";
@@ -27,6 +35,7 @@ import ShiftTimingsConfigDashboard from "../../admin/components/ShiftTimingsConf
 import StaffManagementDashboard from "../../admin/components/StaffManagementDashboard";
 import DevicesDashboard from "../../admin/components/DevicesDashboard";
 import ReportingDashboard from "../../admin/components/ReportingDashboard";
+import RolesDashboard from "../../admin/components/StaffRolesDashboard";
 import asaniLogo from "../../../assets/asani-logo.jpg";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { websocketService } from "../../../services/websocket";
@@ -44,6 +53,7 @@ type TabKey =
   | "shift-timings"
   | "staff"
   | "devices"
+  | "roles"
   | "reporting";
 
 interface NavItem {
@@ -72,6 +82,7 @@ const HospitalDashboard: React.FC = () => {
       "floors",
       "shift-timings",
       "staff",
+      "roles",
       "devices",
       "reporting",
     ];
@@ -83,7 +94,6 @@ const HospitalDashboard: React.FC = () => {
   };
 
   const [activeTab, setActiveTab] = useState<TabKey>(getInitialTab());
-  const [wsConnected, setWsConnected] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const { user, logout } = useAuth();
@@ -104,6 +114,7 @@ const HospitalDashboard: React.FC = () => {
       "floors",
       "shift-timings",
       "staff",
+      "roles",
       "devices",
       "reporting",
     ];
@@ -153,11 +164,11 @@ const HospitalDashboard: React.FC = () => {
     websocketService.connect();
 
     const handleConnected = (): void => {
-      setWsConnected(true);
+      // Logic for connection if needed
     };
 
     const handleDisconnected = (): void => {
-      setWsConnected(false);
+      // Logic for disconnection if needed
     };
 
     const handleMessage = (message: WebSocketMessage): void => {
@@ -179,8 +190,6 @@ const HospitalDashboard: React.FC = () => {
       handleDisconnected,
     );
     const unsubscribeMessage = websocketService.on("message", handleMessage);
-
-    setWsConnected(websocketService.isConnected());
 
     return () => {
       unsubscribeConnected();
@@ -204,12 +213,28 @@ const HospitalDashboard: React.FC = () => {
 
   // Admin navigation items
   const adminNavItems: NavItem[] = [
-    { key: "beds", label: "Beds", icon: Bed, adminOnly: true },
-    { key: "rooms", label: "Rooms", icon: DoorOpen, adminOnly: true },
-    { key: "stations", label: "Stations", icon: Building2, adminOnly: true },
-    { key: "floors", label: "Floors", icon: Layers, adminOnly: true },
+    { key: "beds", label: "Beds Management", icon: Bed, adminOnly: true },
+    {
+      key: "rooms",
+      label: "Rooms Management",
+      icon: DoorOpen,
+      adminOnly: true,
+    },
+    {
+      key: "stations",
+      label: "Wards Management",
+      icon: Building2,
+      adminOnly: true,
+    },
+    {
+      key: "floors",
+      label: "Floors Management",
+      icon: Layers,
+      adminOnly: true,
+    },
     { key: "staff", label: "Staff Management", icon: Users, adminOnly: true },
-    { key: "devices", label: "Devices", icon: Cpu, adminOnly: true },
+    { key: "roles", label: "Staff Roles", icon: Shield, adminOnly: true },
+    { key: "devices", label: "Devices Management", icon: Cpu, adminOnly: true },
     {
       key: "reporting",
       label: "Staff Activity Report",
@@ -225,16 +250,42 @@ const HospitalDashboard: React.FC = () => {
   ];
 
   // Combine nav items based on user role
-  const navItems =
-    user?.role === "ADMIN"
-      ? [...regularNavItems, ...adminNavItems] // ADMIN (Super User) sees all dashboards
-      : user?.role === "HON" || user?.role === "HN"
-        ? regularNavItems // HON/HN see all regular dashboards (all wards or assigned ward)
-        : user?.role === "SNI" // SI sees filtered dashboards (assigned ward & shift)
-          ? regularNavItems.filter((item) =>
-              ["overview", "LED", "frequency", "response"].includes(item.key),
-            )
-          : regularNavItems;
+  const isSearchable = (item: NavItem) =>
+    ["overview", "LED", "frequency", "response"].includes(item.key);
+
+  const navItems = useMemo(() => {
+    if (!user) return regularNavItems;
+
+    // Dynamic Role Logic
+    const roleRef = user.roleRef;
+    if (roleRef) {
+      const isAdmin = roleRef.accessLevel >= 100;
+
+      // Filter regular dashboards if restricted by shifts/stations
+      const filteredRegular = regularNavItems.filter((item) => {
+        if (roleRef.canAccessAllStations && roleRef.canAccessAllShifts)
+          return true;
+        return isSearchable(item);
+      });
+
+      if (isAdmin) return [...regularNavItems, ...adminNavItems];
+
+      // High level managers (HON/HN level)
+      if (roleRef.accessLevel >= 60) {
+        return regularNavItems;
+      }
+
+      // SNI level or lower
+      return filteredRegular;
+    }
+
+    // Fallback Legacy Logic
+    if (user.role === "ADMIN") return [...regularNavItems, ...adminNavItems];
+    if (user.role === "HON" || user.role === "HN") return regularNavItems;
+    if (user.role === "SNI") return regularNavItems.filter(isSearchable);
+
+    return regularNavItems;
+  }, [user, regularNavItems, adminNavItems]);
 
   // Sync activeTab with URL location changes
   useEffect(() => {
@@ -296,25 +347,41 @@ const HospitalDashboard: React.FC = () => {
           sidebarCollapsed ? "w-20" : "w-64"
         }`}
       >
-        {/* Logo Section */}
-        <div className="p-4 flex items-center justify-center border-b border-gray-200 min-h-[80px]">
+        {/* Logo Section with Toggle Button */}
+        <div className="p-3 flex items-center justify-between border-b border-gray-200 min-h-[64px]">
           {!sidebarCollapsed ? (
-            <div className="flex items-center justify-center w-full">
-              <img
-                src={asaniLogo}
-                alt="Asani Logo"
-                className="h-12 w-auto object-contain cursor-pointer hover:opacity-80 transition-opacity"
-                onClick={() => window.open("https://asani.io", "_blank")}
-              />
-            </div>
+            <>
+              <div className="flex items-center justify-center flex-1">
+                <img
+                  src={asaniLogo}
+                  alt="Asani Logo"
+                  className="h-9 w-auto object-contain cursor-pointer hover:opacity-80 transition-opacity"
+                  onClick={() => window.open("https://asani.io", "_blank")}
+                />
+              </div>
+              <button
+                onClick={toggleSidebar}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
+                title="Collapse Sidebar (Ctrl+B)"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            </>
           ) : (
-            <div className="w-full flex items-center justify-center">
+            <div className="w-full flex flex-col items-center gap-2">
               <img
                 src="/favicon.ico"
                 alt="NCS"
-                className="h-10 w-10 object-contain cursor-pointer hover:opacity-80 transition-opacity"
+                className="h-7 w-7 object-contain cursor-pointer hover:opacity-80 transition-opacity"
                 onClick={() => window.open("https://asani.io", "_blank")}
               />
+              <button
+                onClick={toggleSidebar}
+                className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
+                title="Expand Sidebar (Ctrl+B)"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
             </div>
           )}
         </div>
@@ -428,6 +495,7 @@ const HospitalDashboard: React.FC = () => {
         {activeTab === "floors" && <FloorsDashboard />}
         {activeTab === "shift-timings" && <ShiftTimingsConfigDashboard />}
         {activeTab === "staff" && <StaffManagementDashboard />}
+        {activeTab === "roles" && <RolesDashboard />}
         {activeTab === "devices" && <DevicesDashboard />}
         {activeTab === "reporting" && <ReportingDashboard />}
       </main>

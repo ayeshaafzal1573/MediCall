@@ -102,7 +102,7 @@ const BedsDashboard: React.FC = () => {
 
   const showToastNotification = (
     message: string,
-    type: "success" | "error" = "success"
+    type: "success" | "error" = "success",
   ) => {
     setToastMessage(message);
     setToastType(type);
@@ -152,7 +152,7 @@ const BedsDashboard: React.FC = () => {
   const handleCreateBed = async () => {
     try {
       if (!selectedStationId) {
-        showError("Please select a station");
+        showError("Please select a ward");
         return;
       }
       if (!selectedRoomId) {
@@ -172,11 +172,11 @@ const BedsDashboard: React.FC = () => {
       const existingBed = beds.find(
         (bed) =>
           bed.deviceId === formData.deviceId &&
-          bed.portNumber === formData.portNumber
+          bed.portNumber === formData.portNumber,
       );
       if (existingBed) {
         showError(
-          `Port ${formData.portNumber} is already assigned to this device (${existingBed.portId})`
+          `Port ${formData.portNumber} is already assigned to this device (${existingBed.portId})`,
         );
         return;
       }
@@ -215,7 +215,7 @@ const BedsDashboard: React.FC = () => {
             roomId: selectedRoomId,
           });
           console.log(
-            `Device ${selectedDevice.deviceId} assigned to room ${selectedRoomId}`
+            `Device ${selectedDevice.deviceId} assigned to room ${selectedRoomId}`,
           );
         } catch (err) {
           console.error("Error assigning device to room:", err);
@@ -233,13 +233,13 @@ const BedsDashboard: React.FC = () => {
             },
           });
           console.log(
-            `MQTT command sent: Configure port ${formData.portNumber} as ${formData.portType} (${portTypeValue})`
+            `MQTT command sent: Configure port ${formData.portNumber} as ${formData.portType} (${portTypeValue})`,
           );
         } catch (err) {
           console.error("Error sending MQTT location type command:", err);
           // Don't fail the bed creation if MQTT command fails
           showError(
-            "Bed created but MQTT command failed. Please use Device Control Panel to configure port type."
+            "Bed created but MQTT command failed. Please use Device Control Panel to configure port type.",
           );
         }
       }
@@ -260,7 +260,7 @@ const BedsDashboard: React.FC = () => {
     if (!selectedBed) return;
     try {
       if (!selectedStationId) {
-        showError("Please select a station");
+        showError("Please select a ward");
         return;
       }
       if (!selectedRoomId) {
@@ -281,11 +281,11 @@ const BedsDashboard: React.FC = () => {
         (bed) =>
           bed.id !== selectedBed.id &&
           bed.deviceId === formData.deviceId &&
-          bed.portNumber === formData.portNumber
+          bed.portNumber === formData.portNumber,
       );
       if (existingBed) {
         showError(
-          `Port ${formData.portNumber} is already assigned to this device (${existingBed.portId})`
+          `Port ${formData.portNumber} is already assigned to this device (${existingBed.portId})`,
         );
         return;
       }
@@ -303,7 +303,7 @@ const BedsDashboard: React.FC = () => {
             roomId: selectedRoomId,
           });
           console.log(
-            `Device ${selectedDevice.deviceId} assigned to room ${selectedRoomId}`
+            `Device ${selectedDevice.deviceId} assigned to room ${selectedRoomId}`,
           );
         } catch (err) {
           console.error("Error assigning device to room:", err);
@@ -321,13 +321,13 @@ const BedsDashboard: React.FC = () => {
             },
           });
           console.log(
-            `MQTT command sent: Configure port ${formData.portNumber} as ${formData.portType} (${portTypeValue})`
+            `MQTT command sent: Configure port ${formData.portNumber} as ${formData.portType} (${portTypeValue})`,
           );
         } catch (err) {
           console.error("Error sending MQTT location type command:", err);
           // Don't fail the bed update if MQTT command fails
           showError(
-            "Bed updated but MQTT command failed. Please use Device Control Panel to configure port type."
+            "Bed updated but MQTT command failed. Please use Device Control Panel to configure port type.",
           );
         }
       }
@@ -428,7 +428,7 @@ const BedsDashboard: React.FC = () => {
           }
 
           const foundRoom = rooms.find(
-            (r) => r.roomNumber?.toString() === roomNumber
+            (r) => r.roomNumber?.toString() === roomNumber,
           );
 
           return {
@@ -450,7 +450,7 @@ const BedsDashboard: React.FC = () => {
         await apiService.bulkCreateBeds(bedsToImport);
         showToastNotification(
           `Successfully imported ${bedsToImport.length} bed(s)`,
-          "success"
+          "success",
         );
         fetchBeds();
       } catch (error: any) {
@@ -458,7 +458,7 @@ const BedsDashboard: React.FC = () => {
         showToastNotification(
           error.message ||
             "Failed to import Excel file. Please check the format.",
-          "error"
+          "error",
         );
       }
     };
@@ -474,7 +474,7 @@ const BedsDashboard: React.FC = () => {
       "Display Name": bed.displayName || "-",
       "Device ID": bed.device?.deviceId || "N/A",
       Room: bed.room?.roomNumber || bed.device?.room?.roomNumber || "N/A",
-      Station: bed.room?.station?.name || bed.device?.room?.station?.name || "",
+      Ward: bed.room?.station?.name || bed.device?.room?.station?.name || "",
     }));
 
     const worksheet = XLSX.utils.json_to_sheet(dataToExport);
@@ -482,7 +482,7 @@ const BedsDashboard: React.FC = () => {
     XLSX.utils.book_append_sheet(workbook, worksheet, "Beds");
     XLSX.writeFile(
       workbook,
-      `beds_${new Date().toISOString().split("T")[0]}.xlsx`
+      `beds_${new Date().toISOString().split("T")[0]}.xlsx`,
     );
   };
 
@@ -493,7 +493,7 @@ const BedsDashboard: React.FC = () => {
       "Type",
       "Display Name",
       "Device ID",
-      "Room/Station",
+      "Room/Ward",
     ];
     const data = sortedData.map((bed) => [
       bed.portId,
@@ -512,7 +512,7 @@ const BedsDashboard: React.FC = () => {
       "Bed and Toilet Port Assignments",
       headers,
       data,
-      "Beds"
+      "Beds",
     );
   };
 
@@ -524,7 +524,7 @@ const BedsDashboard: React.FC = () => {
       bed.device?.deviceId.toLowerCase().includes(searchQuery.toLowerCase()) ||
       bed.device?.room?.roomNumber
         .toLowerCase()
-        .includes(searchQuery.toLowerCase())
+        .includes(searchQuery.toLowerCase()),
   );
 
   // Add sorting support
@@ -560,28 +560,32 @@ const BedsDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={() => setShowCreateModal(true)}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Add New Bed
               </button>
               <button
                 onClick={handleExportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Export Excel
               </button>
               <button
                 onClick={handleExportPDF}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Export PDF
               </button>
               <button
                 onClick={handleImportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 Import Excel
@@ -623,7 +627,7 @@ const BedsDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("portId")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "portId"
+                      "portId",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
@@ -638,7 +642,7 @@ const BedsDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("portNumber")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "portNumber"
+                      "portNumber",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
@@ -653,7 +657,7 @@ const BedsDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("portType")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "portType"
+                      "portType",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
@@ -668,7 +672,7 @@ const BedsDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("displayName")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "displayName"
+                      "displayName",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
@@ -683,7 +687,7 @@ const BedsDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("deviceIdValue")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "deviceIdValue"
+                      "deviceIdValue",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
@@ -698,11 +702,11 @@ const BedsDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("roomStation")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "roomStation"
+                      "roomStation",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
-                      Room/Station
+                      Room/Ward
                       {getSortIcon("roomStation") && (
                         <span className="text-gray-400">
                           {getSortIcon("roomStation")}
@@ -806,7 +810,7 @@ const BedsDashboard: React.FC = () => {
 
       {/* Create Bed Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             {/* Header with close button */}
             <div className="flex justify-between items-center mb-4">
@@ -912,10 +916,10 @@ const BedsDashboard: React.FC = () => {
                 >
                   {[1, 2, 3, 4, 5, 6].map((portNum) => {
                     const selectedDevice = devices.find(
-                      (d) => d.id === formData.deviceId
+                      (d) => d.id === formData.deviceId,
                     );
                     const isPortAssigned = selectedDevice?.ports?.some(
-                      (p: any) => p.portNumber === portNum
+                      (p: any) => p.portNumber === portNum,
                     );
                     return (
                       <option key={portNum} value={portNum}>
@@ -976,7 +980,8 @@ const BedsDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleCreateBed}
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer text-sm"
+                  style={{ backgroundColor: "#4F90C0" }}
+                  className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
                   Add Bed
                 </button>
@@ -988,7 +993,7 @@ const BedsDashboard: React.FC = () => {
 
       {/* Edit Bed Modal */}
       {showEditModal && selectedBed && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             {/* Header with close button */}
             <div className="flex justify-between items-center mb-4">
@@ -1061,7 +1066,7 @@ const BedsDashboard: React.FC = () => {
                     .filter(
                       (device) =>
                         device.roomId === selectedRoomId ||
-                        device.roomId === null
+                        device.roomId === null,
                     )
                     .map((device) => {
                       const activePorts =
@@ -1103,11 +1108,11 @@ const BedsDashboard: React.FC = () => {
                 >
                   {[1, 2, 3, 4, 5, 6].map((portNum) => {
                     const selectedDevice = devices.find(
-                      (d) => d.id === formData.deviceId
+                      (d) => d.id === formData.deviceId,
                     );
                     const isPortAssigned = selectedDevice?.ports?.some(
                       (p: any) =>
-                        p.portNumber === portNum && p.id !== selectedBed?.id
+                        p.portNumber === portNum && p.id !== selectedBed?.id,
                     );
                     return (
                       <option key={portNum} value={portNum}>
@@ -1165,7 +1170,8 @@ const BedsDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleUpdateBed}
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer text-sm"
+                  style={{ backgroundColor: "#4F90C0" }}
+                  className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
                   Update Bed
                 </button>
@@ -1177,7 +1183,7 @@ const BedsDashboard: React.FC = () => {
 
       {/* Delete Confirmation Modal */}
       {showDeleteModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <h3 className="text-xl font-semibold mb-4 text-gray-900">
               Delete Bed?
@@ -1189,7 +1195,8 @@ const BedsDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={confirmDelete}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Yes
               </button>
@@ -1198,7 +1205,8 @@ const BedsDashboard: React.FC = () => {
                   setShowDeleteModal(false);
                   setBedToDelete(null);
                 }}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 No
               </button>
@@ -1209,14 +1217,15 @@ const BedsDashboard: React.FC = () => {
 
       {/* Error Modal */}
       {showErrorModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <h3 className="text-xl font-semibold mb-4 text-gray-900">Error</h3>
             <p className="text-gray-600 mb-6">{errorMessage}</p>
             <div className="flex justify-end">
               <button
                 onClick={() => setShowErrorModal(false)}
-                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 OK
               </button>

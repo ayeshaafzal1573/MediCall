@@ -72,7 +72,7 @@ const StationsDashboard: React.FC = () => {
 
   const showToastNotification = (
     message: string,
-    type: "success" | "error" = "success"
+    type: "success" | "error" = "success",
   ) => {
     setToastMessage(message);
     setToastType(type);
@@ -194,7 +194,7 @@ const StationsDashboard: React.FC = () => {
         const stationsToImport = jsonData.map((row: any) => {
           const floorNumber = (row.FloorNumber || row.floorNumber)?.toString();
           const foundFloor = floors.find(
-            (f) => f.floorNumber.toString() === floorNumber
+            (f) => f.floorNumber.toString() === floorNumber,
           );
 
           return {
@@ -213,8 +213,8 @@ const StationsDashboard: React.FC = () => {
 
         await apiService.bulkCreateStations(stationsToImport);
         showToastNotification(
-          `Successfully imported ${stationsToImport.length} station(s)`,
-          "success"
+          `Successfully imported ${stationsToImport.length} ward(s)`,
+          "success",
         );
         fetchStations();
       } catch (error: any) {
@@ -222,7 +222,7 @@ const StationsDashboard: React.FC = () => {
         showToastNotification(
           error.message ||
             "Failed to import Excel file. Please check the format.",
-          "error"
+          "error",
         );
       }
     };
@@ -232,7 +232,7 @@ const StationsDashboard: React.FC = () => {
   const handleExportExcel = () => {
     // Export only displayed columns - no IDs or hidden data
     const dataToExport = sortedData.map((station) => ({
-      "Station Name": station.name,
+      "Ward Name": station.name,
       "Screen Name": station.screenName || "-",
       Floor: station.floor?.name
         ? `${station.floor.name} (Floor ${station.floor.floorNumber || ""})`
@@ -242,15 +242,15 @@ const StationsDashboard: React.FC = () => {
 
     const worksheet = XLSX.utils.json_to_sheet(dataToExport);
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Stations");
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Wards");
     XLSX.writeFile(
       workbook,
-      `stations_${new Date().toISOString().split("T")[0]}.xlsx`
+      `wards_${new Date().toISOString().split("T")[0]}.xlsx`,
     );
   };
 
   const handleExportPDF = () => {
-    const headers = ["Station Name", "Screen Name", "Floor", "Rooms"];
+    const headers = ["Ward Name", "Screen Name", "Floor", "Rooms"];
     const data = sortedData.map((station) => [
       station.name,
       station.screenName || "-",
@@ -260,11 +260,11 @@ const StationsDashboard: React.FC = () => {
       (station._count?.rooms || 0).toString(),
     ]);
     exportTableToPDF(
-      "Stations Management",
-      "Nursing Stations List",
+      "Wards Management",
+      "Nursing Wards List",
       headers,
       data,
-      "Stations"
+      "Wards",
     );
   };
 
@@ -272,7 +272,7 @@ const StationsDashboard: React.FC = () => {
     (station) =>
       station.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       station.screenName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      station.floor?.name.toLowerCase().includes(searchQuery.toLowerCase())
+      station.floor?.name.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   // Add sorting support
@@ -280,14 +280,17 @@ const StationsDashboard: React.FC = () => {
     floorName: string;
     roomCount: number;
   };
-  
-  const sortableStations: SortableStation[] = filteredStations.map(station => ({
-    ...station,
-    floorName: station.floor?.name || '',
-    roomCount: station._count?.rooms || 0,
-  }));
 
-  const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } = useTableSort<SortableStation>(sortableStations);
+  const sortableStations: SortableStation[] = filteredStations.map(
+    (station) => ({
+      ...station,
+      floorName: station.floor?.name || "",
+      roomCount: station._count?.rooms || 0,
+    }),
+  );
+
+  const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } =
+    useTableSort<SortableStation>(sortableStations);
 
   return (
     <div className="space-y-6">
@@ -296,37 +299,41 @@ const StationsDashboard: React.FC = () => {
           <div className="flex justify-between items-start mb-6">
             <div>
               <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                Stations Management
+                Wards Management
               </h2>
               <p className="text-sm text-gray-600">
-                Manage nursing stations and their floor assignments
+                Manage nursing wards and their floor assignments
               </p>
             </div>
             <div className="flex gap-3">
               <button
                 onClick={() => setShowCreateModal(true)}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                Add New Station
+                Add New Ward
               </button>
               <button
                 onClick={handleExportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Export Excel
               </button>
               <button
                 onClick={handleExportPDF}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Export PDF
               </button>
               <button
                 onClick={handleImportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 Import Excel
@@ -347,7 +354,7 @@ const StationsDashboard: React.FC = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
             <input
               type="text"
-              placeholder="Search stations by name, screen name, or floor..."
+              placeholder="Search wards by name, screen name, or floor..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent"
@@ -358,47 +365,63 @@ const StationsDashboard: React.FC = () => {
         {loading ? (
           <div className="p-12 text-center">
             <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-            <p className="text-gray-600">Loading stations...</p>
+            <p className="text-gray-600">Loading wards...</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
-                  <th 
-                    onClick={() => handleSort('name')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('name')}`}
+                  <th
+                    onClick={() => handleSort("name")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("name")}`}
                   >
                     <div className="flex items-center gap-1">
-                      Station Name
-                      {getSortIcon('name') && <span className="text-gray-400">{getSortIcon('name')}</span>}
+                      Ward Name
+                      {getSortIcon("name") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("name")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('screenName')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('screenName')}`}
+                  <th
+                    onClick={() => handleSort("screenName")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("screenName")}`}
                   >
                     <div className="flex items-center gap-1">
                       Screen Name
-                      {getSortIcon('screenName') && <span className="text-gray-400">{getSortIcon('screenName')}</span>}
+                      {getSortIcon("screenName") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("screenName")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('floorName')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('floorName')}`}
+                  <th
+                    onClick={() => handleSort("floorName")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("floorName")}`}
                   >
                     <div className="flex items-center gap-1">
                       Floor
-                      {getSortIcon('floorName') && <span className="text-gray-400">{getSortIcon('floorName')}</span>}
+                      {getSortIcon("floorName") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("floorName")}
+                        </span>
+                      )}
                     </div>
                   </th>
-                  <th 
-                    onClick={() => handleSort('roomCount')}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass('roomCount')}`}
+                  <th
+                    onClick={() => handleSort("roomCount")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("roomCount")}`}
                   >
                     <div className="flex items-center gap-1">
                       Rooms
-                      {getSortIcon('roomCount') && <span className="text-gray-400">{getSortIcon('roomCount')}</span>}
+                      {getSortIcon("roomCount") && (
+                        <span className="text-gray-400">
+                          {getSortIcon("roomCount")}
+                        </span>
+                      )}
                     </div>
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -458,7 +481,7 @@ const StationsDashboard: React.FC = () => {
 
             {sortedData.length === 0 && (
               <div className="p-12 text-center text-gray-500">
-                No stations found matching your search.
+                No wards found matching your search.
               </div>
             )}
           </div>
@@ -467,10 +490,10 @@ const StationsDashboard: React.FC = () => {
 
       {/* Create Station Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold">Add New Station</h3>
+              <h3 className="text-lg font-semibold">Add New Ward</h3>
               <button
                 onClick={() => {
                   setShowCreateModal(false);
@@ -485,7 +508,7 @@ const StationsDashboard: React.FC = () => {
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Station Name *
+                  Ward Name *
                 </label>
                 <input
                   type="text"
@@ -556,9 +579,10 @@ const StationsDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleCreateStation}
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer text-sm"
+                  style={{ backgroundColor: "#4F90C0" }}
+                  className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
-                  Add Station
+                  Add Ward
                 </button>
               </div>
             </div>
@@ -568,10 +592,10 @@ const StationsDashboard: React.FC = () => {
 
       {/* Edit Station Modal */}
       {showEditModal && selectedStation && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold">Edit Station</h3>
+              <h3 className="text-lg font-semibold">Edit Ward</h3>
               <button
                 onClick={() => {
                   setShowEditModal(false);
@@ -587,7 +611,7 @@ const StationsDashboard: React.FC = () => {
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Station Name *
+                  Ward Name *
                 </label>
                 <input
                   type="text"
@@ -656,9 +680,10 @@ const StationsDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleUpdateStation}
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer text-sm"
+                  style={{ backgroundColor: "#4F90C0" }}
+                  className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
-                  Update Station
+                  Update Ward
                 </button>
               </div>
             </div>
@@ -668,19 +693,20 @@ const StationsDashboard: React.FC = () => {
 
       {/* Delete Confirmation Modal */}
       {showDeleteModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <h3 className="text-xl font-semibold mb-4 text-gray-900">
-              Delete Station?
+              Delete Ward?
             </h3>
             <p className="text-gray-600 mb-6">
-              Are you sure you want to delete this station? This action cannot
-              be undone.
+              Are you sure you want to delete this ward? This action cannot be
+              undone.
             </p>
             <div className="flex gap-3">
               <button
                 onClick={confirmDelete}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Yes
               </button>
@@ -689,7 +715,8 @@ const StationsDashboard: React.FC = () => {
                   setShowDeleteModal(false);
                   setStationToDelete(null);
                 }}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 No
               </button>
@@ -700,14 +727,15 @@ const StationsDashboard: React.FC = () => {
 
       {/* Error Modal */}
       {showErrorModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <h3 className="text-xl font-semibold mb-4 text-gray-900">Error</h3>
             <p className="text-gray-600 mb-6">{errorMessage}</p>
             <div className="flex justify-end">
               <button
                 onClick={() => setShowErrorModal(false)}
-                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 OK
               </button>

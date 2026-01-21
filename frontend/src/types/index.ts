@@ -6,11 +6,28 @@ export enum UserRole {
   SNI = "SNI", // Shift Incharge - Only assigned ward & shift
 }
 
+export interface Role {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+  accessLevel: number;
+  canAccessAllStations: boolean;
+  canAccessAllShifts: boolean;
+  isSystemRole: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface User {
   id: string;
   email: string;
   name: string;
-  role: UserRole;
+  role: UserRole; // Legacy enum support
+  roleId?: string; // NEW: Dynamic role reference
+  roleRef?: Role; // NEW: Role details
+  shift?: string;
   isActive: boolean;
   stationAssignments?: UserStationAssignment[];
 }

@@ -217,7 +217,8 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
             <button
               onClick={handleUpdateShiftTimings}
               disabled={saving}
-              className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{ backgroundColor: "#4F90C0" }}
+              className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Save className="w-4 h-4" />
               {saving ? "Saving..." : "Save Changes"}
@@ -383,7 +384,8 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                   });
                   setShowLEDConfigModal(true);
                 }}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <UserPlus className="w-4 h-4" />
                 Add Configuration
@@ -488,7 +490,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
 
       {/* LED Indicator Config Modal */}
       {showLEDConfigModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold text-gray-900">
@@ -672,7 +674,8 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                       ? handleUpdateLEDConfig
                       : handleCreateLEDConfig
                   }
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
+                  style={{ backgroundColor: "#4F90C0" }}
+                  className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
                 >
                   {editingLEDConfig ? "Update" : "Add Config"}
                 </button>
@@ -684,7 +687,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
 
       {/* LED Config Delete Confirmation Modal */}
       {showLEDDeleteModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold text-gray-900">
@@ -708,7 +711,8 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={handleDeleteLEDConfig}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Yes, Delete
               </button>
@@ -717,7 +721,8 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                   setShowLEDDeleteModal(false);
                   setLedConfigToDelete(null);
                 }}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Cancel
               </button>

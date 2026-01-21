@@ -66,7 +66,7 @@ const FloorsDashboard: React.FC = () => {
 
   const showToastNotification = (
     message: string,
-    type: "success" | "error" = "success"
+    type: "success" | "error" = "success",
   ) => {
     setToastMessage(message);
     setToastType(type);
@@ -169,7 +169,7 @@ const FloorsDashboard: React.FC = () => {
     XLSX.utils.book_append_sheet(workbook, worksheet, "Floors");
     XLSX.writeFile(
       workbook,
-      `floors_${new Date().toISOString().split("T")[0]}.xlsx`
+      `floors_${new Date().toISOString().split("T")[0]}.xlsx`,
     );
   };
 
@@ -185,7 +185,7 @@ const FloorsDashboard: React.FC = () => {
       "Hospital Floors List",
       headers,
       data,
-      "Floors"
+      "Floors",
     );
   };
 
@@ -193,7 +193,7 @@ const FloorsDashboard: React.FC = () => {
     (floor) =>
       (floor.name &&
         floor.name.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      floor.floorNumber.toString().includes(searchQuery)
+      floor.floorNumber.toString().includes(searchQuery),
   );
 
   // Add sorting support
@@ -208,7 +208,6 @@ const FloorsDashboard: React.FC = () => {
 
   const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } =
     useTableSort<SortableFloor>(sortableFloors);
-
 
   const handleImportExcel = () => {
     const input = document.createElement("input");
@@ -243,17 +242,17 @@ const FloorsDashboard: React.FC = () => {
         if (result.created === 0) {
           showToastNotification(
             `Import failed. ${result.failed} floor(s) could not be created.`,
-            "error"
+            "error",
           );
         } else if (result.failed > 0) {
           showToastNotification(
             `Partial import: ${result.created} created, ${result.failed} failed`,
-            "error"
+            "error",
           );
         } else {
           showToastNotification(
             `Successfully imported ${result.created} floor(s)`,
-            "success"
+            "success",
           );
         }
         fetchFloors();
@@ -262,7 +261,7 @@ const FloorsDashboard: React.FC = () => {
         showToastNotification(
           error.message ||
             "Failed to import Excel file. Please check the format.",
-          "error"
+          "error",
         );
       }
     };
@@ -285,28 +284,32 @@ const FloorsDashboard: React.FC = () => {
           <div className="flex gap-3">
             <button
               onClick={() => setShowCreateModal(true)}
-              className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+              style={{ backgroundColor: "#4F90C0" }}
+              className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Add New Floor
             </button>
             <button
               onClick={handleExportExcel}
-              className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+              style={{ backgroundColor: "#4F90C0" }}
+              className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
             >
               <Download className="w-4 h-4" />
               Export Excel
             </button>
             <button
               onClick={handleExportPDF}
-              className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+              style={{ backgroundColor: "#4F90C0" }}
+              className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
             >
               <Download className="w-4 h-4" />
               Export PDF
             </button>
             <button
               onClick={handleImportExcel}
-              className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+              style={{ backgroundColor: "#4F90C0" }}
+              className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
             >
               <Upload className="w-4 h-4" />
               Import Excel
@@ -349,7 +352,7 @@ const FloorsDashboard: React.FC = () => {
                 <th
                   onClick={() => handleSort("floorNumber")}
                   className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                    "floorNumber"
+                    "floorNumber",
                   )}`}
                 >
                   <div className="flex items-center gap-1">
@@ -364,7 +367,7 @@ const FloorsDashboard: React.FC = () => {
                 <th
                   onClick={() => handleSort("name")}
                   className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                    "name"
+                    "name",
                   )}`}
                 >
                   <div className="flex items-center gap-1">
@@ -379,7 +382,7 @@ const FloorsDashboard: React.FC = () => {
                 <th
                   onClick={() => handleSort("stationCount")}
                   className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                    "stationCount"
+                    "stationCount",
                   )}`}
                 >
                   <div className="flex items-center gap-1">
@@ -447,7 +450,7 @@ const FloorsDashboard: React.FC = () => {
 
       {/* Create Floor Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">Add New Floor</h3>
@@ -494,23 +497,6 @@ const FloorsDashboard: React.FC = () => {
                   placeholder="e.g., First Floor, Ground Floor"
                 />
               </div>
-              <div className="flex items-center">
-                <input
-                  type="checkbox"
-                  id="isActive"
-                  checked={formData.isActive}
-                  onChange={(e) =>
-                    setFormData({ ...formData, isActive: e.target.checked })
-                  }
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
-                <label
-                  htmlFor="isActive"
-                  className="ml-2 text-sm text-gray-700"
-                >
-                  Active
-                </label>
-              </div>
             </div>
             <div className="flex justify-end gap-3 mt-6">
               <button
@@ -524,7 +510,8 @@ const FloorsDashboard: React.FC = () => {
               </button>
               <button
                 onClick={handleCreateFloor}
-                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer text-sm"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
               >
                 Add Floor
               </button>
@@ -535,7 +522,7 @@ const FloorsDashboard: React.FC = () => {
 
       {/* Edit Floor Modal */}
       {showEditModal && selectedFloor && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">Edit Floor</h3>
@@ -581,23 +568,6 @@ const FloorsDashboard: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
                 />
               </div>
-              <div className="flex items-center">
-                <input
-                  type="checkbox"
-                  id="isActiveEdit"
-                  checked={formData.isActive}
-                  onChange={(e) =>
-                    setFormData({ ...formData, isActive: e.target.checked })
-                  }
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
-                <label
-                  htmlFor="isActiveEdit"
-                  className="ml-2 text-sm text-gray-700"
-                >
-                  Active
-                </label>
-              </div>
             </div>
             <div className="flex justify-end gap-3 mt-6">
               <button
@@ -612,7 +582,8 @@ const FloorsDashboard: React.FC = () => {
               </button>
               <button
                 onClick={handleUpdateFloor}
-                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer text-sm"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
               >
                 Update Floor
               </button>
@@ -623,7 +594,7 @@ const FloorsDashboard: React.FC = () => {
 
       {/* Delete Confirmation Modal */}
       {showDeleteModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold text-gray-900">
@@ -647,7 +618,8 @@ const FloorsDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={confirmDelete}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Yes
               </button>
@@ -656,7 +628,8 @@ const FloorsDashboard: React.FC = () => {
                   setShowDeleteModal(false);
                   setFloorToDelete(null);
                 }}
-                className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 No
               </button>
@@ -667,7 +640,7 @@ const FloorsDashboard: React.FC = () => {
 
       {/* Error Modal */}
       {showErrorModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold text-gray-900">Error</h3>
@@ -683,7 +656,8 @@ const FloorsDashboard: React.FC = () => {
             <div className="flex justify-end">
               <button
                 onClick={() => setShowErrorModal(false)}
-                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 OK
               </button>
@@ -691,7 +665,6 @@ const FloorsDashboard: React.FC = () => {
           </div>
         </div>
       )}
-
 
       {/* Toast Notification */}
       <Toast

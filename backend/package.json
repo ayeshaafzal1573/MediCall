@@ -2,14 +2,14 @@
   "name": "ncs-backend",
   "version": "1.0.0",
   "description": "Nurse Calling System Backend - Fastify + TypeScript + MQTT + WebSocket",
-  "main": "dist/server.js",
+  "main": "dist/src/server.js",
   "engines": {
     "node": ">=18.0.0 <23.0.0"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "node dist/server.js",
+    "start": "node dist/src/server.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",

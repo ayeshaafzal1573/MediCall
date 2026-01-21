@@ -95,7 +95,7 @@ const DevicesDashboard: React.FC = () => {
 
   const showToastNotification = (
     message: string,
-    type: "success" | "error" = "success"
+    type: "success" | "error" = "success",
   ) => {
     setToastMessage(message);
     setToastType(type);
@@ -128,7 +128,7 @@ const DevicesDashboard: React.FC = () => {
               console.warn(
                 `Room number "${roomNumber}" not found for device "${
                   row.DeviceId || row.deviceId
-                }". Device will be imported without a room.`
+                }". Device will be imported without a room.`,
               );
             }
           }
@@ -153,17 +153,17 @@ const DevicesDashboard: React.FC = () => {
         if (result.created === 0) {
           showToastNotification(
             `Import failed. ${result.failed} device(s) could not be created.`,
-            "error"
+            "error",
           );
         } else if (result.failed > 0) {
           showToastNotification(
             `Partial import: ${result.created} created, ${result.failed} failed`,
-            "error"
+            "error",
           );
         } else {
           showToastNotification(
             `Successfully imported ${result.created} device(s)`,
-            "success"
+            "success",
           );
         }
         fetchDevices();
@@ -172,7 +172,7 @@ const DevicesDashboard: React.FC = () => {
         showToastNotification(
           error.message ||
             "Failed to import Excel file. Please check the format.",
-          "error"
+          "error",
         );
       }
     };
@@ -232,7 +232,7 @@ const DevicesDashboard: React.FC = () => {
       // Show toast notification
       showToastNotification(
         "Room assigned successfully! Port IDs have been updated.",
-        "success"
+        "success",
       );
     } catch (error: any) {
       console.error("Error assigning room:", error);
@@ -247,7 +247,7 @@ const DevicesDashboard: React.FC = () => {
       device.deviceId.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (device.room?.roomNumber || "")
         .toLowerCase()
-        .includes(searchQuery.toLowerCase())
+        .includes(searchQuery.toLowerCase()),
   );
 
   const getConnectionStatusColor = (status: string) => {
@@ -301,7 +301,7 @@ const DevicesDashboard: React.FC = () => {
     XLSX.utils.book_append_sheet(workbook, worksheet, "Devices");
     XLSX.writeFile(
       workbook,
-      `devices_${new Date().toISOString().split("T")[0]}.xlsx`
+      `devices_${new Date().toISOString().split("T")[0]}.xlsx`,
     );
   };
 
@@ -329,7 +329,7 @@ const DevicesDashboard: React.FC = () => {
       "Nurse Calling Devices",
       headers,
       data,
-      "Devices"
+      "Devices",
     );
   };
 
@@ -352,28 +352,32 @@ const DevicesDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={() => setShowCreateModal(true)}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Add New Device
               </button>
               <button
                 onClick={handleExportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Export Excel
               </button>
               <button
                 onClick={handleExportPDF}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Export PDF
               </button>
               <button
                 onClick={handleImportExcel}
-                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-[#EB9606] hover:text-black transition-colors flex items-center gap-2 cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 Import Excel
@@ -420,7 +424,7 @@ const DevicesDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("deviceId")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "deviceId"
+                      "deviceId",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
@@ -435,7 +439,7 @@ const DevicesDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("roomNumber")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "roomNumber"
+                      "roomNumber",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
@@ -450,7 +454,7 @@ const DevicesDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("connectionStatus")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "connectionStatus"
+                      "connectionStatus",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
@@ -465,7 +469,7 @@ const DevicesDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("ipAddress")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "ipAddress"
+                      "ipAddress",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
@@ -480,7 +484,7 @@ const DevicesDashboard: React.FC = () => {
                   <th
                     onClick={() => handleSort("activePortsCount")}
                     className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                      "activePortsCount"
+                      "activePortsCount",
                     )}`}
                   >
                     <div className="flex items-center gap-1">
@@ -512,7 +516,7 @@ const DevicesDashboard: React.FC = () => {
                             (port: any) =>
                               port.roomId &&
                               device.roomId &&
-                              port.roomId !== device.roomId
+                              port.roomId !== device.roomId,
                           ) && (
                             <span
                               className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 cursor-help"
@@ -540,7 +544,7 @@ const DevicesDashboard: React.FC = () => {
                         )}
                         <span
                           className={`px-2 py-1 text-xs font-medium rounded-full ${getConnectionStatusColor(
-                            device.connectionStatus
+                            device.connectionStatus,
                           )}`}
                         >
                           {device.connectionStatus}
@@ -589,7 +593,7 @@ const DevicesDashboard: React.FC = () => {
 
       {/* Device Control Panel Modal */}
       {showControlPanel && selectedDevice && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg w-full max-w-4xl max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center">
               <h3 className="text-lg font-semibold text-gray-900">
@@ -615,7 +619,7 @@ const DevicesDashboard: React.FC = () => {
 
       {/* Create Device Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold text-gray-900">
@@ -735,7 +739,8 @@ const DevicesDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleCreateDevice}
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer text-sm"
+                  style={{ backgroundColor: "#4F90C0" }}
+                  className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
                   Add Device
                 </button>
@@ -747,7 +752,7 @@ const DevicesDashboard: React.FC = () => {
 
       {/* Assign Room Modal */}
       {showAssignRoomModal && selectedDevice && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold text-gray-900">
@@ -804,7 +809,8 @@ const DevicesDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleAssignRoom}
-                  className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer text-sm"
+                  style={{ backgroundColor: "#4F90C0" }}
+                  className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
                   Assign Room
                 </button>
@@ -816,7 +822,7 @@ const DevicesDashboard: React.FC = () => {
 
       {/* Error Modal */}
       {showErrorModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold text-gray-900">Error</h3>
@@ -832,7 +838,8 @@ const DevicesDashboard: React.FC = () => {
             <div className="flex justify-end">
               <button
                 onClick={() => setShowErrorModal(false)}
-                className="px-4 py-2 bg-black text-white rounded-lg hover:bg-[#EB9606] hover:text-black transition-colors cursor-pointer"
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 OK
               </button>
