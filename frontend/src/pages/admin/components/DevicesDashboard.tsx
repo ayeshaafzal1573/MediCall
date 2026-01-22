@@ -20,6 +20,7 @@ import { exportTableToPDF } from "../../../utils/pdfExport";
 import { downloadDevicesTemplate } from "../../../utils/excelTemplates";
 import Toast from "../../../components/Toast";
 import { useTableSort } from "../../../hooks/useTableSort";
+import { useNavigate } from "react-router-dom";
 
 const DevicesDashboard: React.FC = () => {
   const [devices, setDevices] = useState<Device[]>([]);
@@ -45,6 +46,7 @@ const DevicesDashboard: React.FC = () => {
     roomId: "", // Optional - can be empty string (will be null)
     totalPorts: 6,
   });
+  const navigate = useNavigate();
 
   // Track if this is the first load to show loading spinner only initially
   const isFirstLoad = useRef(true);
@@ -339,14 +341,21 @@ const DevicesDashboard: React.FC = () => {
         <div className="p-6 border-b border-gray-200">
           <div className="flex justify-between items-start mb-6">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">Devices</h2>
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">
+                Devices Management
+              </h2>
               <p className="text-sm text-gray-600">
                 Manage nurse calling devices
               </p>
               <p className="text-xs text-blue-600 mt-1">
                 💡 To assign rooms to devices, go to{" "}
-                <strong>Beds Management</strong> and add beds/ports for each
-                device.
+                <button
+                  onClick={() => navigate("/dashboard/beds")}
+                  className="font-bold underline hover:text-blue-800 cursor-pointer"
+                >
+                  Beds Management
+                </button>{" "}
+                and add beds/ports for each device.
               </p>
             </div>
             <div className="flex gap-3">

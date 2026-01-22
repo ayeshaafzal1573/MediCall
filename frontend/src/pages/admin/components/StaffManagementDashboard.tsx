@@ -349,16 +349,62 @@ const StaffManagementDashboard: React.FC = () => {
   type SortableUser = User & {
     shiftValue: string;
     stationCount: number;
+    roleAccessLevel: number; // For sorting by role hierarchy (Admin=100, HON=80, HN=60, SNI=40)
+    sortPriority: number; // Composite sort: Role + Ward + Shift
   };
 
-  const sortableUsers: SortableUser[] = filteredUsers.map((u) => ({
-    ...u,
-    shiftValue: (u as any).shift || "",
-    stationCount: u.stationAssignments?.length || 0,
-  }));
+  // Helper function to extract ward number from station name (e.g., "Ward-1" -> 1)
+  const extractWardNumber = (stationName: string | undefined): number => {
+    if (!stationName) return 999; // No ward = sort last within role
+    const match = stationName.match(/(\d+)/);
+    return match ? parseInt(match[1], 10) : 999;
+  };
+
+  // Helper function to get shift order (Morning=1, Evening=2, Night=3)
+  const getShiftOrder = (shift: string | undefined): number => {
+    if (!shift) return 0; // No shift = sort first within ward
+    const shiftUpper = shift.toUpperCase();
+    if (shiftUpper === "MORNING") return 1;
+    if (shiftUpper === "EVENING") return 2;
+    if (shiftUpper === "NIGHT") return 3;
+    return 4;
+  };
+
+  const sortableUsers: SortableUser[] = filteredUsers.map((u) => {
+    const roleLevel =
+      u.roleRef?.accessLevel ||
+      (u.role === "ADMIN"
+        ? 100
+        : u.role === "HON"
+          ? 80
+          : u.role === "HN"
+            ? 60
+            : 40);
+
+    // Get first station name for sorting
+    const firstStationName = u.stationAssignments?.[0]?.station?.name;
+    const wardNumber = extractWardNumber(firstStationName);
+    const shiftOrder = getShiftOrder((u as any).shift);
+
+    // Composite sort priority: higher = better
+    // Role: 100-40 (descending), Ward: 1-99 (ascending), Shift: 1-3 (ascending)
+    // Formula: (roleLevel * 10000) - (wardNumber * 100) - shiftOrder
+    const sortPriority = roleLevel * 10000 - wardNumber * 100 - shiftOrder;
+
+    return {
+      ...u,
+      shiftValue: (u as any).shift || "",
+      stationCount: u.stationAssignments?.length || 0,
+      roleAccessLevel: roleLevel,
+      sortPriority,
+    };
+  });
 
   const { sortedData, handleSort, getSortIcon, getSortClass } =
-    useTableSort<SortableUser>(sortableUsers);
+    useTableSort<SortableUser>(sortableUsers, {
+      key: "sortPriority",
+      direction: "desc",
+    });
 
   return (
     <div className="space-y-6">
@@ -469,14 +515,14 @@ const StaffManagementDashboard: React.FC = () => {
                     </div>
                   </th>
                   <th
-                    onClick={() => handleSort("role")}
-                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("role")}`}
+                    onClick={() => handleSort("sortPriority")}
+                    className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass("sortPriority")}`}
                   >
                     <div className="flex items-center gap-1">
                       Role
-                      {getSortIcon("role") && (
+                      {getSortIcon("sortPriority") && (
                         <span className="text-gray-400">
-                          {getSortIcon("role")}
+                          {getSortIcon("sortPriority")}
                         </span>
                       )}
                     </div>
