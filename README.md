@@ -1,171 +1,175 @@
-# 🏥 Nurse Calling System (Asani Health)
-
-A comprehensive nurse calling system with real-time MQTT data ingestion, WebSocket communication, and a React-based dashboard.
+# Nurse Calling System (NCS)
 
 ---
 
-## 📋 Installation & Setup
+## 📋 Overview
+
+The **Nurse Calling System (NCS)** is a real-time hospital communication platform designed to streamline nurse-patient communication. It provides monitoring, analytics, and management of nurse call events across hospital wards and departments.
+
+### Key Features
+
+- 🔔 **Real-time Call Monitoring** – Instant notifications when patients press call buttons
+- ⏱️ **Response Time Tracking** – Monitor and analyze nurse response times
+- 🏥 **Multi-Ward Support** – Manage multiple wards/stations from a single dashboard
+- 📊 **Shift-Based Reporting** – Track performance across Morning, Evening, and Night shifts
+- 🔄 **Offline Data Sync** – Automatic data recovery when devices reconnect
+- 📥 **Export Capabilities** – Export reports to PDF and Excel formats
+- 📺 **Configurable LED Display** – Wall-mounted monitor with customizable urgency thresholds
+- 🔐 **Role-Based Access Control** – Customizable roles with granular permissions
+
+---
+
+## 🖥️ System Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    Frontend (React + Vite)                   │
+│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────────────┐│
+│  │ Overview │ │   LED    │ │Frequency │ │ Response Time    ││
+│  │Dashboard │ │Dashboard │ │Dashboard │ │ Dashboard        ││
+│  └──────────┘ └──────────┘ └──────────┘ └──────────────────┘│
+│  ┌──────────────────────────────────────────────────────────┐│
+│  │                    Admin Panel                            ││
+│  │ Devices | Beds | Rooms | Wards | Floors | Staff | Roles ││
+│  │ Staff Activity Report | Shift Timings & LED Config       ││
+│  └──────────────────────────────────────────────────────────┘│
+└─────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│                 Backend (Node.js + Express)                  │
+│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────────────┐│
+│  │   REST   │ │WebSocket │ │   MQTT   │ │    Prisma ORM    ││
+│  │   API    │ │  Server  │ │  Client  │ │                  ││
+│  └──────────┘ └──────────┘ └──────────┘ └──────────────────┘│
+└─────────────────────────────────────────────────────────────┘
+                              │
+              ┌───────────────┼───────────────┐
+              ▼               ▼               ▼
+      ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
+      │  PostgreSQL  │ │   Mosquitto  │ │   NCS        │
+      │   Database   │ │ MQTT Broker  │ │   Devices    │
+      └──────────────┘ └──────────────┘ └──────────────┘
+```
+
+---
+
+## 📱 Dashboards
+
+### Regular Dashboards (All Users)
+
+| Dashboard               | Description                                              |
+| ----------------------- | -------------------------------------------------------- |
+| **Overview**            | Main dashboard with active calls, KPIs, and call history |
+| **LED Dashboard**       | Full-screen real-time monitor for nurse stations         |
+| **Calls Frequency**     | Analytics on call patterns with charts and trends        |
+| **Calls Response Time** | Response time analytics and performance metrics          |
+
+### Admin Panel (Administrators Only)
+
+| Section                        | Description                                  |
+| ------------------------------ | -------------------------------------------- |
+| **Devices Management**         | Manage NCS devices, view status              |
+| **Beds Management**            | Assign beds/ports to devices                 |
+| **Rooms Management**           | Manage hospital rooms and room types         |
+| **Wards Management**           | Manage nursing stations/wards                |
+| **Floors Management**          | Manage hospital floors                       |
+| **Staff Management**           | Manage user accounts and assignments         |
+| **Staff Roles**                | Configure role permissions and access levels |
+| **Staff Activity Report**      | View login/logout activity logs              |
+| **Shift Timings & LED Config** | Configure shifts and LED display thresholds  |
+
+---
+
+## 👥 User Roles
+
+| Role                | Code  | Access Level | Description              |
+| ------------------- | ----- | ------------ | ------------------------ |
+| **Administrator**   | ADMIN | 100          | Full system access       |
+| **Head of Nursing** | HON   | 80           | Hospital-wide monitoring |
+| **Head Nurse**      | HN    | 60           | Ward-level supervision   |
+| **Shift Incharge**  | SNI   | 40           | Shift-level supervision  |
+
+---
+
+## 🚀 Quick Start
 
 ### Prerequisites
 
-Before starting, ensure you have the following installed:
-- **Python 3.x** (required for installation script and ingestion)
-- **Node.js 18.x or higher** (required for backend and frontend)
-  - Check version: `node --version`
-  - Download from: https://nodejs.org/
-- **npm** (comes with Node.js)
-  - Check version: `npm --version`
+- Node.js v18+
+- PostgreSQL 15+
+- Mosquitto MQTT Broker
 
-**Note:** The installation script (`install_ncs.py`) will automatically install PostgreSQL and Mosquitto if they are not already installed.
-
----
-
-Follow these steps **in order** to install and run the system:
-
-### Step 1: Install Required Software
-
-Run the installation script to automatically install PostgreSQL, Mosquitto MQTT broker, and set up the database:
+### Installation
 
 ```bash
-python install_ncs.py
-```
+# Clone the repository
+git clone https://github.com/Asani-io/Nurse-Calling-System.git
+cd Nurse-Calling-System
 
-This script will:
-- Install PostgreSQL database
-- Install Mosquitto MQTT broker
-- Create the database schema
-- Configure MQTT broker
-- Run Prisma migrations (includes `npx prisma generate`)
-
-**Note:** The installation may take a few minutes. Please wait for it to complete.
-
----
-
-### Step 2: Backend Setup
-
-Navigate to the backend directory and install dependencies:
-
-```bash
+# Install backend dependencies
 cd backend
 npm install
-```
 
-Generate Prisma Client (required before seeding or running the server):
-
-```bash
+# Setup database
 npx prisma generate
-```
+npx prisma migrate deploy
+npx prisma db seed
 
-**Note:** If you ran `install_ncs.py` in Step 1, Prisma Client was already generated. However, you should still run this command if setting up manually or after pulling new schema changes.
-
-**Important:** You **must** run the database seed to create initial data and users:
-
-```bash
-npm run seed
-```
-
-This will create:
-- Default floors, stations, and rooms
-- Initial user accounts with credentials (see below)
-
-After seeding, start the backend server:
-
-```bash
-npm run dev
-```
-
-The backend will run on `http://localhost:3000` (or the port configured in your environment).
-
----
-
-### Step 3: Frontend Setup
-
-Open a **new terminal window** and navigate to the frontend directory:
-
-```bash
-cd frontend
+# Install frontend dependencies
+cd ../frontend
 npm install
+```
+
+### Running the Application
+
+```bash
+# Terminal 1: Start backend
+cd backend
+npm run dev
+
+# Terminal 2: Start frontend
+cd frontend
 npm run dev
 ```
 
-The frontend will run on `http://localhost:5173` (default Vite port).
-
-Open your browser and navigate to `http://localhost:5173` to access the dashboard.
+Access the application at: `http://localhost:5173`
 
 ---
 
-### Step 4: Ingestion Script Setup
+## ⌨️ Keyboard Shortcuts
 
-Open **another terminal window** and navigate to the ingestion-script directory:
-
-```bash
-cd ingestion-script
-```
-
-Install Python dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-Run the ingestion script:
-
-```bash
-python ingestion.py
-```
-
-This script will:
-- Connect to the MQTT broker
-- Listen for device messages
-- Ingest data into the PostgreSQL database
+| Shortcut | Action             |
+| -------- | ------------------ |
+| `Ctrl+S` | Exit LED Dashboard |
+| `Ctrl+B` | Toggle Sidebar     |
+| `F5`     | Refresh page       |
+| `Esc`    | Close modal/popup  |
 
 ---
 
-## 🔐 Default Login Credentials
+## 📖 Documentation
 
-After running `npm run seed` in the backend, the following users are created:
-
-### Admin User
-- **Email:** `admin@ncs.com`
-- **Password:** `admin123`
-- **Role:** ADMIN (Full system access)
-
-### House of Nursing (HON)
-- **Email:** `hon@ncs.com`
-- **Password:** `hon123`
-- **Role:** HOUSE_OF_NURSING
-
-### House Nursing (HN)
-- **Email:** `hn@ncs.com`
-- **Password:** `hn123`
-- **Role:** HOUSE_NURSING
-
-### Shift In-charge (SI)
-- **Email:** `shift@ncs.com`
-- **Password:** `shift123`
-- **Role:** SHIFT_INCHARGE
-
-## 🛠️ System Architecture
-
-- **Backend:** Node.js with Fastify, Prisma ORM, PostgreSQL
-- **Frontend:** React.js with Vite, Tailwind CSS
-- **MQTT Broker:** Mosquitto (port 1883)
-- **Database:** PostgreSQL (port 5432)
-- **Ingestion:** Python script for MQTT data processing
+- **[User Guide](docs/NCS_User_Guide.html)** – Comprehensive user documentation
+- **[Deployment Guide](DEPLOYMENT_GUIDE.md)** – Production deployment instructions
+- **[Build Instructions](BUILD_INSTRUCTIONS.md)** – Building the application
+- **[Quick Start](QUICK_START.md)** – Getting started guide
 
 ---
 
-## 📝 Notes
+## 🏥 Room Types
 
-- Make sure PostgreSQL and Mosquitto services are running before starting the backend and ingestion script
-- The backend must be running before starting the frontend
-- The ingestion script should run continuously to process MQTT messages
-- All three services (backend, frontend, ingestion) should run simultaneously for full functionality
+| Code           | Name                | Short Name   |
+| -------------- | ------------------- | ------------ |
+| PRIVATE_ROOM   | Private Room        | Pvt. Room    |
+| SEMI_PRIVATE_M | Semi-Private Male   | S-Pvt Bed-M  |
+| SEMI_PRIVATE_F | Semi-Private Female | S-Pvt Bed-F  |
+| GENERAL_WARD_M | General Ward Male   | GW-M         |
+| GENERAL_WARD_F | General Ward Female | GW-F         |
+| GENERAL_WARD   | General Ward        | General Ward |
 
 ---
 
-## 🐛 Troubleshooting
+## 📄 License
 
-- **Database connection errors:** Ensure PostgreSQL is installed and the service is running
-- **MQTT connection errors:** Verify Mosquitto is installed and the service is running
-- **Port already in use:** Check if another application is using ports 3000, 5173, or 1883
+© 2026 Asani.io - All Rights Reserved
