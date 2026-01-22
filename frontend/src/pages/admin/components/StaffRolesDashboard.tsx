@@ -15,6 +15,30 @@ import { Role } from "../../../types";
 import Toast from "../../../components/Toast";
 import { useTableSort } from "../../../hooks/useTableSort";
 
+// Predefined access level options for staff roles
+const ACCESS_LEVEL_OPTIONS = [
+  {
+    value: 100,
+    label: "Administrator",
+    description: "Full system access - Admin panel, user management",
+  },
+  {
+    value: 80,
+    label: "Head of Nursing",
+    description: "All wards, all shifts, export capabilities",
+  },
+  {
+    value: 60,
+    label: "Head Nurse",
+    description: "Assigned ward, all shifts, export capabilities",
+  },
+  {
+    value: 40,
+    label: "Shift Incharge",
+    description: "Assigned ward and shift only",
+  },
+];
+
 const RolesDashboard: React.FC = () => {
   const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,7 +58,7 @@ const RolesDashboard: React.FC = () => {
     code: "",
     name: "",
     description: "",
-    accessLevel: 0,
+    accessLevel: 40, // Default to Shift Incharge level
     canAccessAllStations: false,
     canAccessAllShifts: false,
     isActive: true,
@@ -80,7 +104,12 @@ const RolesDashboard: React.FC = () => {
   const handleCreateRole = async () => {
     try {
       if (!formData.code || !formData.name) {
-        showToastNotification("Code and Name are required", "error");
+        showToastNotification("Role Code and Name are required", "error");
+        return;
+      }
+
+      if (!formData.accessLevel || formData.accessLevel < 1) {
+        showToastNotification("Access Level is required", "error");
         return;
       }
 
@@ -127,7 +156,7 @@ const RolesDashboard: React.FC = () => {
       code: "",
       name: "",
       description: "",
-      accessLevel: 0,
+      accessLevel: 40, // Default to Shift Incharge
       canAccessAllStations: false,
       canAccessAllShifts: false,
       isActive: true,
@@ -408,14 +437,10 @@ const RolesDashboard: React.FC = () => {
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                      Access Level
+                      Access Level <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="number"
-                      className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#4F90C0] focus:border-transparent transition-all"
-                      placeholder="0-100"
-                      min="0"
-                      max="100"
+                    <select
+                      className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#4F90C0] focus:border-transparent transition-all cursor-pointer"
                       value={formData.accessLevel}
                       onChange={(e) =>
                         setFormData({
@@ -423,7 +448,18 @@ const RolesDashboard: React.FC = () => {
                           accessLevel: parseInt(e.target.value),
                         })
                       }
-                    />
+                    >
+                      {ACCESS_LEVEL_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label} (Level {option.value})
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[10px] text-gray-500 mt-1 italic">
+                      {ACCESS_LEVEL_OPTIONS.find(
+                        (o) => o.value === formData.accessLevel,
+                      )?.description || "Select access level"}
+                    </p>
                   </div>
                 </div>
 
@@ -585,13 +621,10 @@ const RolesDashboard: React.FC = () => {
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                      Access Level
+                      Access Level <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="number"
-                      className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#4F90C0] focus:border-transparent transition-all"
-                      min="0"
-                      max="100"
+                    <select
+                      className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#4F90C0] focus:border-transparent transition-all cursor-pointer"
                       value={formData.accessLevel}
                       onChange={(e) =>
                         setFormData({
@@ -599,7 +632,18 @@ const RolesDashboard: React.FC = () => {
                           accessLevel: parseInt(e.target.value),
                         })
                       }
-                    />
+                    >
+                      {ACCESS_LEVEL_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label} (Level {option.value})
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[10px] text-gray-500 mt-1 italic">
+                      {ACCESS_LEVEL_OPTIONS.find(
+                        (o) => o.value === formData.accessLevel,
+                      )?.description || "Select access level"}
+                    </p>
                   </div>
                 </div>
 

@@ -392,7 +392,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
         {/* Active Calls Card */}
-        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-red-500">
+        <div className="bg-white rounded-lg shadow p-6">
           <div className="flex items-start justify-between">
             <div className="flex-1">
               <p className="text-sm text-gray-600 mb-2">Active Calls</p>
@@ -408,7 +408,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
         </div>
 
         {/* Total Calls Card */}
-        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-blue-500">
+        <div className="bg-white rounded-lg shadow p-6">
           <div className="flex items-start justify-between">
             <div className="flex-1">
               <p className="text-sm text-gray-600 mb-2">Total Calls</p>
@@ -424,7 +424,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
         </div>
 
         {/* Avg Response Time Card */}
-        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-green-500">
+        <div className="bg-white rounded-lg shadow p-6">
           <div className="flex items-start justify-between">
             <div className="flex-1">
               <p className="text-sm text-gray-600 mb-2">Avg Response Time</p>
@@ -438,7 +438,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
         </div>
 
         {/* Completion Rate Card */}
-        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-purple-500">
+        <div className="bg-white rounded-lg shadow p-6">
           <div className="flex items-start justify-between">
             <div className="flex-1">
               <p className="text-sm text-gray-600 mb-2">Completion Rate</p>

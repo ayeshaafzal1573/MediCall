@@ -211,8 +211,9 @@ const HospitalDashboard: React.FC = () => {
     { key: "response", label: "Calls Response Time", icon: Clock },
   ];
 
-  // Admin navigation items
+  // Admin navigation items (order: Devices, Beds, Rooms, Wards, Floors, Staff, Staff Roles, Staff Activity, Shift Timings)
   const adminNavItems: NavItem[] = [
+    { key: "devices", label: "Devices Management", icon: Cpu, adminOnly: true },
     { key: "beds", label: "Beds Management", icon: Bed, adminOnly: true },
     {
       key: "rooms",
@@ -234,7 +235,6 @@ const HospitalDashboard: React.FC = () => {
     },
     { key: "staff", label: "Staff Management", icon: Users, adminOnly: true },
     { key: "roles", label: "Staff Roles", icon: Shield, adminOnly: true },
-    { key: "devices", label: "Devices Management", icon: Cpu, adminOnly: true },
     {
       key: "reporting",
       label: "Staff Activity Report",
@@ -314,13 +314,19 @@ const HospitalDashboard: React.FC = () => {
   // Set default tab based on user role (only on initial load)
   const hasSetDefaultTab = useRef(false);
   useEffect(() => {
-    if (!hasSetDefaultTab.current && user?.role && activeTab === "overview") {
-      // All roles default to overview now
-      setActiveTab("overview");
-      navigate("/dashboard/overview");
+    if (!hasSetDefaultTab.current && user?.role) {
+      // Admin users go to Devices Management by default
+      if (user.role === "ADMIN" || (user.roleRef?.accessLevel ?? 0) >= 100) {
+        setActiveTab("devices");
+        navigate("/dashboard/devices");
+      } else {
+        // All other roles default to overview
+        setActiveTab("overview");
+        navigate("/dashboard/overview");
+      }
       hasSetDefaultTab.current = true;
     }
-  }, [user?.role, activeTab, navigate]);
+  }, [user?.role, user?.roleRef?.accessLevel, navigate]);
 
   // Get role-based initials
   const getRoleInitials = (role: string): string => {
@@ -390,7 +396,7 @@ const HospitalDashboard: React.FC = () => {
           className="flex-1 py-1 overflow-y-auto scrollbar-hide"
           style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
         >
-          <ul className="space-y-1 px-2">
+          <ul className="space-y-0 px-2">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.key;
@@ -402,7 +408,7 @@ const HospitalDashboard: React.FC = () => {
                       sidebarCollapsed ? "justify-center px-2" : "px-4"
                     } ${
                       isActive
-                        ? "bg-gradient-to-r from-blue-50 to-cyan-50 text-[#0D5A96] border-r-4 border-[#0D5A96] shadow-sm"
+                        ? "bg-gradient-to-r from-blue-50 to-cyan-50 text-[#0D5A96] shadow-sm"
                         : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                     }`}
                     title={sidebarCollapsed ? item.label : ""}
