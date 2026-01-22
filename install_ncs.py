@@ -3,6 +3,7 @@ import os
 import time
 import sys
 from pathlib import Path
+import winreg
 
 # Force unbuffered output for real-time display
 os.environ['PYTHONUNBUFFERED'] = '1'
@@ -281,8 +282,20 @@ class NCSInstaller:
             
             if result.returncode == 0:
                 self.print_progress("✓ Node.js installed successfully")
-                self.print_progress("  ⚠️  You may need to restart this installer for Node.js to work properly")
-                time.sleep(5)
+                print("  Refreshing environment variables...")
+
+                # Refresh PATH
+                import winreg
+                try:
+                    key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, 
+                        r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")
+                    path = winreg.QueryValueEx(key, "Path")[0]
+                    os.environ["PATH"] = os.path + ";" + os.environ.get("PATH", "")
+                    winreg.CloseKey(key)
+                    print("  ✓ Environment refreshed")
+                except Exception as e:
+                    print(f"  ⚠️  Could not refresh environment: {e}")
+
                 return True
             else:
                 self.print_progress(f"⚠️  Node.js installer returned code: {result.returncode}")
@@ -296,79 +309,58 @@ class NCSInstaller:
             return False
     
     def preflight_check(self):
-        """Check all prerequisites and display status"""
-        self.print_progress("\n📋 Pre-flight Check:")
-        self.print_progress("-" * 40)
-        
+        """Check if required software is already installed"""
+        print("\n📋 Pre-flight Check:")
+        print("-" * 40)
+    
         checks = []
-        
-        # Python
-        python_ok, python_ver = self.is_python_installed()
-        status = f"✓ Python: {python_ver}" if python_ok else "❌ Python: Not found"
-        self.print_progress(f"  {status}")
-        checks.append(("Python", python_ok))
-        
-        # Node.js
-        node_ok, node_ver = self.is_nodejs_installed()
-        status = f"✓ Node.js: {node_ver}" if node_ok else "❌ Node.js: Not found"
-        self.print_progress(f"  {status}")
-        checks.append(("Node.js", node_ok))
-        
-        # PostgreSQL
-        postgres_ok = self.is_postgresql_installed()
-        status = "✓ PostgreSQL: Installed" if postgres_ok else "❌ PostgreSQL: Not found"
-        self.print_progress(f"  {status}")
-        checks.append(("PostgreSQL", postgres_ok))
-        
-        # Mosquitto
-        mosquitto_ok = self.is_mosquitto_installed()
-        status = "✓ Mosquitto: Installed" if mosquitto_ok else "❌ Mosquitto: Not found"
-        self.print_progress(f"  {status}")
-        checks.append(("Mosquitto", mosquitto_ok))
-        
-        # npm (only if Node.js is installed)
-        if node_ok:
+    
+        # Check Node.js
+        node_installed, node_version = self.is_nodejs_installed()
+        if node_installed:
+            print(f"  ✓ Node.js: {node_version}")
+            checks.append(("Node.js", True))
+        else:
+            print(f"  ✗ Node.js: Not installed")
+            checks.append(("Node.js", False))
+    
+        # Check PostgreSQL
+        postgres_installed = self.is_postgresql_installed()
+        if postgres_installed:
+            print(f"  ✓ PostgreSQL: Installed")
+            checks.append(("PostgreSQL", True))
+        else:
+            print(f"  ✗ PostgreSQL: Not installed")
+            checks.append(("PostgreSQL", False))
+    
+        # Check Mosquitto
+        mosquitto_installed = self.is_mosquitto_installed()
+        if mosquitto_installed:
+            print(f"  ✓ Mosquitto: Installed")
+            checks.append(("Mosquitto", True))
+        else:
+            print(f"  ✗ Mosquitto: Not installed")
+            checks.append(("Mosquitto", False))
+    
+        # Check npm (only if Node.js is installed)
+        if node_installed:
             try:
-                result = subprocess.run(["npm", "--version"], capture_output=True, text=True, check=True, shell=True)
-                npm_ver = result.stdout.strip()
-                self.print_progress(f"  ✓ npm: {npm_ver}")
+                result = subprocess.run(
+                    ["npm", "--version"],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                    shell=True
+                )
+                version = result.stdout.strip()
+                print(f"  ✓ npm: v{version}")
                 checks.append(("npm", True))
             except:
-                self.print_progress("  ❌ npm: Not found")
+                print(f"  ✗ npm: Not found")
                 checks.append(("npm", False))
-        
-        self.print_progress("-" * 40)
-        
-        missing = [name for name, ok in checks if not ok]
-        if missing:
-            self.print_progress(f"  Missing: {', '.join(missing)}")
-            self.print_progress("  These will be installed automatically.\n")
-        else:
-            self.print_progress("  All prerequisites are installed!\n")
-        
-        return checks
     
-    def check_node_npm(self):
-        """Check if Node.js and npm are installed, install if missing"""
-        node_installed, node_version = self.is_nodejs_installed()
-        
-        if not node_installed:
-            self.print_progress("  ⚠️  Node.js not found, attempting to install...")
-            if not self.install_nodejs():
-                raise FileNotFoundError("Node.js is not installed and could not be installed automatically")
-            # Re-check after installation
-            node_installed, node_version = self.is_nodejs_installed()
-            if not node_installed:
-                raise FileNotFoundError("Node.js installation completed but node is still not accessible. Please restart the installer.")
-        
-        self.print_progress(f"  ✓ Node.js version: {node_version}")
-        
-        try:
-            result = subprocess.run(["npm", "--version"], capture_output=True, text=True, check=True, shell=True)
-            npm_version = result.stdout.strip()
-            self.print_progress(f"  ✓ npm version: {npm_version}")
-        except (FileNotFoundError, subprocess.CalledProcessError):
-            raise FileNotFoundError("npm is not installed. It should come with Node.js. Please reinstall Node.js.")
+        print("-" * 40)
+        return checks
     
     def run_migrations(self):
         self.print_progress("[4/5] Running Prisma migrations...")

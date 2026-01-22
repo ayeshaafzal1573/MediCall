@@ -1,0 +1,136 @@
+# -*- mode: python ; coding: utf-8 -*-
+# PyInstaller spec file for NCS Production Launcher
+# Bundles only dist directories and essential files
+
+import os
+from pathlib import Path
+
+block_cipher = None
+
+# Get project root
+project_root = Path.cwd()
+
+# Collect data files
+datas = []
+
+# 1. Installer executables
+installer_files = [
+    'nssm.exe',  # Windows Service Manager - REQUIRED!
+    'node-v22.18.0-x64.msi',
+    'postgresql-18.1-2-windows-x64.exe',
+    'mosquitto-2.0.18-install-windows-x64.exe',
+]
+
+for file_name in installer_files:
+    file_path = project_root / file_name
+    if file_path.exists():
+        datas.append((str(file_path), '.'))
+        print(f"✓ Added: {file_name}")
+    else:
+        print(f"⚠️  Missing: {file_name}")
+
+# 2. Backend - only dist, prisma, and configs
+backend_items = {
+    'dist': 'backend/dist',
+    'prisma': 'backend/prisma',
+    'package.json': 'backend',
+    '.env': 'backend',
+}
+
+for item, dest in backend_items.items():
+    src_path = project_root / 'backend' / item
+    if src_path.exists():
+        if src_path.is_dir():
+            # Recursively add directory
+            for file in src_path.rglob('*'):
+                if file.is_file():
+                    rel_path = file.relative_to(project_root / 'backend')
+                    dest_dir = str(Path('backend') / rel_path.parent)
+                    datas.append((str(file), dest_dir))
+            print(f"✓ Added: backend/{item}/ ({len([f for f in src_path.rglob('*') if f.is_file()])} files)")
+        else:
+            datas.append((str(src_path), dest))
+            print(f"✓ Added: backend/{item}")
+    else:
+        print(f"⚠️  Missing: backend/{item}")
+
+# 3. Frontend - only dist directory
+frontend_dist = project_root / 'frontend' / 'dist'
+if frontend_dist.exists() and frontend_dist.is_dir():
+    for file in frontend_dist.rglob('*'):
+        if file.is_file():
+            rel_path = file.relative_to(project_root / 'frontend')
+            dest_dir = str(Path('frontend') / rel_path.parent)
+            datas.append((str(file), dest_dir))
+    print(f"✓ Added: frontend/dist/ ({len([f for f in frontend_dist.rglob('*') if f.is_file()])} files)")
+else:
+    print(f"⚠️  Missing: frontend/dist/ - Run 'npm run build' in frontend first!")
+
+# 4. Ingestion script
+ingestion_items = ['ingestion.py', 'requirements.txt']
+for item in ingestion_items:
+    src_path = project_root / 'ingestion-script' / item
+    if src_path.exists():
+        datas.append((str(src_path), 'ingestion-script'))
+        print(f"✓ Added: ingestion-script/{item}")
+
+print(f"\n📦 Total files to bundle: {len(datas)}")
+
+a = Analysis(
+    ['ncs_launcher.py'],  # Main script
+    pathex=[],
+    binaries=[],
+    datas=datas,
+    hiddenimports=[
+        'paho',
+        'paho.mqtt',
+        'paho.mqtt.client',
+    ],
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=[
+        'matplotlib',
+        'numpy',
+        'pandas',
+        'scipy',
+        'tkinter',
+        'PyQt5',
+        'PyQt6',
+        'PIL',
+        'cv2',
+        'pytest',
+    ],
+    win_no_prefer_redirects=False,
+    win_private_assemblies=False,
+    cipher=block_cipher,
+    noarchive=False,
+)
+
+pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
+
+exe = EXE(
+    pyz,
+    a.scripts,
+    a.binaries,
+    a.zipfiles,
+    a.datas,
+    [],
+    name='NCS_Software',
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=True,
+    upx_exclude=[],
+    runtime_tmpdir=None,
+    console=True,
+    disable_windowed_traceback=False,
+    argv_emulation=False,
+    target_arch=None,
+    codesign_identity=None,
+    entitlements_file=None,
+    icon=None,  # Add 'icon.ico' if you have one
+)
+
+print("\n✅ Spec file configuration complete!")
+print(f"   Output: dist/NCS_Software.exe")
