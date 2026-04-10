@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nurse Calling System - User Guide</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        :root {
+            --primary: #4F90C0;
+            --primary-dark: #0D5A96;
+            --secondary: #2c3e50;
+            --success: #27ae60;
+            --warning: #f39c12;
+            --danger: #e74c3c;
+            --text: #333;
+            --text-light: #666;
+            --border: #e0e0e0;
+            --bg-light: #f8f9fa;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; line-height: 1.6; color: var(--text); background: #fff; }
+        @media print {
+            body { font-size: 11pt; }
+            .page-break { page-break-before: always; }
+            .no-print { display: none !important; }
+            h1, h2, h3 { page-break-after: avoid; }
+            table { page-break-inside: avoid; }
+        }
+        .cover-page {
+            min-height: 100vh;
+            margin-top: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #4F90C0 0%, #2c3e50 100%);
+            color: white;
+            text-align: center;
+            padding: 40px;
+            position: relative;
+        }
+        .logo-container { display: flex; justify-content: center; align-items: center; gap: 60px; margin-bottom: 60px; flex-wrap: wrap; }
+        .logo-box { background: white; padding: 20px 30px; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+        .logo-box img { max-height: 80px; width: auto; }
+        .cover-title { font-size: 3.5rem; font-weight: 700; margin-bottom: 20px; text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2); }
+        .cover-subtitle { font-size: 1.8rem; font-weight: 300; margin-bottom: 40px; opacity: 0.9; }
+        .cover-version { font-size: 1.2rem; opacity: 0.8; margin-top: 40px; }
+        .cover-footer { position: absolute; bottom: 40px; font-size: 0.9rem; opacity: 0.7; }
+        .content { max-width: 900px; margin: 0 auto; padding: 40px; }
+        .toc { background: var(--bg-light); border-radius: 12px; padding: 30px 40px; margin-bottom: 40px; }
+        .toc h2 { color: var(--primary); margin-bottom: 20px; font-size: 1.8rem; }
+        .toc-list { list-style: none; counter-reset: toc-counter; }
+        .toc-list li { padding: 12px 0; border-bottom: 1px solid var(--border); counter-increment: toc-counter; }
+        .toc-list li:last-child { border-bottom: none; }
+        .toc-list a { color: var(--text); text-decoration: none; display: flex; align-items: center; }
+        .toc-list a:hover { color: var(--primary); }
+        .toc-list a::before { content: counter(toc-counter) ". "; color: var(--primary); font-weight: 600; margin-right: 15px; min-width: 30px; }
+        .section { margin-bottom: 50px; }
+        h1 { color: var(--primary); font-size: 2.2rem; margin-bottom: 30px; padding-bottom: 15px; border-bottom: 3px solid var(--primary); }
+        h2 { color: var(--secondary); font-size: 1.5rem; margin: 30px 0 15px; }
+        h3 { color: var(--text); font-size: 1.2rem; margin: 20px 0 10px; }
+        p { margin-bottom: 15px; }
+        .feature-list { list-style: none; margin: 20px 0; }
+        .feature-list li { padding: 8px 0 8px 30px; position: relative; }
+        .feature-list li::before { content: "✓"; position: absolute; left: 0; color: var(--success); font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 0.95rem; }
+        th, td { padding: 12px 15px; text-align: left; border: 1px solid var(--border); }
+        th { background: var(--primary); color: white; font-weight: 600; }
+        tr:nth-child(even) { background: var(--bg-light); }
+        .info-box { background: #e3f2fd; border-left: 4px solid var(--primary); padding: 15px 20px; margin: 20px 0; border-radius: 0 8px 8px 0; }
+        .warning-box { background: #fff3e0; border-left: 4px solid var(--warning); padding: 15px 20px; margin: 20px 0; border-radius: 0 8px 8px 0; }
+        .success-box { background: #e8f5e9; border-left: 4px solid var(--success); padding: 15px 20px; margin: 20px 0; border-radius: 0 8px 8px 0; }
+        .credentials-box { background: var(--secondary); color: white; padding: 20px; border-radius: 8px; margin: 15px 0; font-family: 'Consolas', monospace; }
+        .credentials-box .label { color: #88c0d0; margin-right: 10px; }
+        .diagram { background: var(--bg-light); border: 1px solid var(--border); padding: 20px; border-radius: 8px; font-family: 'Consolas', monospace; font-size: 0.85rem; overflow-x: auto; white-space: pre; margin: 20px 0; }
+        .steps { counter-reset: step-counter; list-style: none; margin: 20px 0; }
+        .steps li { counter-increment: step-counter; padding: 10px 0 10px 50px; position: relative; margin-bottom: 10px; }
+        .steps li::before { content: counter(step-counter); position: absolute; left: 0; top: 8px; width: 30px; height: 30px; background: var(--primary); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 0.9rem; }
+        .color-legend { display: flex; gap: 20px; flex-wrap: wrap; margin: 20px 0; }
+        .color-item { display: flex; align-items: center; gap: 10px; }
+        .color-dot { width: 20px; height: 20px; border-radius: 50%; }
+        .color-green { background: #27ae60; }
+        .color-orange { background: #f39c12; }
+        .color-red { background: #e74c3c; }
+        .color-blue { background: #3498db; }
+        .color-yellow { background: #f1c40f; }
+        .print-btn { position: fixed; bottom: 30px; right: 30px; background: var(--primary); color: white; border: none; padding: 15px 30px; border-radius: 30px; font-size: 1rem; cursor: pointer; box-shadow: 0 4px 15px rgba(79, 144, 192, 0.4); z-index: 1000; }
+        .print-btn:hover { background: var(--primary-dark); }
+        .page-footer { text-align: center; padding: 40px; background: var(--bg-light); margin-top: 60px; }
+        .sidebar-nav { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 20px 0; }
+        .nav-item { background: var(--bg-light); padding: 12px 16px; border-radius: 8px; border-left: 3px solid var(--primary); }
+        .nav-item strong { color: var(--primary-dark); }
+        .role-card { background: var(--bg-light); border-radius: 10px; padding: 20px; margin: 15px 0; border: 1px solid var(--border); }
+        .role-card h4 { color: var(--primary); margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <button class="print-btn no-print" onclick="window.print()">📥 Save as PDF</button>
+
+    <!-- Cover Page -->
+    <div class="cover-page">
+        <div class="logo-container">
+            <div class="logo-box">
+                <img src="https://asani.io/wp-content/uploads/2025/02/Asani_logos-07-scaled.png" alt="Asani Logo">
+            </div>
+            <div class="logo-box">
+                <img src="https://www.imamclinic.com/assets/images/imam-logo.png" alt="Imam Clinic Logo">
+            </div>
+        </div>
+        <h1 class="cover-title">Nurse Calling System</h1>
+        <p class="cover-subtitle">User Guide & Documentation</p>
+        <div class="cover-version">
+            <p><strong>Version:</strong> 1.0</p>
+            <p><strong>Last Updated:</strong> January 2026</p>
+        </div>
+        <div class="cover-footer">© 2026 Asani.io - All Rights Reserved</div>
+    </div>
+
+    <div class="content page-break">
+        <!-- Table of Contents -->
+        <div class="toc">
+            <h2>📋 Table of Contents</h2>
+            <ul class="toc-list">
+                <li><a href="#introduction">Introduction</a></li>
+                <li><a href="#getting-started">Getting Started</a></li>
+                <li><a href="#user-roles">User Roles & Permissions</a></li>
+                <li><a href="#navigation">Navigation & Dashboard Layout</a></li>
+                <li><a href="#overview">Overview Dashboard</a></li>
+                <li><a href="#led">LED Dashboard (Live Monitor)</a></li>
+                <li><a href="#frequency">Calls Frequency Dashboard</a></li>
+                <li><a href="#response">Calls Response Time Dashboard</a></li>
+                <li><a href="#admin">Admin Panel</a></li>
+                <li><a href="#reports">Reports & Analytics</a></li>
+                <li><a href="#troubleshooting">Troubleshooting</a></li>
+                <li><a href="#appendix">Appendices</a></li>
+            </ul>
+        </div>
+
+        <!-- Section 1: Introduction -->
+        <section class="section page-break" style="margin-top: 20px;" id="introduction">
+            <h1>1. Introduction</h1>
+            <p>The <strong>Nurse Calling System (NCS)</strong> is a comprehensive hospital communication solution designed to streamline nurse-patient communication. The system provides real-time monitoring, analytics, and management of nurse call events across hospital wards and departments.</p>
+
+            <h2>Key Features</h2>
+            <ul class="feature-list">
+                <li><strong>Real-time Call Monitoring</strong> – Instant notification when patients press call buttons</li>
+                <li><strong>Response Time Tracking</strong> – Monitor and analyze nurse response times</li>
+                <li><strong>Multi-Ward Support</strong> – Manage multiple wards/stations from a single dashboard</li>
+                <li><strong>Shift-Based Reporting</strong> – Track performance across Morning, Evening, and Night shifts</li>
+                <li><strong>Offline Data Sync</strong> – Automatic data recovery when devices reconnect</li>
+                <li><strong>Export Capabilities</strong> – Export reports to PDF and Excel formats</li>
+                <li><strong>Configurable LED Display</strong> – Wall-mounted monitor with customizable urgency thresholds</li>
+                <li><strong>Role-Based Access Control</strong> – Customizable roles with granular permissions</li>
+            </ul>
+
+            <div class="info-box">
+                <strong>💡 Note:</strong> The system works with hardware call devices. Each device can handle up to 6 ports (beds/toilets) and communicates via WiFi using MQTT protocol.
+            </div>
+        </section>
+
+        <!-- Section 2: Getting Started -->
+        <section class="section page-break" style="margin-top: 20px;" id="getting-started">
+            <h1>2. Getting Started</h1>
+
+            <h2>2.1 Logging In</h2>
+            <ol class="steps">
+                <li>Open your web browser and navigate to the Nurse Calling System URL</li>
+                <li>Enter your credentials (email and password)</li>
+                <li>Click <strong>"Sign In"</strong></li>
+            </ol>
+
+            <h2>2.2 First Login</h2>
+            <p>After logging in, you'll be directed to a dashboard based on your role:</p>
+            <ul class="feature-list">
+                <li><strong>Administrators</strong> – Directed to Devices Management</li>
+                <li><strong>All Other Roles</strong> – Directed to Overview Dashboard</li>
+            </ul>
+        </section>
+
+        <!-- Section 3: User Roles -->
+        <section class="section page-break" style="margin-top: 20px;" id="user-roles">
+            <h1>3. User Roles & Permissions</h1>
+            <p>The system supports four built-in user roles with different access levels:</p>
+
+            <div class="role-card">
+                <h4>👑 Administrator (ADMIN) – Access Level 100</h4>
+                <ul class="feature-list">
+                    <li>Full access to all features and dashboards</li>
+                    <li>Manage users, devices, rooms, floors, stations, and roles</li>
+                    <li>System configuration and LED display settings</li>
+                    <li>Access all wards and all shifts</li>
+                </ul>
+                <div class="credentials-box">
+                    <span class="label">Email:</span> admin@imamclinic.com<br>
+                    <span class="label">Password:</span> Admin@imam
+                </div>
+            </div>
+
+            <div class="role-card">
+                <h4>🏥 Head of Nursing (HON) – Access Level 80</h4>
+                <ul class="feature-list">
+                    <li>Hospital-wide monitoring access</li>
+                    <li>View calls for all wards/stations</li>
+                    <li>Access all dashboards and analytics</li>
+                    <li>Generate reports for all shifts</li>
+                </ul>
+                <div class="credentials-box">
+                    <span class="label">Email:</span> hon@imamclinic.com<br>
+                    <span class="label">Password:</span> Hon@imam
+                </div>
+            </div>
+
+            <div class="page-break"> </div>
+
+            <div class="role-card">
+                <h4>🏢 Head Nurse (HN) – Access Level 60</h4>
+                <ul class="feature-list">
+                    <li>Ward-level supervisor access</li>
+                    <li>View calls for assigned wards only</li>
+                    <li>Monitor all shifts for assigned wards</li>
+                    <li>Export capabilities for assigned areas</li>
+                </ul>
+                <div class="credentials-box">
+                    <span class="label">Email:</span> hn.ward1@imamclinic.com (Ward-1)<br>
+                    <span class="label">Password:</span> Hn@W1
+                </div>
+            </div>
+
+            <div class="role-card">
+                <h4>⏰ Shift Incharge (SNI) – Access Level 40</h4>
+                <ul class="feature-list">
+                    <li>Shift-level supervisor access</li>
+                    <li>View calls for assigned ward only</li>
+                    <li>Limited to current shift data only</li>
+                    <li>Cannot access Admin panel</li>
+                </ul>
+                <div class="credentials-box">
+                    <span class="label">Email:</span> sni.ward1.morning@imamclinic.com<br>
+                    <span class="label">Password:</span> Sni@W1M
+                </div>
+            </div>
+
+            <h2>Role Permissions Matrix</h2>
+            <table>
+                <thead>
+                    <tr><th>Feature</th><th>ADMIN</th><th>HON</th><th>HN</th><th>SNI</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>All Wards Access</td><td>✅</td><td>✅</td><td>❌*</td><td>❌*</td></tr>
+                    <tr><td>All Shifts Access</td><td>✅</td><td>✅</td><td>✅</td><td>❌</td></tr>
+                    <tr><td>Admin Panel</td><td>✅</td><td>❌</td><td>❌</td><td>❌</td></tr>
+                    <tr><td>Analytics Dashboards</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
+                    <tr><td>LED Dashboard</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
+                    <tr><td>Export Reports</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
+                </tbody>
+            </table>
+            <p><em>* Only assigned wards</em></p>
+        </section>
+
+        <!-- Section 4: Navigation -->
+        <section class="section page-break" style="margin-top: 20px;" id="navigation">
+            <h1>4. Navigation & Dashboard Layout</h1>
+
+            <h2>4.1 Sidebar Navigation</h2>
+            <p>The sidebar contains all navigation items. It can be collapsed/expanded using <strong>Ctrl+B</strong>.</p>
+
+            <h3>Regular Dashboards (All Users)</h3>
+            <div class="sidebar-nav">
+                <div class="nav-item"><strong>Overview</strong> – Main dashboard with active calls</div>
+                <div class="nav-item"><strong>LED Dashboard</strong> – Full-screen live monitor</div>
+                <div class="nav-item"><strong>Calls Frequency</strong> – Call pattern analytics</div>
+                <div class="nav-item"><strong>Calls Response Time</strong> – Response time analytics</div>
+            </div>
+
+            <h3>Admin Panel (Administrators Only)</h3>
+            <div class="sidebar-nav">
+                <div class="nav-item"><strong>Devices Management</strong> – Manage NCS devices</div>
+                <div class="nav-item"><strong>Beds Management</strong> – Manage bed/port assignments</div>
+                <div class="nav-item"><strong>Rooms Management</strong> – Manage hospital rooms</div>
+                <div class="nav-item"><strong>Wards Management</strong> – Manage nursing stations</div>
+                <div class="nav-item"><strong>Floors Management</strong> – Manage hospital floors</div>
+                <div class="nav-item"><strong>Staff Management</strong> – Manage user accounts</div>
+                <div class="nav-item"><strong>Staff Roles</strong> – Configure role permissions</div>
+                <div class="nav-item"><strong>Staff Activity Report</strong> – Login/logout logs</div>
+                <div class="nav-item"><strong>Shift Timings & LED Config</strong> – Configure shifts and LED display</div>
+            </div>
+
+            <h2>4.2 User Profile</h2>
+            <p>Click your profile at the bottom of the sidebar to access logout option.</p>
+        </section>
+
+        <!-- Section 5: Overview Dashboard -->
+        <section class="section page-break" style="margin-top: 20px;" id="overview">
+            <h1>5. Overview Dashboard</h1>
+            <p>The main control center for monitoring and managing nurse calls in real-time.</p>
+
+            <h2>5.1 KPI Cards</h2>
+            <table>
+                <thead><tr><th>Card</th><th>Description</th></tr></thead>
+                <tbody>
+                    <tr><td><strong>Active Calls</strong></td><td>Number of pending/in-progress calls</td></tr>
+                    <tr><td><strong>Total Calls Today</strong></td><td>All calls received in current shift</td></tr>
+                    <tr><td><strong>Avg Response Time</strong></td><td>Average time to answer calls</td></tr>
+                    <tr><td><strong>Completion Rate</strong></td><td>Percentage of resolved calls</td></tr>
+                </tbody>
+            </table>
+
+            <h2>5.2 Response Time Filter</h2>
+            <table>
+                <thead><tr><th>Filter</th><th>Shows</th></tr></thead>
+                <tbody>
+                    <tr><td>All Responses</td><td>All active (pending/in-progress) calls</td></tr>
+                    <tr><td>< 3 minutes</td><td>Resolved calls answered within 3 min</td></tr>
+                    <tr><td>3-5 minutes</td><td>Resolved calls answered in 3-5 min</td></tr>
+                    <tr><td>5-10 minutes</td><td>Resolved calls answered in 5-10 min</td></tr>
+                    <tr><td>> 10 minutes</td><td>Resolved calls answered after 10 min</td></tr>
+                </tbody>
+            </table>
+
+            <h2>5.3 Active Calls Table</h2>
+            <p>Displays all currently active calls with: Location, Room, Type, Station, Time Logged, Status, and Wait Time.</p>
+
+            <h2>5.4 Export Options</h2>
+            <ul class="feature-list">
+                <li><strong>Export Excel</strong> – Download as .xlsx spreadsheet</li>
+                <li><strong>Export PDF</strong> – Download as formatted PDF</li>
+            </ul>
+        </section>
+
+        <!-- Section 6: LED Dashboard -->
+        <section class="section" style="margin-top: 20px;" id="led">
+            <h1>6. LED Dashboard (Live Monitor)</h1>
+            <p>Full-screen real-time monitoring interface for wall-mounted displays in nurse stations.</p>
+
+            <h2>6.1 Accessing LED Dashboard</h2>
+            <ol class="steps">
+                <li>Click <strong>"LED Dashboard"</strong> in the sidebar</li>
+                <li>Dashboard opens in full-screen mode</li>
+                <li>Press <strong>Ctrl+S</strong> to exit and return to Overview</li>
+            </ol>
+
+            <h2>6.2 Understanding Call Cards</h2>
+            <table>
+                <thead><tr><th>Element</th><th>Description</th></tr></thead>
+                <tbody>
+                    <tr><td><strong>Call ID & Room</strong></td><td>Port identifier and Room Type (e.g., T-201 Private)</td></tr>
+                    <tr><td><strong>Duration</strong></td><td>Time elapsed since call initiated (MM:SS)</td></tr>
+                    <tr><td><strong>Progress Bar</strong></td><td>Visual urgency indicator</td></tr>
+                    <tr><td><strong>Call Time</strong></td><td>Exact time the call was recorded</td></tr>
+                </tbody>
+            </table>
+
+            <div class="page-break"></div>
+
+            <h2>6.3 Color Coding (Configurable)</h2>
+            <div class="color-legend">
+                <div class="color-item"><div class="color-dot color-green"></div><strong>Green</strong> – Normal (within threshold)</div>
+                <div class="color-item"><div class="color-dot color-orange"></div><strong>Orange</strong> – Warning (needs attention)</div>
+                <div class="color-item"><div class="color-dot color-red"></div><strong>Red</strong> – Critical (immediate response)</div>
+            </div>
+
+            <div class="warning-box">
+                <strong>⚠️ Priority:</strong> Toilet calls are <strong>always displayed first</strong> as higher priority.
+            </div>
+
+            <div class="info-box">
+                <strong>💡 Tip:</strong> LED thresholds can be configured in <strong>Shift Timings & LED Config</strong> by administrators.
+            </div>
+        </section>
+
+        <!-- Section 7: Calls Frequency -->
+        <section class="section page-break" style="margin-top: 20px;" id="frequency">
+            <h1>7. Calls Frequency Dashboard</h1>
+            <p>Analyze call patterns and trends over time with interactive charts.</p>
+
+            <h2>7.1 Filters</h2>
+            <ul class="feature-list">
+                <li><strong>Date Range</strong> – Today, Last 7 Days, Last 30 Days, or Custom</li>
+                <li><strong>Station Filter</strong> – Filter by specific ward/station</li>
+                <li><strong>Floor Filter</strong> – Filter by hospital floor</li>
+                <li><strong>Shift Filter</strong> – Morning, Evening, Night, or All</li>
+            </ul>
+
+            <h2>7.2 Visualizations</h2>
+            <ul class="feature-list">
+                <li><strong>Bar/Line Chart</strong> – Daily call trends with shift breakdown</li>
+                <li><strong>Trend Table</strong> – Detailed data with sorting capabilities</li>
+            </ul>
+
+            <h2>7.3 KPI Cards</h2>
+            <table>
+                <thead><tr><th>Metric</th><th>Description</th></tr></thead>
+                <tbody>
+                    <tr><td>Total Calls</td><td>Total number of calls in selected period</td></tr>
+                    <tr><td>Daily Average</td><td>Average calls per day</td></tr>
+                    <tr><td>Peak Hour</td><td>Hour with most calls</td></tr>
+                    <tr><td>Busiest Day</td><td>Day of week with most calls</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Section 8: Response Time -->
+        <section class="section page-break" style="margin-top: 20px;" id="response">
+            <h1>8. Calls Response Time Dashboard</h1>
+            <p>Monitor and analyze response time performance across shifts and stations.</p>
+
+            <h2>8.1 KPI Cards</h2>
+            <table>
+                <thead><tr><th>Metric</th><th>Description</th></tr></thead>
+                <tbody>
+                    <tr><td>Average Response</td><td>Mean response time for the period</td></tr>
+                    <tr><td>Fastest Response</td><td>Quickest response recorded</td></tr>
+                    <tr><td>Slowest Response</td><td>Longest response recorded</td></tr>
+                    <tr><td>Goal Achievement</td><td>% of calls meeting target response time</td></tr>
+                </tbody>
+            </table>
+
+            <h2>8.2 Response Time Distribution</h2>
+            <ul class="feature-list">
+                <li>Calls answered < 3 minutes</li>
+                <li>Calls answered 3-5 minutes</li>
+                <li>Calls answered 5-10 minutes</li>
+                <li>Calls answered > 10 minutes</li>
+            </ul>
+
+            <h2>8.3 Charts</h2>
+            <ul class="feature-list">
+                <li><strong>Bar/Line Chart</strong> – Response time trends by day/shift</li>
+                <li><strong>Trend Table</strong> – Detailed sortable data</li>
+            </ul>
+        </section>
+
+        <!-- Section 9: Admin Panel -->
+        <section class="section page-break" style="margin-top: 20px;" id="admin">
+            <h1>9. Admin Panel</h1>
+            <div class="warning-box">
+                <strong>🔒 Access Restricted:</strong> Admin Panel is accessible to Administrator roles only.
+            </div>
+
+            <h2>9.1 Devices Management</h2>
+            <p>View and manage nurse calling hardware devices.</p>
+            <ul class="feature-list">
+                <li>View all connected devices with online/offline status</li>
+                <li>Assign devices to rooms</li>
+                <li>Access Device Control Panel for port configuration</li>
+                <li>Import devices via Excel</li>
+            </ul>
+
+            <h2>9.2 Beds Management</h2>
+            <p>Manage bed/port assignments to devices.</p>
+            <h3>Adding a New Bed:</h3>
+            <ol class="steps">
+                <li>Click <strong>"Add Bed"</strong></li>
+                <li>Select Room from dropdown</li>
+                <li>Choose Device with available ports</li>
+                <li>Select Port number (1-6)</li>
+                <li>Enter Bed identifier (e.g., "B-201")</li>
+                <li>Set Port Type (BED or TOILET)</li>
+                <li>Click <strong>"Create"</strong></li>
+            </ol>
+
+            <h2>9.3 Rooms Management</h2>
+            <p>Manage hospital rooms with room types.</p>
+            <ul class="feature-list">
+                <li>Add/Edit/Delete rooms</li>
+                <li>Assign rooms to stations (wards)</li>
+                <li>Set room types (Private, Semi-Private, General Ward, etc.)</li>
+                <li>Manage Room Type configurations</li>
+                <li>Import rooms via Excel</li>
+            </ul>
+
+            <h2>9.4 Wards Management</h2>
+            <p>Manage nursing stations/wards.</p>
+            <ul class="feature-list">
+                <li>Create new wards</li>
+                <li>Assign wards to floors</li>
+                <li>Configure ward display names</li>
+                <li>View ward statistics</li>
+            </ul>
+
+            <h2>9.5 Floors Management</h2>
+            <p>Manage hospital floors.</p>
+            <ul class="feature-list">
+                <li>Add/Edit floors</li>
+                <li>Set floor numbers and names</li>
+                <li>Import floors via Excel</li>
+            </ul>
+
+            <div class="page-break"></div>
+
+            <h2>9.6 Staff Management</h2>
+            <p>Manage system user accounts.</p>
+            <h3>Adding a New User:</h3>
+            <ol class="steps">
+                <li>Click <strong>"Add Staff"</strong></li>
+                <li>Enter Name, Email, Password</li>
+                <li>Select Role from dropdown</li>
+                <li>Assign Station(s) if applicable</li>
+                <li>Set Shift (for Shift Incharge role)</li>
+                <li>Click <strong>"Create"</strong></li>
+            </ol>
+
+            <h2>9.7 Staff Roles</h2>
+            <p>Configure role permissions and access levels.</p>
+            <ul class="feature-list">
+                <li>Create custom roles</li>
+                <li>Set access levels (1-100)</li>
+                <li>Configure station/shift access</li>
+                <li>Manage system vs custom roles</li>
+            </ul>
+
+            <h2>9.8 Staff Activity Report</h2>
+            <p>View staff login/logout activity logs.</p>
+            <ul class="feature-list">
+                <li>Filter by time period (24h, 7d, 30d, custom)</li>
+                <li>Search by name, email, or role</li>
+                <li>View session duration</li>
+                <li>Export to Excel/PDF</li>
+            </ul>
+
+            <h2>9.9 Shift Timings & LED Config</h2>
+            <p>Configure shift schedules and LED display settings.</p>
+            <h3>Shift Timings:</h3>
+            <table>
+                <thead><tr><th>Shift</th><th>Default Start</th><th>Default End</th></tr></thead>
+                <tbody>
+                    <tr><td>Morning</td><td>08:30 AM</td><td>02:30 PM</td></tr>
+                    <tr><td>Evening</td><td>02:30 PM</td><td>08:30 PM</td></tr>
+                    <tr><td>Night</td><td>08:30 PM</td><td>08:30 AM</td></tr>
+                </tbody>
+            </table>
+            <h3>LED Configuration:</h3>
+            <ul class="feature-list">
+                <li>Set warning threshold (minutes before orange color)</li>
+                <li>Set critical threshold (minutes before red color)</li>
+                <li>Configure per station or global</li>
+            </ul>
+        </section>
+
+        <!-- Section 10: Reports -->
+        <section class="section page-break" style="margin-top: 20px;" id="reports">
+            <h1>10. Reports & Analytics</h1>
+
+            <h2>10.1 Export Options</h2>
+            <p>Available in all dashboards:</p>
+            <ul class="feature-list">
+                <li><strong>Excel Export</strong> – Click "Export Excel" for .xlsx file</li>
+                <li><strong>PDF Export</strong> – Click "Export PDF" for formatted document</li>
+            </ul>
+
+            <h2>10.2 Report Types</h2>
+            <table>
+                <thead><tr><th>Report</th><th>Data Included</th></tr></thead>
+                <tbody>
+                    <tr><td>Overview Export</td><td>Active calls, KPI stats, call history</td></tr>
+                    <tr><td>Frequency Report</td><td>Call counts, trends, peak hours by shift</td></tr>
+                    <tr><td>Response Time Report</td><td>Response times, distributions, averages</td></tr>
+                    <tr><td>Staff Activity Report</td><td>Login logs, session durations</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Section 11: Troubleshooting -->
+        <section class="section" style="margin-top: 20px;" id="troubleshooting">
+            <h1>11. Troubleshooting</h1>
+
+            <h2>11.1 Common Issues</h2>
+
+            <h3>Dashboard not updating in real-time</h3>
+            <ul class="feature-list">
+                <li>Check internet connection</li>
+                <li>Refresh the page (F5)</li>
+                <li>Ensure browser allows WebSocket connections</li>
+            </ul>
+
+            <h3>Cannot see calls for my station</h3>
+            <ul class="feature-list">
+                <li>Verify correct account login</li>
+                <li>Check station assignment with administrator</li>
+                <li>Ensure correct shift timing</li>
+            </ul>
+
+            <h3>Device showing as Offline</h3>
+            <ul class="feature-list">
+                <li>Check device power supply</li>
+                <li>Verify WiFi connectivity</li>
+                <li>Device will auto-reconnect and sync data</li>
+            </ul>
+
+            <h2>11.2 Data Sync After Offline</h2>
+            <ol class="steps">
+                <li>Device stores call events locally when offline</li>
+                <li>When WiFi reconnects, device sends heartbeat</li>
+                <li>System automatically fetches stored data</li>
+                <li>Events processed with correct timestamps</li>
+                <li>Active calls appear on dashboard</li>
+            </ol>
+
+            <div class="success-box">
+                <strong>✅ Good to know:</strong> Response times use original timestamps for accurate analytics even after offline periods.
+            </div>
+        </section>
+
+        <!-- Section 12: Appendix -->
+        <section class="section page-break" style="margin-top: 20px;" id="appendix">
+            <h1>12. Appendices</h1>
+
+            <h2>Appendix A: Keyboard Shortcuts</h2>
+            <table>
+                <thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
+                <tbody>
+                    <tr><td><strong>Ctrl+S</strong></td><td>Exit LED Dashboard</td></tr>
+                    <tr><td><strong>Ctrl+B</strong></td><td>Toggle Sidebar</td></tr>
+                    <tr><td><strong>F5</strong></td><td>Refresh page</td></tr>
+                    <tr><td><strong>Esc</strong></td><td>Close modal/popup</td></tr>
+                </tbody>
+            </table>
+
+            <h2>Appendix B: Room Types</h2>
+            <table>
+                <thead><tr><th>Code</th><th>Name</th><th>Short Name</th></tr></thead>
+                <tbody>
+                    <tr><td>PRIVATE_ROOM</td><td>Private Room</td><td>Pvt. Room</td></tr>
+                    <tr><td>SEMI_PRIVATE_M</td><td>Semi-Private Male</td><td>S-Pvt Bed-M</td></tr>
+                    <tr><td>SEMI_PRIVATE_F</td><td>Semi-Private Female</td><td>S-Pvt Bed-F</td></tr>
+                    <tr><td>GENERAL_WARD_M</td><td>General Ward Male</td><td>GW-M</td></tr>
+                    <tr><td>GENERAL_WARD_F</td><td>General Ward Female</td><td>GW-F</td></tr>
+                    <tr><td>GENERAL_WARD</td><td>General Ward</td><td>General Ward</td></tr>
+                </tbody>
+            </table>
+
+            <div class="page-break"></div>
+
+            <h2>Appendix C: Status Indicators</h2>
+            <h3>Call Status:</h3>
+            <div class="color-legend">
+                <div class="color-item"><div class="color-dot color-yellow"></div><strong>Pending</strong> – Waiting for response</div>
+                <div class="color-item"><div class="color-dot color-blue"></div><strong>In Progress</strong> – Nurse attending</div>
+                <div class="color-item"><div class="color-dot color-green"></div><strong>Resolved</strong> – Completed</div>
+            </div>
+            <h3>Device Status:</h3>
+            <div class="color-legend">
+                <div class="color-item"><div class="color-dot color-green"></div><strong>Online</strong> – Connected</div>
+                <div class="color-item"><div class="color-dot color-red"></div><strong>Offline</strong> – Disconnected</div>
+                <div class="color-item"><div class="color-dot color-yellow"></div><strong>Test Mode</strong> – Maintenance</div>
+            </div>
+
+            <h2>Appendix D: Hospital Structure</h2>
+            <p>Default setup for Imam Clinic:</p>
+            <table>
+                <thead><tr><th>Floor</th><th>Ward</th><th>Rooms</th></tr></thead>
+                <tbody>
+                    <tr><td>First Floor</td><td>Ward-1</td><td>201-220 (Private Rooms)</td></tr>
+                    <tr><td>First Floor</td><td>Ward-2</td><td>252-282 (Semi-Private & General)</td></tr>
+                    <tr><td>Second Floor</td><td>Ward-3</td><td>301-314, 351-358 (Private & General)</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Footer -->
+        <div class="page-footer">
+            <div style="margin-bottom: 20px;">
+                <img src="https://asani.io/wp-content/uploads/2025/02/Asani_logos-07-scaled.png" alt="Asani" style="max-height: 50px; margin: 0 15px;">
+                <img src="https://www.imamclinic.com/assets/images/imam-logo.png" alt="Imam Clinic" style="max-height: 50px; margin: 0 15px;">
+            </div>
+            <p><strong>© 2026 Asani.io - All Rights Reserved</strong></p>
+        </div>
+    </div>
+</body>
+</html>

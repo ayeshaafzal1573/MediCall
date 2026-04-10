@@ -1,0 +1,10 @@
+dashboard.jsx
+*.pdf
+*Images 
+*.docx
+*.ino
+build/
+*.exe
+*.zip
+*.msi
+*.md

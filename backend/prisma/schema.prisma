@@ -1,0 +1,589 @@
+// Nurse Calling System (NCS) - Modular Database Schema v2.1
+// PostgreSQL Database Schema for Hospital Call System
+// Architecture: 1 Device = 1 Room (hardware unit with multiple ports for beds/toilets)
+// Supports modular device management, RBAC, and scope-based access control
+// Designed to fit any hospital architecture
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// CORE STRUCTURE MODELS
+// ============================================
+
+/// Floor represents a physical floor in the hospital
+model Floor {
+  id          String   @id @default(uuid())
+  floorNumber String   @unique @db.VarChar(10) // "1", "2", etc.
+  name        String?  @db.VarChar(100) // Optional descriptive name
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  stations Station[]
+
+  @@map("floors")
+  @@index([floorNumber])
+}
+
+/// Station (Ward/Nursing Station) represents a nursing station on a floor
+model Station {
+  id          String   @id @default(uuid())
+  floorId     String
+  name        String   @db.VarChar(50) // "Ward-1", "Ward-2", etc.
+  description String?  @db.VarChar(255)
+  screenName  String?  @db.VarChar(100) // Display name for LED screens
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  floor              Floor              @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  rooms              Room[]
+  events             CallEvent[]
+  userAssignments    UserStationAssignment[]
+
+  @@unique([floorId, name])
+  @@map("stations")
+  @@index([floorId])
+  @@index([name])
+}
+
+/// RoomTypeConfig stores configurable room types for the hospital
+/// Replaces the static enum with a dynamic, database-driven approach
+model RoomTypeConfig {
+  id          String   @id @default(uuid())
+  code        String   @unique @db.VarChar(50) // e.g., "PRIVATE_ROOM", "GW_M"
+  name        String   @db.VarChar(100) // e.g., "Private Room"
+  shortName   String?  @db.VarChar(20) // e.g., "Pvt. Room" - for display on LED screens
+  description String?  @db.VarChar(255)
+  isDefault   Boolean  @default(false) // Default room types from seed
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  rooms Room[]
+
+  @@map("room_type_configs")
+  @@index([code])
+  @@index([isActive])
+}
+
+/// Room represents a patient room within a station
+model Room {
+  id          String   @id @default(uuid())
+  stationId   String
+  roomNumber  String   @db.VarChar(20) // "201", "202", "301", etc.
+  roomTypeId  String   // Reference to RoomTypeConfig
+  displayName String?  @db.VarChar(100) // Custom display name (renamed)
+  description String?  @db.VarChar(255)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  station           Station            @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  roomType          RoomTypeConfig     @relation(fields: [roomTypeId], references: [id])
+  devices           Device[]           // Devices in this room (typically 1, but supports 2)
+  ports             DevicePort[]       // Ports assigned to this room (can be from any device)
+  events            CallEvent[]
+  deviceHistoryFrom DeviceHistory[] @relation("DeviceHistoryFromRoom")
+  deviceHistoryTo   DeviceHistory[] @relation("DeviceHistoryToRoom")
+
+  @@unique([stationId, roomNumber])
+  @@map("rooms")
+  @@index([stationId])
+  @@index([roomNumber])
+  @@index([roomTypeId])
+}
+
+// ============================================
+// DEVICE MODELS (1 DEVICE = 1 ROOM ARCHITECTURE)
+// ============================================
+
+/// DeviceStatus enum for device operational status
+enum DeviceStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+  RETIRED
+}
+
+/// ConnectionStatus enum for device connectivity
+enum ConnectionStatus {
+  ONLINE      // Connected to WiFi and MQTT, receiving status heartbeats
+  OFFLINE     // MQTT connection lost (status topic stopped for 10s+) - triggers HTTP fallback
+  AP_MODE     // Access Point mode (WiFi credentials wrong/network down)
+  CONNECTING  // Attempting to connect
+}
+
+/// SyncStatus enum for event synchronization
+enum SyncStatus {
+  SYNCED       // Event synced to database
+  PENDING      // Event pending sync (offline)
+  SYNCING      // Currently syncing
+}
+
+/// PortType enum for device port types
+enum PortType {
+  BED
+  TOILET
+}
+
+/// Device represents a physical hardware unit installed in a room
+/// Architecture: Typically 1 Device = 1 Room, but supports 2 Devices per Room (rare case)
+/// Devices can exist without room assignment initially - assigned later via admin panel
+model Device {
+  id            String       @id @default(uuid())
+  deviceId      String       @unique @db.VarChar(50) // IMEI/DeviceID from MQTT topic (e.g., "NCSABCDE")
+  roomId        String?      // Room assignment (optional - assigned via admin panel)
+  displayName   String?      @db.VarChar(100) // Custom display name (renamed)
+  manufacturer  String?      @db.VarChar(100)
+  model         String?      @db.VarChar(100)
+  serialNumber  String?      @unique @db.VarChar(100)
+  firmwareVersion String?    @db.VarChar(50)
+  totalPorts    Int          @default(6) // Number of ports available (6+)
+  status        DeviceStatus @default(ACTIVE)
+  
+  // Connection Status
+  connectionStatus ConnectionStatus @default(OFFLINE)
+  lastSeenAt       DateTime?        // Last heartbeat/status update
+  lastConnectedAt  DateTime?        // Last successful WiFi/MQTT connection
+  lastDisconnectedAt DateTime?      // Last disconnection time
+  ipAddress        String?          @db.VarChar(50) // Device IP address (from status topic)
+  
+  // Test Mode (from hardware "m" field: 0=test mode, 1=active mode)
+  testMode         Boolean          @default(false) // false=test (0), true=active (1)
+  
+  // MQTT Configuration
+  mqttBrokerHost   String?   @db.VarChar(255) // MQTT broker address
+  mqttBrokerPort   Int?      // MQTT broker port
+  mqttTopicPrefix  String?   @db.VarChar(100) // e.g., "ah/2/NCS"
+  mqttClientId     String?   @db.VarChar(100) // MQTT client identifier
+  
+  // WiFi Configuration
+  wifiSsid         String?   @db.VarChar(100) // WiFi SSID
+  wifiPassword     String?   @db.VarChar(255) // WiFi password (encrypted)
+  apModeSsid       String?   @db.VarChar(100) // AP Mode SSID (e.g., "Asani NCS Secured")
+  apModePassword   String?   @db.VarChar(255) // AP Mode password (Device ID)
+  
+  // NTP Configuration
+  ntpServer        String?   @db.VarChar(255) // NTP server address
+  timeSyncedAt     DateTime? // Last successful NTP sync
+  timeOffset       Int?      // Time offset in seconds (if NTP fails)
+  
+  // Device State
+  eepromState      Json?     // Current EEPROM state (all 6 ports state)
+  csvLogPath       String?   @db.VarChar(500) // Path to CSV log file (if stored)
+  
+  purchaseDate  DateTime?
+  warrantyExpiry DateTime?
+  notes         String?      @db.Text
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  // Relations
+  room          Room?        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  ports         DevicePort[] // Multiple ports (beds/toilets) on this device
+  events        CallEvent[]  // Events from ports on this device
+  history       DeviceHistory[]
+  heartbeats    DeviceHeartbeat[] // Heartbeat/status updates
+  syncEvents    DeviceSyncEvent[] // Startup sync events
+
+  @@map("devices")
+  @@index([deviceId])
+  @@index([roomId])
+  @@index([status])
+  @@index([connectionStatus])
+  @@index([lastSeenAt])
+}
+
+/// DevicePort represents a port on a device (for bed or toilet)
+/// Each device has multiple ports (6+) that can be configured as beds or toilets
+model DevicePort {
+  id            String       @id @default(uuid())
+  deviceId      String?      // Reference to parent device (optional - beds/toilets can be pre-created without device)
+  roomId        String?      // Room this specific port is assigned to (can differ from device's main room)
+  portNumber    Int          // Port number on device (1, 2, 3, etc.)
+  portId        String       @unique @db.VarChar(50) // "B-201", "T-201", etc. (nomenclature identifier)
+  portType      PortType     // BED or TOILET
+  displayName   String?      @db.VarChar(100) // Custom display name (e.g., "Bed - Room 201")
+  mqttTopic     String?      @db.VarChar(200) // MQTT topic for this port (e.g., "ah/2/NCS/{deviceId}/{portNumber}/t")
+  isActive      Boolean      @default(true)
+  notes         String?      @db.Text
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  // Relations
+  device        Device?      @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  room          Room?        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  events        CallEvent[]  // Events from this specific port
+
+  @@map("device_ports")
+  @@index([deviceId])
+  @@index([roomId])
+  @@index([portId])
+  @@index([portType])
+  @@index([isActive])
+}
+
+/// DeviceHistory tracks all device movements between rooms (audit trail)
+/// Note: Since 1 Device = 1 Room, moving device means moving to different room
+model DeviceHistory {
+  id            String   @id @default(uuid())
+  deviceId      String
+  fromRoomId    String?  // Previous room (null if new device)
+  toRoomId      String   // New room
+  movedAt       DateTime @default(now())
+  movedBy       String?  @db.VarChar(100)
+  reason        String?  @db.VarChar(255) // "Maintenance", "Room change", etc.
+  notes         String?  @db.Text
+
+  // Relations
+  device   Device  @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  fromRoom Room?   @relation("DeviceHistoryFromRoom", fields: [fromRoomId], references: [id], onDelete: SetNull)
+  toRoom   Room    @relation("DeviceHistoryToRoom", fields: [toRoomId], references: [id], onDelete: Cascade)
+
+  @@map("device_history")
+  @@index([deviceId])
+  @@index([toRoomId])
+  @@index([movedAt])
+}
+
+// ============================================
+// DEVICE CONNECTIVITY & MQTT MODELS
+// ============================================
+
+/// DeviceHeartbeat tracks device status/heartbeat messages
+/// Published to /s topic: ah/2/NCS/<DeviceID>/s
+model DeviceHeartbeat {
+  id            String   @id @default(uuid())
+  deviceId      String
+  connectionStatus ConnectionStatus
+  wifiConnected Boolean  @default(false)
+  mqttConnected Boolean  @default(false)
+  ntpSynced     Boolean  @default(false)
+  apModeActive  Boolean  @default(false) // Access Point mode active
+  firmwareVersion String? @db.VarChar(50)
+  uptimeSeconds  Int?     // Device uptime in seconds
+  freeMemory     Int?     // Free memory in bytes
+  rssi           Int?     // WiFi signal strength
+  ipAddress      String?  @db.VarChar(50) // Device IP address
+  testMode       Boolean  @default(false) // Test mode: false=test (0), true=active (1) from \"m\" field
+  mqttTopic      String?  @db.VarChar(500) // e.g., "ah/2/NCS/D-201/s"
+  receivedAt     DateTime @default(now())
+  metadata       Json?    // Additional heartbeat data
+
+  // Relations
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@map("device_heartbeats")
+  @@index([deviceId])
+  @@index([receivedAt])
+  @@index([connectionStatus])
+}
+
+/// DeviceSyncEvent tracks startup synchronization events
+/// When device reconnects, it publishes state of all 6 ports
+/// Topics: ah/2/NCS/<DeviceID>/1/t, ah/2/NCS/<DeviceID>/2/t, etc.
+model DeviceSyncEvent {
+  id            String   @id @default(uuid())
+  deviceId      String
+  portNumber    Int      // Port number (1-6)
+  portId        String?  // Port ID (B-201, T-201, etc.)
+  eventType     EventType // CALL or RESET
+  isActive      Boolean  // Current state (LED ON/OFF)
+  relayActivated Boolean // Relay state
+  timestamp     DateTime // Event timestamp from device
+  mqttTopic     String?  @db.VarChar(500) // e.g., "ah/2/NCS/D-201/1/t"
+  receivedAt    DateTime @default(now())
+  syncedAt      DateTime @default(now())
+  metadata      Json?    // Additional sync data
+
+  // Relations
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@map("device_sync_events")
+  @@index([deviceId])
+  @@index([portNumber])
+  @@index([receivedAt])
+  @@index([syncedAt])
+}
+
+// ============================================
+// USER & NURSE MODELS (RBAC)
+// ============================================
+
+/// UserRole enum - Kept for backward compatibility
+enum UserRole {
+  ADMIN              // Administration IT - Super user - full system access
+  HON                // Head of Nursing - All wards & all shifts
+  HN                 // Head Nurse - 1 ward assigned & all shifts
+  SNI                // Shift Incharge - Only assigned ward & shift
+}
+
+/// Role model - Dynamic role management for staff
+model Role {
+  id          String   @id @default(uuid())
+  code        String   @unique @db.VarChar(20)  // Short code: ADMIN, HON, HN, SNI, etc.
+  name        String   @db.VarChar(100)         // Display name: "Head of Nursing"
+  description String?  @db.VarChar(255)         // Description of role permissions
+  accessLevel Int      @default(1)              // Higher = more access (ADMIN=100, HON=80, HN=60, SNI=40)
+  canAccessAllStations Boolean @default(false)  // Can access all stations without assignment
+  canAccessAllShifts   Boolean @default(false)  // Can access all shifts
+  isSystemRole Boolean @default(false)          // System roles cannot be deleted
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  users       User[]
+
+  @@map("roles")
+  @@index([code])
+  @@index([isActive])
+}
+
+/// User represents system users with RBAC
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique @db.VarChar(255)
+  password  String   @db.VarChar(255) // Should be hashed in application
+  name      String   @db.VarChar(100)
+  role      UserRole                  // Kept for backward compatibility
+  roleId    String?                   // FK to Role table for dynamic roles
+  shift     String?  @db.VarChar(20) // MORNING, EVENING, NIGHT
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  roleRef                Role? @relation(fields: [roleId], references: [id])
+  stationAssignments UserStationAssignment[] // RBAC: Scope-based access
+  assignedCallEvents CallEvent[] @relation("UserCallEvents")
+  resetCallEvents    CallEvent[] @relation("UserResetEvents")
+  loggedEvents       CallEvent[] @relation("UserLoggedEvents") // Events logged by this user
+  loginLogs          UserLoginLog[] // Login/logout tracking
+
+  @@map("users")
+  @@index([email])
+  @@index([role])
+  @@index([roleId])
+}
+
+/// UserStationAssignment - RBAC Scope: Maps users to stations they can access
+/// ADMIN: No assignment needed (access all)
+/// HOUSE_OF_NURSING (HON): No assignment needed (access all wards, all shifts)
+/// HOUSE_NURSING (HN): Must have 1 ward assigned, all shifts
+/// SHIFT_INCHARGE (SI): Must have 1 ward assigned, specific shift only
+model UserStationAssignment {
+  id          String   @id @default(uuid())
+  userId      String
+  stationId   String
+  shift       Shift?   // Shift assignment (null = all shifts, specific shift for SI)
+  assignedAt DateTime @default(now())
+  assignedBy  String?  @db.VarChar(100) // User who made the assignment
+  unassignedAt DateTime?
+  unassignedBy String?  @db.VarChar(100)
+  isActive    Boolean  @default(true)
+
+  // Relations
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  station Station @relation(fields: [stationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, stationId, isActive])
+  @@map("user_station_assignments")
+  @@index([userId])
+  @@index([stationId])
+  @@index([shift])
+  @@index([isActive])
+}
+
+// Note: Nurses are not stored in database - SNI (Shift Incharge) assigns any nurse name to calls
+
+// ============================================
+// USER ACTIVITY & REPORTING MODELS
+// ============================================
+
+/// UserLoginLog tracks user login and logout activities
+model UserLoginLog {
+  id            String   @id @default(uuid())
+  userId        String
+  loginAt       DateTime @default(now()) // When user logged in
+  logoutAt      DateTime? // When user logged out (null if still logged in)
+  sessionDuration Int?   // Session duration in seconds (calculated when logoutAt is set)
+  ipAddress     String?  @db.VarChar(50) // IP address from which user logged in
+  userAgent     String?  @db.VarChar(500) // User agent string
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_login_logs")
+  @@index([userId])
+  @@index([loginAt])
+  @@index([logoutAt])
+  @@index([createdAt])
+}
+
+// ============================================
+// EVENT MODELS
+// ============================================
+
+/// Shift enum for hospital shifts
+enum Shift {
+  MORNING  // 08:30 - 14:30
+  EVENING  // 14:30 - 20:30
+  NIGHT    // 20:30 - 08:30
+}
+
+/// EventType enum for call events
+enum EventType {
+  CALL
+  RESET
+}
+
+/// Priority enum for call priority levels
+/// Note: Beds default to NORMAL, Toilets default to HIGH
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  CRITICAL
+}
+
+/// CallStatus enum for call resolution status
+enum CallStatus {
+  PENDING
+  IN_PROGRESS
+  RESOLVED
+  CANCELLED
+}
+
+/// CallEvent represents a call or reset event from a device port
+/// Events come from device ports (beds/toilets), not devices directly
+model CallEvent {
+  id                 String     @id @default(uuid())
+  eventType         EventType
+  portId            String      // Reference to DevicePort (B-201, T-201, etc.)
+  deviceId          String      // Reference to Device (D-201, etc.)
+  roomId            String
+  stationId         String
+  shift             Shift
+  priority          Priority   // NORMAL for BED, HIGH for TOILET (set by application logic)
+  status            CallStatus @default(PENDING)
+  timestamp         DateTime   @default(now())
+  
+  // Response tracking (for reset events)
+  responseTimeSeconds Int?     // Time taken to respond in seconds (calculated: resetTime - callTime)
+  resetBy            String?   @db.VarChar(100) // Nurse name assigned by SNI (Shift Incharge) who reset
+  resetAt            DateTime? // When the call was reset
+  
+  // Logged By - Shift In-charge who logged this event
+  loggedBy           String?   @db.VarChar(100) // Name of Shift In-charge
+  loggedByUserId        String?   // Reference to User who logged (for SNI)
+  
+  // MQTT Communication
+  mqttTopic          String?   @db.VarChar(500) // e.g., "ah/2/NCS/D-201/1/t"
+  mqttReceivedAt     DateTime? // When event was received via MQTT
+  mqttPublishedAt    DateTime? // When event was published by device
+  
+  // Offline Event Handling
+  syncStatus         SyncStatus @default(SYNCED) // SYNCED, PENDING, SYNCING
+  wasOffline         Boolean    @default(false) // Event occurred while device was offline
+  offlineTimestamp   DateTime?  // Original timestamp from device (may be relative if NTP failed)
+  syncedAt           DateTime?  // When event was synced to database
+  
+  // CSV Log Reference (if event was logged to CSV first)
+  csvLogLine         Int?      // Line number in CSV log
+  csvLogPath         String?   @db.VarChar(500) // Path to CSV log file
+  
+  // Additional metadata
+  metadata           Json?     // Store additional event data as JSON
+  
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  // Relations
+  port      DevicePort @relation(fields: [portId], references: [id], onDelete: Cascade)
+  device    Device     @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  room      Room       @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  station   Station    @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  
+  // Optional relations for user tracking
+  assignedUser  User?  @relation("UserCallEvents", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  assignedUserId String?
+  resetUser     User?  @relation("UserResetEvents", fields: [resetUserId], references: [id], onDelete: SetNull)
+  resetUserId   String?
+  
+  loggedByUser  User?  @relation("UserLoggedEvents", fields: [loggedByUserId], references: [id], onDelete: SetNull)
+  
+  // Nurse tracking (nurses are just names, not stored in DB)
+  assignedNurseName String? @db.VarChar(100) // Nurse name assigned by SNI (Shift Incharge)
+
+  @@map("call_events")
+  @@index([portId])
+  @@index([deviceId])
+  @@index([roomId])
+  @@index([stationId])
+  @@index([eventType])
+  @@index([shift])
+  @@index([timestamp])
+  @@index([status])
+  @@index([priority])
+  @@index([loggedByUserId])
+  @@index([syncStatus])
+  @@index([wasOffline])
+  @@index([createdAt])
+}
+
+// ============================================
+// SYSTEM CONFIGURATION MODELS
+// ============================================
+
+/// SystemConfig stores system-wide configuration
+model SystemConfig {
+  id        String   @id @default(uuid())
+  key       String   @unique @db.VarChar(100)
+  value     String   @db.Text
+  category  String?  @db.VarChar(50) // "MQTT", "SHIFT", "GENERAL", etc.
+  description String? @db.VarChar(255)
+  updatedAt DateTime @updatedAt
+  updatedBy String?  @db.VarChar(100)
+
+  @@map("system_config")
+  @@index([key])
+  @@index([category])
+}
+
+// ============================================
+// LED DASHBOARD CONFIGURATION MODELS
+// ============================================
+
+/// LEDIndicatorConfig stores LED dashboard indicator color configuration
+/// Configurable time thresholds for color indicators displayed on LED Dashboard cards
+model LEDIndicatorConfig {
+  id            String   @id @default(uuid())
+  name          String   @unique @db.VarChar(100) // Configuration name (e.g., "Default", "Custom")
+  greenThreshold Int      @default(5) // Green indicator: 0 to this value (in minutes)
+  orangeThreshold Int     @default(10) // Orange indicator: > greenThreshold and <= this value (in minutes)
+  // Red indicator: > orangeThreshold (no threshold needed, calculated)
+  description   String?  @db.VarChar(255)
+  isActive      Boolean  @default(true) // Only one active configuration at a time
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  updatedBy     String?  @db.VarChar(100) // User who updated this configuration
+
+  @@map("led_indicator_configs")
+  @@index([isActive])
+  @@index([name])
+}
