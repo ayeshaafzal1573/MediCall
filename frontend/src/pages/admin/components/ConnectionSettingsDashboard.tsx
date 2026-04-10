@@ -22,6 +22,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
     localBrokerPort: 1883,
     cloudBrokerUrl: "",
     cloudBrokerPort: 8883,
+    mqttTopicPrefix: "ah/2/NCS",
     databaseUrl: "",
   });
 
@@ -44,6 +45,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
           localBrokerPort: data.localBrokerPort || 1883,
           cloudBrokerUrl: data.cloudBrokerUrl || "",
           cloudBrokerPort: data.cloudBrokerPort || 8883,
+          mqttTopicPrefix: data.mqttTopicPrefix || "ah/2/NCS",
           databaseUrl: data.databaseUrl || "",
         });
       }
@@ -238,6 +240,16 @@ const ConnectionSettingsDashboard: React.FC = () => {
                 onChange={(e) => setConfig({ ...config, cloudBrokerPort: parseInt(e.target.value) || 8883 })}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
                 placeholder="8883"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">MQTT Topic Prefix</label>
+              <input
+                type="text"
+                value={config.mqttTopicPrefix}
+                onChange={(e) => setConfig({ ...config, mqttTopicPrefix: e.target.value })}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
+                placeholder="e.g., ah/2/NCS"
               />
             </div>
           </div>

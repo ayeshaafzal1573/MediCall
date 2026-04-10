@@ -145,6 +145,7 @@ export class MqttController {
         localBrokerPort: parseInt(env['Local_Broker_PORT'] || process.env.Local_Broker_PORT || '1883', 10),
         cloudBrokerUrl: env['Cloud_Broker_URL'] || process.env.Cloud_Broker_URL || '',
         cloudBrokerPort: parseInt(env['Cloud_Broker_PORT'] || process.env.Cloud_Broker_PORT || '8883', 10),
+        mqttTopicPrefix: env['MQTT_TOPIC_PREFIX'] || process.env.MQTT_TOPIC_PREFIX || 'ah/2/NCS',
         databaseUrl: env['DATABASE_URL'] || process.env.DATABASE_URL || '',
       };
     } catch (error: any) {
@@ -171,6 +172,7 @@ export class MqttController {
       if (data.localBrokerPort !== undefined) updates['Local_Broker_PORT'] = data.localBrokerPort.toString();
       if (data.cloudBrokerUrl !== undefined) updates['Cloud_Broker_URL'] = data.cloudBrokerUrl || '';
       if (data.cloudBrokerPort !== undefined) updates['Cloud_Broker_PORT'] = data.cloudBrokerPort ? data.cloudBrokerPort.toString() : '';
+      if (data.mqttTopicPrefix !== undefined) updates['MQTT_TOPIC_PREFIX'] = data.mqttTopicPrefix;
       if (data.databaseUrl !== undefined) updates['DATABASE_URL'] = data.databaseUrl;
 
       // Update Backend .env
