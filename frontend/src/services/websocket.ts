@@ -1,7 +1,7 @@
 // websocket.ts - COMPLETE REPLACEMENT
 import type { WebSocketMessage } from "../types";
 
-const WS_URL = import.meta.env.VITE_WS_URL || "ws://localhost:3000";
+const WS_URL = window.NCS_CONFIG?.VITE_WS_URL || import.meta.env.VITE_WS_URL || "ws://localhost:3000";
 
 class WebSocketService {
   private ws: WebSocket | null = null;

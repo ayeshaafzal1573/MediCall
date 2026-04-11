@@ -129,6 +129,39 @@ export class MqttController {
   }
 
   /**
+   * Helper to write env-config.js for Frontend
+   */
+  private static updateFrontendConfig(apiUrl: string, wsUrl: string) {
+    const configContent = `window.NCS_CONFIG = {\n  VITE_API_URL: "${apiUrl}",\n  VITE_WS_URL: "${wsUrl}"\n};\n`;
+    
+    // Potential paths for env-config.js
+    const paths = [
+      // Source development path
+      path.resolve(process.cwd(), '../frontend/public/env-config.js'),
+      // Production path (relative to backend dist in EXE)
+      path.resolve(process.cwd(), '../frontend/env-config.js'),
+      // Nested production path (vite dist folder)
+      path.resolve(process.cwd(), '../frontend/dist/env-config.js'),
+      // Root level path for some deployments
+      path.resolve(process.cwd(), 'env-config.js')
+    ];
+
+    console.log(`[Config] Updating frontend config with URL: ${apiUrl}`);
+    
+    for (const p of paths) {
+      try {
+        const dir = path.dirname(p);
+        if (fs.existsSync(dir)) {
+          fs.writeFileSync(p, configContent);
+          console.log(`[Config] Successfully updated: ${p}`);
+        }
+      } catch (err) {
+        console.error(`[Config] Failed to update ${p}:`, err);
+      }
+    }
+  }
+
+  /**
    * Get broker configuration
    */
   static async getBrokerConfig(request: FastifyRequest, reply: FastifyReply) {
@@ -147,6 +180,8 @@ export class MqttController {
         cloudBrokerPort: parseInt(env['Cloud_Broker_PORT'] || process.env.Cloud_Broker_PORT || '8883', 10),
         mqttTopicPrefix: env['MQTT_TOPIC_PREFIX'] || process.env.MQTT_TOPIC_PREFIX || 'ah/2/NCS',
         databaseUrl: env['DATABASE_URL'] || process.env.DATABASE_URL || '',
+        frontendApiUrl: env['VITE_API_URL'] || process.env.VITE_API_URL || 'http://localhost:3000',
+        frontendWsUrl: env['VITE_WS_URL'] || process.env.VITE_WS_URL || 'ws://localhost:3000',
       };
     } catch (error: any) {
       return reply.code(500).send({ error: error.message || 'Failed to get broker config' });
@@ -174,10 +209,20 @@ export class MqttController {
       if (data.cloudBrokerPort !== undefined) updates['Cloud_Broker_PORT'] = data.cloudBrokerPort ? data.cloudBrokerPort.toString() : '';
       if (data.mqttTopicPrefix !== undefined) updates['MQTT_TOPIC_PREFIX'] = data.mqttTopicPrefix;
       if (data.databaseUrl !== undefined) updates['DATABASE_URL'] = data.databaseUrl;
+      if (data.frontendApiUrl !== undefined) updates['VITE_API_URL'] = data.frontendApiUrl;
+      if (data.frontendWsUrl !== undefined) updates['VITE_WS_URL'] = data.frontendWsUrl;
 
       // Update Backend .env
       const backendEnvPath = path.resolve(process.cwd(), '.env');
       MqttController.updateEnvFile(backendEnvPath, updates);
+
+      // Update Frontend Dynamic Config if URL provided
+      if (data.frontendApiUrl || data.frontendWsUrl) {
+        const env = MqttController.readEnv(); // Get current values if one is missing
+        const apiUrl = data.frontendApiUrl || env['VITE_API_URL'] || 'http://localhost:3000';
+        const wsUrl = data.frontendWsUrl || env['VITE_WS_URL'] || 'ws://localhost:3000';
+        MqttController.updateFrontendConfig(apiUrl, wsUrl);
+      }
 
       // Update Ingestion Script .env
       const ingestionEnvPath = path.resolve(process.cwd(), '../ingestion-script/.env');

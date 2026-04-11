@@ -9,7 +9,15 @@ import type {
   BrokerStatus,
 } from "../types";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+declare global {
+  interface Window {
+    NCS_CONFIG?: {
+      VITE_API_URL?: string;
+    };
+  }
+}
+
+const API_URL = window.NCS_CONFIG?.VITE_API_URL || import.meta.env.VITE_API_URL || "http://localhost:3000";
 
 class ApiService {
   public baseUrl = API_URL;

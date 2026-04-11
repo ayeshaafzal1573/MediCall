@@ -24,6 +24,8 @@ const ConnectionSettingsDashboard: React.FC = () => {
     cloudBrokerPort: 8883,
     mqttTopicPrefix: "ah/2/NCS",
     databaseUrl: "",
+    frontendApiUrl: "",
+    frontendWsUrl: "",
   });
 
   useEffect(() => {
@@ -47,6 +49,8 @@ const ConnectionSettingsDashboard: React.FC = () => {
           cloudBrokerPort: data.cloudBrokerPort || 8883,
           mqttTopicPrefix: data.mqttTopicPrefix || "ah/2/NCS",
           databaseUrl: data.databaseUrl || "",
+          frontendApiUrl: data.frontendApiUrl || "",
+          frontendWsUrl: data.frontendWsUrl || "",
         });
       }
     } catch (error) {
@@ -185,6 +189,26 @@ const ConnectionSettingsDashboard: React.FC = () => {
               onChange={(e) => setConfig({ ...config, jwtSecret: e.target.value })}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
               placeholder="A strong, completely randomized 32-character phrase."
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 mb-1">Frontend API URL (used by Dashboard to find Backend)</label>
+            <input
+              type="text"
+              value={config.frontendApiUrl}
+              onChange={(e) => setConfig({ ...config, frontendApiUrl: e.target.value })}
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
+              placeholder="http://localhost:3000"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 mb-1">Frontend WebSocket URL (used for real-time notifications)</label>
+            <input
+              type="text"
+              value={config.frontendWsUrl}
+              onChange={(e) => setConfig({ ...config, frontendWsUrl: e.target.value })}
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
+              placeholder="ws://localhost:3000"
             />
           </div>
         </div>

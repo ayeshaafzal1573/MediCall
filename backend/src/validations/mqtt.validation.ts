@@ -24,5 +24,8 @@ export const brokerConfigSchema = z.object({
     localBrokerPort: z.number().int().optional(),
     cloudBrokerUrl: z.string().optional().nullable(),
     cloudBrokerPort: z.number().int().optional().nullable(),
+    mqttTopicPrefix: z.string().optional().nullable(),
+    frontendApiUrl: z.string().url().optional().nullable().or(z.string().length(0)),
+    frontendWsUrl: z.string().optional().nullable().or(z.string().length(0)),
   }),
 });

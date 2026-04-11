@@ -30,8 +30,9 @@ load_dotenv()
 
 # Configure logging with UTF-8 encoding for Windows compatibility
 
-# Create handlers with UTF-8 encoding
-file_handler = logging.FileHandler('ingestion.log', encoding='utf-8')
+# Create handlers with UTF-8 encoding and rotation
+from logging.handlers import RotatingFileHandler
+file_handler = RotatingFileHandler('ingestion.log', maxBytes=5*1024*1024, backupCount=5, encoding='utf-8')
 console_handler = logging.StreamHandler(sys.stdout)
 
 # Set UTF-8 encoding for console on Windows
