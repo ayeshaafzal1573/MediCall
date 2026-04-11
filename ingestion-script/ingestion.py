@@ -53,6 +53,7 @@ LOCAL_BROKER_PORT = int(os.getenv('Local_Broker_PORT', '1883'))
 HEARTBEAT_TIMEOUT_SECONDS = 10
 HTTP_FALLBACK_INTERVAL_SECONDS = 10
 HTTP_REQUEST_TIMEOUT_SECONDS = 5
+ENABLE_AUTO_DEVICE_CREATION = os.getenv('ENABLE_AUTO_DEVICE_CREATION', 'true').lower() == 'true'
 
 # Topic patterns
 STATUS_TOPIC_PATTERN = f"{MQTT_TOPIC_PREFIX}/+/s"
@@ -859,12 +860,16 @@ class MQTTIngestionService:
         # Find device
         device = self.db.find_device_by_device_id(device_id)
         if not device:
-            # Auto-create device for testing (dummy devices)
-            logger.info(f"[STATUS] Device {device_id} not found in database, attempting auto-creation...")
-            ip_address = data.get('ip', None)
-            device = self.db.auto_create_device(device_id, ip_address)
-            if not device:
-                logger.warning(f"[STATUS] Failed to auto-create device {device_id}, skipping status processing")
+            # Auto-create device for testing (if enabled)
+            if ENABLE_AUTO_DEVICE_CREATION:
+                logger.info(f"[STATUS] Device {device_id} not found in database, attempting auto-creation...")
+                ip_address = data.get('ip', None)
+                device = self.db.auto_create_device(device_id, ip_address)
+                if not device:
+                    logger.warning(f"[STATUS] Failed to auto-create device {device_id}, skipping status processing")
+                    return
+            else:
+                logger.warning(f"[STATUS] Received message from unknown device {device_id} and auto-creation is DISABLED. Skipping.")
                 return
         
         # Parse payload: {ip, rs, ab, at, ntp, m}
@@ -952,11 +957,15 @@ class MQTTIngestionService:
         # Find device
         device = self.db.find_device_by_device_id(device_id)
         if not device:
-            # Auto-create device for testing (dummy devices)
-            logger.info(f"[EVENT] Device {device_id} not found in database, attempting auto-creation...")
-            device = self.db.auto_create_device(device_id)
-            if not device:
-                logger.warning(f"[EVENT] Failed to auto-create device {device_id}, skipping event processing")
+            # Auto-create device for testing (if enabled)
+            if ENABLE_AUTO_DEVICE_CREATION:
+                logger.info(f"[EVENT] Device {device_id} not found in database, attempting auto-creation...")
+                device = self.db.auto_create_device(device_id)
+                if not device:
+                    logger.warning(f"[EVENT] Failed to auto-create device {device_id}, skipping event processing")
+                    return
+            else:
+                logger.warning(f"[EVENT] Received event from unknown device {device_id} and auto-creation is DISABLED. Skipping.")
                 return
         
         # Check if device is in Test Mode - skip all event processing and database operations
@@ -1055,6 +1064,7 @@ class MQTTIngestionService:
         logger.info(f"[CONFIG] MQTT Broker: {LOCAL_BROKER_URL}:{LOCAL_BROKER_PORT}")
         logger.info(f"[CONFIG] Topic Prefix: {MQTT_TOPIC_PREFIX}")
         logger.info(f"[CONFIG] Heartbeat Timeout: {HEARTBEAT_TIMEOUT_SECONDS}s")
+        logger.info(f"[CONFIG] Auto Device Creation: {'ENABLED' if ENABLE_AUTO_DEVICE_CREATION else 'DISABLED'}")
         logger.info("=" * 60)
         
         # Start heartbeat monitor

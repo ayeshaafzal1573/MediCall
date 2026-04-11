@@ -10,6 +10,8 @@ import {
   X,
   Download,
   Upload,
+  Edit,
+  Trash2,
 } from "lucide-react";
 import { apiService } from "../../../services/api";
 import type { Device } from "../../../types";
@@ -46,6 +48,10 @@ const DevicesDashboard: React.FC = () => {
     roomId: "", // Optional - can be empty string (will be null)
     totalPorts: 6,
   });
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingDevice, setEditingDevice] = useState<Device | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deviceToDelete, setDeviceToDelete] = useState<Device | null>(null);
   const navigate = useNavigate();
 
   // Track if this is the first load to show loading spinner only initially
@@ -184,6 +190,53 @@ const DevicesDashboard: React.FC = () => {
   const handleDeviceClick = (device: Device) => {
     setSelectedDevice(device);
     setShowControlPanel(true);
+  };
+
+  const handleEditClick = (device: Device) => {
+    setEditingDevice(device);
+    setFormData({
+      deviceId: device.deviceId,
+      roomId: device.roomId || "",
+      totalPorts: device.totalPorts || 6,
+    });
+    setShowEditModal(true);
+  };
+
+  const handleUpdateDevice = async () => {
+    if (!editingDevice) return;
+    try {
+      await apiService.updateDevice(editingDevice.deviceId, {
+        roomId: formData.roomId || null,
+        displayName: `Device ${formData.deviceId}`, // Default display name
+      });
+      setShowEditModal(false);
+      setEditingDevice(null);
+      resetForm();
+      fetchDevices();
+      showToastNotification("Device updated successfully!");
+    } catch (error: any) {
+      console.error("Error updating device:", error);
+      showError(error.message || "Failed to update device");
+    }
+  };
+
+  const handleDeleteClick = (device: Device) => {
+    setDeviceToDelete(device);
+    setShowDeleteConfirm(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!deviceToDelete) return;
+    try {
+      await apiService.deleteDevice(deviceToDelete.deviceId);
+      setShowDeleteConfirm(false);
+      setDeviceToDelete(null);
+      fetchDevices();
+      showToastNotification("Device deleted successfully!");
+    } catch (error: any) {
+      console.error("Error deleting device:", error);
+      showError(error.message || "Failed to delete device");
+    }
   };
 
   const handleCreateDevice = async () => {
@@ -570,18 +623,6 @@ const DevicesDashboard: React.FC = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <div className="flex items-center gap-3">
-                        {/* Assign Room button - temporarily disabled
-                        <button
-                          onClick={() => {
-                            setSelectedDevice(device);
-                            setShowAssignRoomModal(true);
-                          }}
-                          className="text-orange-600 hover:text-orange-800 text-xs font-medium cursor-pointer"
-                          title={device.room ? "Change Room" : "Assign Room"}
-                        >
-                          {device.room ? "Change Room" : "Assign Room"}
-                        </button>
-                        */}
                         <button
                           onClick={() => handleDeviceClick(device)}
                           className="text-[#0D5A96] hover:text-[#0a4a7a] flex items-center gap-1 cursor-pointer"
@@ -589,6 +630,22 @@ const DevicesDashboard: React.FC = () => {
                         >
                           <Settings className="w-4 h-4" />
                           Control
+                        </button>
+                        <button
+                          onClick={() => handleEditClick(device)}
+                          className="text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
+                          title="Edit Device"
+                        >
+                          <Edit className="w-4 h-4" />
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => handleDeleteClick(device)}
+                          className="text-red-600 hover:text-red-800 flex items-center gap-1 cursor-pointer"
+                          title="Delete Device"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          Delete
                         </button>
                       </div>
                     </td>
@@ -824,6 +881,139 @@ const DevicesDashboard: React.FC = () => {
                   Assign Room
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Device Modal */}
+      {showEditModal && editingDevice && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">
+                Edit Device: {editingDevice.deviceId}
+              </h3>
+              <button
+                onClick={() => {
+                  setShowEditModal(false);
+                  setEditingDevice(null);
+                  resetForm();
+                }}
+                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Device ID (IMEI)
+                </label>
+                <input
+                  type="text"
+                  value={formData.deviceId}
+                  disabled
+                  className="w-full px-3 py-2 border border-gray-200 bg-gray-50 text-gray-500 rounded-lg cursor-not-allowed"
+                />
+                <p className="text-xs text-gray-400 mt-1">
+                  Device ID cannot be changed.
+                </p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Select Room
+                </label>
+                <SearchableDropdown
+                  options={rooms.map((room) => ({
+                    value: room.id,
+                    label: `Room ${room.roomNumber} - ${
+                      room.station?.name || "N/A"
+                    }`,
+                    sublabel: `(${
+                      room.roomType?.name || room.roomType?.code || "N/A"
+                    })`,
+                  }))}
+                  value={formData.roomId}
+                  onChange={(value) =>
+                    setFormData({ ...formData, roomId: value })
+                  }
+                  placeholder="-- No Room Assignment --"
+                  allowClear
+                  emptyMessage="No rooms found"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Total Ports
+                </label>
+                <input
+                  type="text"
+                  value={formData.totalPorts}
+                  disabled
+                  className="w-full px-3 py-2 border border-gray-200 bg-gray-50 text-gray-500 rounded-lg cursor-not-allowed"
+                />
+                <p className="mt-1 text-xs text-gray-400">
+                  Total ports cannot be changed after creation.
+                </p>
+              </div>
+              <div className="flex justify-end gap-3 pt-4">
+                <button
+                  onClick={() => {
+                    setShowEditModal(false);
+                    setEditingDevice(null);
+                    resetForm();
+                  }}
+                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer text-sm"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleUpdateDevice}
+                  style={{ backgroundColor: "#4F90C0" }}
+                  className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteConfirm && deviceToDelete && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-sm">
+            <h3 className="text-lg font-bold text-gray-900 mb-2 flex items-center gap-2">
+              <AlertCircle className="w-5 h-5 text-red-500" />
+              Delete Device
+            </h3>
+            <p className="text-gray-600 mb-6">
+              Are you sure you want to delete device{" "}
+              <span className="font-semibold text-gray-900">
+                {deviceToDelete.deviceId}
+              </span>
+              ? This action cannot be undone and will delete all associated
+              data.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => {
+                  setShowDeleteConfirm(false);
+                  setDeviceToDelete(null);
+                }}
+                className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmDelete}
+                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors cursor-pointer text-sm"
+              >
+                Delete
+              </button>
             </div>
           </div>
         </div>

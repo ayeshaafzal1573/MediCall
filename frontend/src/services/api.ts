@@ -212,6 +212,17 @@ class ApiService {
     );
   }
 
+  async deleteDevice(
+    deviceId: string,
+  ): Promise<{ success: boolean; message: string }> {
+    return this.request<{ success: boolean; message: string }>(
+      `/api/devices/${deviceId}`,
+      {
+        method: "DELETE",
+      },
+    );
+  }
+
   async bulkCreateDevices(devices: any[]): Promise<{
     success: boolean;
     message: string;
