@@ -1085,6 +1085,35 @@ class MQTTIngestionService:
 def main():
     """Main entry point"""
     try:
+        logger.info("="*80)
+        logger.info("INGESTION SCRIPT STARTUP")
+        logger.info("="*80)
+        
+        # Validate environment variables
+        logger.info("[STARTUP] Checking environment variables...")
+        if not DATABASE_URL:
+            raise ValueError("❌ DATABASE_URL environment variable is required!")
+        logger.info(f"[STARTUP] ✅ DATABASE_URL configured")
+        logger.info(f"[STARTUP] ✅ MQTT Broker: {LOCAL_BROKER_URL}:{LOCAL_BROKER_PORT}")
+        logger.info(f"[STARTUP] ✅ MQTT Topic Prefix: {MQTT_TOPIC_PREFIX}")
+        
+        # Validate dependencies
+        logger.info("[STARTUP] Checking dependencies...")
+        try:
+            import paho.mqtt.client
+            logger.info(f"[STARTUP] ✅ paho-mqtt available")
+        except ImportError as e:
+            raise ImportError(f"❌ paho-mqtt not installed: {e}")
+        
+        try:
+            import psycopg2
+            logger.info(f"[STARTUP] ✅ psycopg2 available")
+        except ImportError as e:
+            raise ImportError(f"❌ psycopg2 not installed: {e}")
+        
+        logger.info("[STARTUP] All checks passed - starting service...")
+        logger.info("="*80)
+        
         service = MQTTIngestionService()
         service.start()
         
@@ -1098,7 +1127,11 @@ def main():
             service.stop()
     
     except Exception as e:
-        logger.error(f"[ERROR] Fatal error: {e}")
+        logger.error(f"[ERROR] Fatal error during startup: {e}")
+        logger.error(f"[ERROR] Traceback:", exc_info=True)
+        # Write error to stderr for Windows service debugging
+        import traceback
+        traceback.print_exc(file=sys.stderr)
         raise
 
 

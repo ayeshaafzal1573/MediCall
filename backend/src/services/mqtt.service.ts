@@ -15,13 +15,19 @@ class MQTTService extends EventEmitter {
 
   async initialize() {
     if (this.isInitialized) {
+      console.log("[MQTT] Service already initialized");
       return;
     }
+
+    console.log("[MQTT] === INITIALIZING MQTT SERVICE ===");
+    console.log(`[MQTT] Local broker: ${process.env.Local_Broker_URL || "localhost"}:${process.env.Local_Broker_PORT || "1883"}`);
+    console.log(`[MQTT] Cloud broker: ${process.env.Cloud_Broker_URL || "NOT CONFIGURED"}`);
 
     // Initialize with local broker by default
     await this.connectLocalBroker();
 
     this.isInitialized = true;
+    console.log("[MQTT] === MQTT SERVICE INITIALIZED ===");
   }
 
   /**
@@ -82,6 +88,7 @@ class MQTTService extends EventEmitter {
     }
 
     const brokerUrl = `mqtt://${url}:${port}`;
+    console.log(`[MQTT] Attempting to connect to LOCAL broker: ${brokerUrl}`);
 
     const options: IClientOptions = {
       clientId: `ncs-backend-local-${Date.now()}`,
@@ -93,19 +100,20 @@ class MQTTService extends EventEmitter {
     this.localClient = mqtt.connect(brokerUrl, options);
 
     this.localClient.on("connect", () => {
+      console.log(`✅ [MQTT-LOCAL] Connected to broker at ${brokerUrl}`);
       this.subscribeToTopics(this.localClient!, "local");
     });
 
     this.localClient.on("error", (error) => {
-      console.error("❌ Local MQTT broker error:", error);
+      console.error(`❌ [MQTT-LOCAL] Connection error:`, error.message || error);
     });
 
     this.localClient.on("reconnect", () => {
-      // Reconnecting silently
+      console.log(`🔄 [MQTT-LOCAL] Reconnecting to ${brokerUrl}...`);
     });
 
     this.localClient.on("offline", () => {
-      // Offline - handled by heartbeat monitor
+      console.warn(`⚠️  [MQTT-LOCAL] Broker offline - devices will use HTTP fallback`);
     });
 
     this.localClient.on("message", (topic, message) => {
@@ -135,10 +143,12 @@ class MQTTService extends EventEmitter {
     }
 
     if (!url) {
+      console.warn(`⚠️  [MQTT-CLOUD] No Cloud_Broker_URL configured - skipping cloud connection`);
       return;
     }
 
     const brokerUrl = `mqtts://${url}:${port}`;
+    console.log(`[MQTT] Attempting to connect to CLOUD broker: ${brokerUrl}`);
 
     const fs = require("fs");
     const options: IClientOptions = {
@@ -152,6 +162,7 @@ class MQTTService extends EventEmitter {
     if (caPath) {
       try {
         options.ca = fs.readFileSync(caPath);
+        console.log(`[MQTT-CLOUD] Loaded CA certificate: ${caPath}`);
       } catch (error) {
         console.error("❌ Error reading CA certificate:", error);
       }
@@ -159,6 +170,7 @@ class MQTTService extends EventEmitter {
     if (certPath) {
       try {
         options.cert = fs.readFileSync(certPath);
+        console.log(`[MQTT-CLOUD] Loaded client certificate: ${certPath}`);
       } catch (error) {
         console.error("❌ Error reading client certificate:", error);
       }
@@ -166,6 +178,7 @@ class MQTTService extends EventEmitter {
     if (keyPath) {
       try {
         options.key = fs.readFileSync(keyPath);
+        console.log(`[MQTT-CLOUD] Loaded client key: ${keyPath}`);
       } catch (error) {
         console.error("❌ Error reading client key:", error);
       }
@@ -174,19 +187,20 @@ class MQTTService extends EventEmitter {
     this.cloudClient = mqtt.connect(brokerUrl, options);
 
     this.cloudClient.on("connect", () => {
+      console.log(`✅ [MQTT-CLOUD] Connected to broker at ${brokerUrl}`);
       this.subscribeToTopics(this.cloudClient!, "cloud");
     });
 
     this.cloudClient.on("error", (error) => {
-      console.error("❌ Cloud MQTT broker error:", error);
+      console.error(`❌ [MQTT-CLOUD] Connection error:`, error.message || error);
     });
 
     this.cloudClient.on("reconnect", () => {
-      // Reconnecting silently
+      console.log(`🔄 [MQTT-CLOUD] Reconnecting to ${brokerUrl}...`);
     });
 
     this.cloudClient.on("offline", () => {
-      // Offline - handled by heartbeat monitor
+      console.warn(`⚠️  [MQTT-CLOUD] Broker offline`);
     });
 
     this.cloudClient.on("message", (topic, message) => {
@@ -196,29 +210,35 @@ class MQTTService extends EventEmitter {
 
   private subscribeToTopics(client: MqttClient, brokerType: BrokerType) {
     if (!client || !client.connected) {
-      console.error(`❌ ${brokerType} MQTT client not connected`);
+      console.error(`❌ [MQTT-${brokerType.toUpperCase()}] Client not connected - cannot subscribe`);
       return;
     }
 
     // Subscribe to all device status topics
     const statusTopic = mqttTopicMapping.getStatusTopicPattern();
+    console.log(`[MQTT-${brokerType.toUpperCase()}] Subscribing to status topic: ${statusTopic}`);
     client.subscribe(statusTopic, (err) => {
       if (err) {
         console.error(
-          `❌ Error subscribing to ${statusTopic} on ${brokerType}:`,
+          `❌ [MQTT-${brokerType.toUpperCase()}] Error subscribing to ${statusTopic}:`,
           err
         );
+      } else {
+        console.log(`✅ [MQTT-${brokerType.toUpperCase()}] Successfully subscribed to ${statusTopic}`);
       }
     });
 
     // Subscribe to all unit event topics
     const eventTopic = mqttTopicMapping.getEventTopicPattern();
+    console.log(`[MQTT-${brokerType.toUpperCase()}] Subscribing to event topic: ${eventTopic}`);
     client.subscribe(eventTopic, (err) => {
       if (err) {
         console.error(
-          `❌ Error subscribing to ${eventTopic} on ${brokerType}:`,
+          `❌ [MQTT-${brokerType.toUpperCase()}] Error subscribing to ${eventTopic}:`,
           err
         );
+      } else {
+        console.log(`✅ [MQTT-${brokerType.toUpperCase()}] Successfully subscribed to ${eventTopic}`);
       }
     });
   }
@@ -229,19 +249,23 @@ class MQTTService extends EventEmitter {
       const topicInfo = mqttTopicMapping.parseTopic(topic);
 
       if (!topicInfo) {
-        console.warn(`⚠️  Unknown topic format: ${topic}`);
+        console.warn(`⚠️  [MQTT] Unknown topic format: ${topic}`);
         return;
       }
+
+      console.log(`[MQTT] Received ${topicInfo.type} message from device: ${topicInfo.deviceId} on topic: ${topic}`);
 
       // Update heartbeat monitor for status messages
       if (topicInfo.type === "status" && topicInfo.deviceId) {
         heartbeatMonitorService.updateHeartbeat(topicInfo.deviceId);
+        console.log(`[MQTT] Updated heartbeat for device: ${topicInfo.deviceId}`);
       }
 
       // CRITICAL FIX: Add delay for event messages to allow Python script to commit to database
       // Python script processes MQTT messages and writes to PostgreSQL
       // Without delay, WebSocket broadcast happens before DB commit completes
       if (topicInfo.type === "event") {
+        console.log(`[MQTT] Event message detected - waiting 150ms for database sync...`);
         // Wait 150ms for Python ingestion script to complete database write
         await new Promise((resolve) => setTimeout(resolve, 150));
       }
@@ -256,7 +280,7 @@ class MQTTService extends EventEmitter {
         timestamp: new Date().toISOString(),
       });
     } catch (error) {
-      console.error("❌ Error parsing MQTT message:", error);
+      console.error("❌ [MQTT] Error parsing MQTT message:", error);
     }
   }
 

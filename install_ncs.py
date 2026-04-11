@@ -3,6 +3,7 @@ import os
 import time
 import sys
 from pathlib import Path
+import urllib.request
 import winreg
 
 # Force unbuffered output for real-time display
@@ -17,17 +18,129 @@ class NCSInstaller:
         self.base_dir = Path.cwd()
         self.postgres_exe = self.base_dir / "postgresql-18.1-2-windows-x64.exe"
         self.mosquitto_exe = self.base_dir / "mosquitto-2.0.18-install-windows-x64.exe"
-        self.node_exe = self.base_dir / "node-v22.18.0-x64.msi" 
+        self.node_exe = self.base_dir / "node-v22.18.0-x64.msi"
+        self.python_exe = self.base_dir / "python-3.12.10-amd64.exe"
         self.db_password = "yCxMRZcM5kUWkFGQRGno"
         self.db_name = "ncs_db"
         self.db_user = "postgres"
         self.db_host = "localhost"
         self.db_port = "5432"
+        self.node_download_url = "https://nodejs.org/dist/v22.18.0/node-v22.18.0-x64.msi"
+        self.mosquitto_download_url = "https://mosquitto.org/files/binary/win64/mosquitto-2.0.18-install-windows-x64.exe"
+        self.python_download_url = "https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe"
     
     def print_progress(self, message):
         """Print progress with flush to ensure immediate display"""
         print(message)
         sys.stdout.flush()
+
+    def has_winget(self):
+        """Check whether winget is available."""
+        try:
+            subprocess.run(
+                ["winget", "--version"],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=20,
+            )
+            return True
+        except Exception:
+            return False
+
+    def download_file(self, url, destination: Path, label: str):
+        """Download a file to the installer directory."""
+        if destination.exists():
+            self.print_progress(f"  {label} installer already available: {destination.name}")
+            return True
+
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        self.print_progress(f"  Downloading {label} installer...")
+        self.print_progress(f"  Source: {url}")
+
+        try:
+            with urllib.request.urlopen(url, timeout=300) as response, open(destination, "wb") as output_file:
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    output_file.write(chunk)
+            self.print_progress(f"  Downloaded {label} installer to {destination}")
+            return True
+        except Exception as e:
+            self.print_progress(f"  Failed to download {label}: {e}")
+            return False
+
+    def install_with_winget(self, package_id: str, display_name: str):
+        """Install a dependency via winget."""
+        if not self.has_winget():
+            self.print_progress(f"  winget not available for {display_name}")
+            return False
+
+        self.print_progress(f"  Installing {display_name} via winget...")
+        try:
+            result = subprocess.run(
+                [
+                    "winget",
+                    "install",
+                    "--id",
+                    package_id,
+                    "--exact",
+                    "--accept-package-agreements",
+                    "--accept-source-agreements",
+                    "--silent",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=1800,
+            )
+            if result.returncode == 0:
+                self.print_progress(f"  {display_name} installed via winget")
+                return True
+            self.print_progress(f"  winget failed for {display_name} with code {result.returncode}")
+            if result.stderr:
+                self.print_progress(f"  {result.stderr.strip()}")
+            return False
+        except Exception as e:
+            self.print_progress(f"  winget install failed for {display_name}: {e}")
+            return False
+
+    def ensure_python_available(self):
+        """Ensure Python is installed and available on PATH."""
+        python_installed, _ = self.is_python_installed()
+        if python_installed:
+            return True
+        return self.install_python()
+
+    def ensure_node_available(self):
+        """Ensure Node.js is installed or the installer is ready."""
+        node_installed, _ = self.is_nodejs_installed()
+        if node_installed or self.node_exe.exists():
+            return True
+
+        if self.install_with_winget("OpenJS.NodeJS.LTS", "Node.js"):
+            time.sleep(5)
+            return True
+
+        return self.download_file(self.node_download_url, self.node_exe, "Node.js")
+
+    def ensure_postgresql_available(self):
+        """Ensure PostgreSQL is installed or installable."""
+        if self.is_postgresql_installed() or self.postgres_exe.exists():
+            return True
+
+        return self.install_with_winget("PostgreSQL.PostgreSQL.18", "PostgreSQL 18")
+
+    def ensure_mosquitto_available(self):
+        """Ensure Mosquitto is installed or the installer is ready."""
+        if self.is_mosquitto_installed() or self.mosquitto_exe.exists():
+            return True
+
+        if self.install_with_winget("EclipseFoundation.Mosquitto", "Mosquitto"):
+            time.sleep(5)
+            return True
+
+        return self.download_file(self.mosquitto_download_url, self.mosquitto_exe, "Mosquitto")
     
     def run_command_with_output(self, cmd, cwd=None, timeout=600, shell=True):
         """Run command and display output in real-time"""
@@ -249,10 +362,62 @@ class NCSInstaller:
     def is_python_installed(self):
         """Check if Python is already installed"""
         try:
-            result = subprocess.run([sys.executable, "--version"], capture_output=True, text=True, check=True)
+            result = subprocess.run(["py", "-3", "--version"], capture_output=True, text=True, check=True)
+            return True, result.stdout.strip() or result.stderr.strip()
+        except Exception:
+            pass
+
+        try:
+            result = subprocess.run(["python", "--version"], capture_output=True, text=True, check=True)
             return True, result.stdout.strip()
-        except:
+        except Exception:
             return False, None
+
+    def install_python(self):
+        """Install Python if not present."""
+        self.print_progress("[0/5] Checking Python...")
+
+        python_installed, python_version = self.is_python_installed()
+        if python_installed:
+            self.print_progress(f"âœ“ Python already installed: {python_version}")
+            return True
+
+        if self.install_with_winget("Python.Python.3.12", "Python 3.12"):
+            time.sleep(5)
+            return True
+
+        if not self.download_file(self.python_download_url, self.python_exe, "Python"):
+            self.print_progress("âŒ Python installer is not available")
+            return False
+
+        self.print_progress("  Installing Python...")
+        try:
+            result = subprocess.run(
+                [
+                    str(self.python_exe),
+                    "/quiet",
+                    "InstallAllUsers=1",
+                    "PrependPath=1",
+                    "Include_pip=1",
+                    "Include_launcher=1",
+                ],
+                timeout=900,
+                capture_output=True,
+                text=True,
+            )
+            if result.returncode != 0:
+                self.print_progress(f"âš ï¸  Python installer returned code {result.returncode}")
+                if result.stderr:
+                    self.print_progress(f"  {result.stderr.strip()}")
+                return False
+            self.print_progress("âœ“ Python installed successfully")
+            return True
+        except subprocess.TimeoutExpired:
+            self.print_progress("âš ï¸  Python installation timed out")
+            return False
+        except Exception as e:
+            self.print_progress(f"âš ï¸  Python installation error: {e}")
+            return False
     
     def install_nodejs(self):
         """Install Node.js if not present"""

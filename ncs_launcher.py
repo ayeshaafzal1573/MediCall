@@ -11,6 +11,8 @@ import sys
 import time
 import webbrowser
 import shutil
+import urllib.request
+import zipfile
 from pathlib import Path
 import ctypes
 import json
@@ -68,6 +70,7 @@ class NCSServiceManager:
         # Paths for service executables
         self.nssm_path = install_path / "nssm.exe"
         self.node_exe = self.find_node_exe()
+        self.python_exe = self.find_python_exe()
         
     def find_node_exe(self):
         """Find Node.js executable"""
@@ -95,6 +98,57 @@ class NCSServiceManager:
             pass
         
         return None
+
+    def find_python_exe(self):
+        """Find a real Python interpreter for ingestion tasks."""
+        current_executable = Path(sys.executable)
+        if current_executable.name.lower().startswith("python") and current_executable.exists():
+            return current_executable
+
+        common_paths = [
+            r"C:\Users\hc\AppData\Local\Python\bin\python.exe",
+            r"C:\Program Files\Python312\python.exe",
+            r"C:\Program Files\Python311\python.exe",
+            r"C:\Program Files\Python310\python.exe",
+            r"C:\Program Files\Python39\python.exe",
+            r"C:\Program Files (x86)\Python312\python.exe",
+            r"C:\Program Files (x86)\Python311\python.exe",
+            r"C:\Program Files (x86)\Python310\python.exe",
+            r"C:\Program Files (x86)\Python39\python.exe",
+        ]
+
+        for path in common_paths:
+            if Path(path).exists():
+                return Path(path)
+
+        try:
+            result = subprocess.run(
+                ["where", "python"],
+                capture_output=True,
+                text=True,
+                check=True
+            )
+            for line in result.stdout.splitlines():
+                candidate = line.strip()
+                if candidate and Path(candidate).exists():
+                    return Path(candidate)
+        except Exception:
+            pass
+
+        try:
+            result = subprocess.run(
+                ["py", "-3", "-c", "import sys; print(sys.executable)"],
+                capture_output=True,
+                text=True,
+                check=True
+            )
+            candidate = result.stdout.strip().splitlines()[0].strip()
+            if candidate and Path(candidate).exists():
+                return Path(candidate)
+        except Exception:
+            pass
+
+        return None
     
     def download_nssm(self):
         """Download NSSM (Non-Sucking Service Manager) if not present"""
@@ -102,13 +156,38 @@ class NCSServiceManager:
             print(f"✅ NSSM already present at {self.nssm_path}")
             return True
         
-        print("📥 Downloading NSSM (Windows Service Manager)...")
-        
-        print("⚠️  NSSM not found!")
-        print("   Please download NSSM from https://nssm.cc/download")
-        print("   Extract nssm.exe (from win64 folder) to:")
-        print(f"   {self.install_path}")
-        return False
+        nssm_zip_path = self.install_path / "nssm-2.24.zip"
+        nssm_download_url = "https://nssm.cc/release/nssm-2.24.zip"
+
+        print("Downloading NSSM (Windows Service Manager)...")
+        print(f"   Source: {nssm_download_url}")
+
+        try:
+            with urllib.request.urlopen(nssm_download_url, timeout=300) as response, open(nssm_zip_path, "wb") as archive:
+                shutil.copyfileobj(response, archive)
+
+            with zipfile.ZipFile(nssm_zip_path, "r") as zip_file:
+                for member in ("nssm-2.24/win64/nssm.exe", "nssm-2.24/win32/nssm.exe"):
+                    if member in zip_file.namelist():
+                        with zip_file.open(member) as src, open(self.nssm_path, "wb") as dst:
+                            shutil.copyfileobj(src, dst)
+                        break
+
+            if self.nssm_path.exists():
+                print(f"NSSM downloaded to {self.nssm_path}")
+                return True
+
+            print("ERROR: NSSM archive downloaded but nssm.exe was not found inside it")
+            return False
+        except Exception as e:
+            print(f"ERROR: Failed to download NSSM: {e}")
+            return False
+        finally:
+            if nssm_zip_path.exists():
+                try:
+                    nssm_zip_path.unlink()
+                except OSError:
+                    pass
     
     def service_exists(self, service_name):
         """Check if a Windows service exists"""
@@ -322,6 +401,11 @@ class NCSServiceManager:
             print("   Skipping ingestion service installation")
             return True  # Not critical
         
+        if not self.python_exe:
+            print("ERROR: Python interpreter not found for ingestion service")
+            print("   Install Python 3 and re-run service installation")
+            return False
+
         # Remove existing service
         self.remove_service(self.ingestion_service)
         
@@ -331,7 +415,7 @@ class NCSServiceManager:
             # Install service
             subprocess.run([
                 str(self.nssm_path), "install", self.ingestion_service,
-                sys.executable,
+                str(self.python_exe),
                 str(self.ingestion_script)
             ], check=True, capture_output=True)
             
@@ -522,27 +606,98 @@ class NCSServiceManager:
         if not self.install_backend_dependencies():
             print("⚠️  Backend dependencies installation failed")
             print("   Services may not start properly")
-    
+
         # Run database migrations
         if not self.run_prisma_migrations():
             print("⚠️  Database migrations failed")
             print("   Backend may not work properly")
+            success = False
         else:
-            # Only seed if migrations succeeded
             self.run_database_seed()
-    
-        # Install backend
+
+        # Install backend service
         if not self.install_backend_service():
             success = False
-    
-        # Install frontend
+
+        # Install frontend service
         if not self.install_frontend_service():
+            success = False
+
+        # Install ingestion script Python dependencies
+        if not self.install_ingestion_dependencies():
+            print("⚠️  Ingestion script dependencies installation failed")
+            print("   Ingestion service may not start properly")
             success = False
     
         # Install ingestion (optional)
-        self.install_ingestion_service()
+        if not self.install_ingestion_service():
+            success = False
     
         return success
+    
+    def install_ingestion_dependencies(self):
+        """Install Python dependencies for ingestion script"""
+        requirements_file = self.install_path / "ingestion-script" / "requirements.txt"
+        
+        if not self.python_exe:
+            print("ERROR: Python interpreter not found for ingestion dependencies")
+            print("   Install Python 3 and re-run service installation")
+            return False
+        
+        if not requirements_file.exists():
+            print(f"⚠️  Requirements file not found at {requirements_file}")
+            return False
+        
+        print("📦 Installing Python dependencies for ingestion script...")
+        
+        try:
+            subprocess.run(
+                [
+                    str(self.python_exe),
+                    "-m",
+                    "pip",
+                    "install",
+                    "--disable-pip-version-check",
+                    "-r",
+                    str(requirements_file),
+                ],
+                check=True,
+                timeout=900,
+                capture_output=True
+            )
+            print("✅ Python dependencies installed")
+            return True
+        except Exception as e:
+            print(f"❌ Failed to install Python dependencies: {e}")
+            return False
+    
+    def start_ingestion_direct(self):
+        """Start ingestion script directly (backup if service fails)"""
+        if not self.ingestion_script.exists():
+            print(f"❌ Ingestion script not found at {self.ingestion_script}")
+            return False
+        
+        if not self.python_exe:
+            print("ERROR: Python interpreter not found for ingestion script")
+            return False
+
+        print(f"▶️  Starting ingestion script directly...")
+        print(f"   Script: {self.ingestion_script}")
+        
+        try:
+            # Start ingestion script in background
+            subprocess.Popen(
+                [str(self.python_exe), str(self.ingestion_script)],
+                cwd=str(self.ingestion_script.parent),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=subprocess.CREATE_NEW_CONSOLE if sys.platform == 'win32' else 0
+            )
+            print(f"✅ Ingestion script started in background")
+            return True
+        except Exception as e:
+            print(f"❌ Failed to start ingestion script: {e}")
+            return False
     
     def start_all_services(self):
         """Start all NCS services"""
@@ -622,6 +777,7 @@ def extract_bundled_files(base_path: Path, install_path: Path):
     # Files to extract
     files = [
         "nssm.exe",
+        "python-3.12.10-amd64.exe",
         "node-v22.18.0-x64.msi",
         "postgresql-18.1-2-windows-x64.exe",
         "mosquitto-2.0.18-install-windows-x64.exe",
@@ -672,7 +828,7 @@ def extract_bundled_files(base_path: Path, install_path: Path):
     return True
 
 def install_prerequisites(install_path: Path):
-    """Install Node.js, PostgreSQL, and Mosquitto"""
+    """Install Python, Node.js, PostgreSQL, and Mosquitto"""
     # Check if install_ncs module exists
     try:
         from install_ncs import NCSInstaller
@@ -686,6 +842,7 @@ def install_prerequisites(install_path: Path):
     installer.postgres_exe = install_path / "postgresql-18.1-2-windows-x64.exe"
     installer.mosquitto_exe = install_path / "mosquitto-2.0.18-install-windows-x64.exe"
     installer.node_exe = install_path / "node-v22.18.0-x64.msi"
+    installer.python_exe = install_path / "python-3.12.10-amd64.exe"
     
     print("\n" + "="*60)
     print("🔧 Installing Prerequisites")
@@ -694,12 +851,28 @@ def install_prerequisites(install_path: Path):
     try:
         # Check what's already installed
         checks = installer.preflight_check()
-        
+
         # Install only what's missing
         node_ok = any(name == "Node.js" and ok for name, ok in checks)
         postgres_ok = any(name == "PostgreSQL" and ok for name, ok in checks)
         mosquitto_ok = any(name == "Mosquitto" and ok for name, ok in checks)
-        
+
+        if not installer.ensure_python_available():
+            print("ERROR: Python could not be installed automatically")
+            return False
+
+        if not installer.ensure_node_available():
+            print("ERROR: Node.js could not be downloaded automatically")
+            return False
+
+        if not installer.ensure_postgresql_available():
+            print("ERROR: PostgreSQL could not be prepared automatically")
+            return False
+
+        if not installer.ensure_mosquitto_available():
+            print("ERROR: Mosquitto could not be downloaded automatically")
+            return False
+
         if not node_ok:
             if not installer.install_nodejs():
                 print("⚠️  Please install Node.js manually and restart")
@@ -730,7 +903,7 @@ def show_menu():
     print("\n" + "="*60)
     print("🏥 Nurse Calling System - Service Manager")
     print("="*60)
-    print("\n1. Install Prerequisites (Node.js, PostgreSQL, Mosquitto)")
+    print("\n1. Install Prerequisites (Python, Node.js, PostgreSQL, Mosquitto)")
     print("2. Install NCS Services")
     print("3. Start Services")
     print("4. Stop Services")
@@ -788,6 +961,40 @@ def main():
     # Create service manager
     service_mgr = NCSServiceManager(install_path)
     
+    # AUTO-START SERVICES ON FIRST RUN (when running from exe)
+    if getattr(sys, 'frozen', False):
+        print("\n⚙️  Checking NCS Services...")
+        
+        # Check if services are installed
+        backend_exists = service_mgr.service_exists(service_mgr.backend_service)
+        ingestion_exists = service_mgr.service_exists(service_mgr.ingestion_service)
+        
+        # If backend isn't installed, do full installation
+        if not backend_exists:
+            print("\n📦 First run detected - installing prerequisites and services...")
+            if not install_prerequisites(install_path):
+                print("ERROR: Automatic prerequisite installation failed")
+                input("\nPress Enter to continue...")
+                return 1
+            print("   Installing services...")
+            service_mgr.install_all_services()
+            print("\n▶️  Starting services...")
+            service_mgr.start_all_services()
+        # If backend exists but services aren't running, start them
+        elif not service_mgr.service_running(service_mgr.backend_service):
+            print("\n▶️  Starting NCS Services...")
+            service_mgr.start_all_services()
+        
+        # Ensure ingestion service is running (most critical for device status)
+        if ingestion_exists and not service_mgr.service_running(service_mgr.ingestion_service):
+            print("\n⚠️  Ingestion service stopped - restarting...")
+            service_mgr.start_service(service_mgr.ingestion_service)
+            time.sleep(2)
+            # If still not running, try direct start as backup
+            if not service_mgr.service_running(service_mgr.ingestion_service):
+                print("\n⚠️  Service start failed - attempting direct launch...")
+                service_mgr.start_ingestion_direct()
+    
     # Interactive menu
     while True:
         try:
@@ -797,7 +1004,9 @@ def main():
                 install_prerequisites(install_path)
             
             elif choice == "2":
-                service_mgr.install_all_services()
+                if install_prerequisites(install_path):
+                    service_mgr = NCSServiceManager(install_path)
+                    service_mgr.install_all_services()
             
             elif choice == "3":
                 service_mgr.start_all_services()

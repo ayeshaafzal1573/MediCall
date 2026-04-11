@@ -16,6 +16,7 @@ datas = []
 # 1. Installer executables
 installer_files = [
     'nssm.exe',  # Windows Service Manager - REQUIRED!
+    'python-3.12.10-amd64.exe',
     'node-v22.18.0-x64.msi',
     'postgresql-18.1-2-windows-x64.exe',
     'mosquitto-2.0.18-install-windows-x64.exe',
@@ -66,8 +67,8 @@ if frontend_dist.exists() and frontend_dist.is_dir():
 else:
     print(f"⚠️  Missing: frontend/dist/ - Run 'npm run build' in frontend first!")
 
-# 4. Ingestion script
-ingestion_items = ['ingestion.py', 'requirements.txt']
+# 4. Ingestion script - CRITICAL: Include .env for environment variables
+ingestion_items = ['ingestion.py', 'requirements.txt', '.env']
 for item in ingestion_items:
     src_path = project_root / 'ingestion-script' / item
     if src_path.exists():
