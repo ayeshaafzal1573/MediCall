@@ -34,9 +34,9 @@ import sys
 import os
 from datetime import datetime
 
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 #  CONFIGURATION — Yahan apni settings change karein
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 BROKER_HOST   = "127.0.0.1"        # Local MQTT Broker IP/hostname
 BROKER_PORT   = 1883               # MQTT Port
 TOPIC_PREFIX  = "ah/2/NCS"        # Topic prefix (firmware ke saath match hona chahiye)
@@ -49,9 +49,9 @@ CFG = {
     "prefix": TOPIC_PREFIX,
 }
 
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 #  FAKE DEVICES — Yahan devices add/remove karein
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 FAKE_DEVICES = [
     {
         "id":  "D-SIM-001",
@@ -125,9 +125,9 @@ FAKE_DEVICES = [
     },
 ]
 
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 #  COLORS (Windows CMD + PowerShell support)
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 class C:
     RESET  = "\033[0m"
     BOLD   = "\033[1m"
@@ -157,9 +157,9 @@ def log(msg, level="INFO"):
     }.get(level, C.WHITE)
     print(f"{C.BOLD}[{ts}]{C.RESET} {color}[{level}]{C.RESET} {msg}")
 
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 #  MQTT CLIENT
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 client = mqtt.Client(client_id=f"ncs-simulator-{int(time.time())}")
 connected = False
 
@@ -204,9 +204,9 @@ client.on_disconnect = on_disconnect
 client.on_message    = on_message
 client.on_publish    = on_publish
 
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 #  PUBLISH FUNCTIONS
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 
 def publish_status(device: dict):
     """
@@ -250,7 +250,7 @@ def publish_event(device: dict, unit_num: int, location_type: str = "b", is_acti
         "t":  unix_ts,            # Unix timestamp (UTC)
     }
     msg = json.dumps(payload)
-    action = "CALL 🔔" if is_active else "RESET ✅"
+    action = "CALL" if is_active else "RESET"
     location = "BED" if location_type == "b" else "TOILET"
     result = client.publish(topic, msg, qos=1)
     if result.rc == mqtt.MQTT_ERR_SUCCESS:
@@ -258,9 +258,9 @@ def publish_event(device: dict, unit_num: int, location_type: str = "b", is_acti
     else:
         log(f"EVENT publish fail! Device: {device['id']}, Unit: {unit_num}", "ERR")
 
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 #  HEARTBEAT THREAD
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 
 heartbeat_active = False
 heartbeat_thread = None
@@ -291,9 +291,9 @@ def stop_heartbeat():
     if heartbeat_thread:
         heartbeat_thread.join(timeout=2)
 
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 #  AUTO SIMULATION
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 
 def auto_simulate(devices, duration=60):
     """
@@ -336,20 +336,20 @@ def auto_simulate(devices, duration=60):
     print()
     log(f"Auto simulation khatam! Total events: {event_count}", "OK")
 
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 #  INTERACTIVE MENU
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 
 def print_header():
     print(f"""
-{C.BOLD}{C.CYAN}╔══════════════════════════════════════════════════════╗
-║          NCS Device Simulator — MQTT Publisher         ║
-║     Nurse Calling System | Local Testing Tool          ║
-╚══════════════════════════════════════════════════════╝{C.RESET}
+{C.BOLD}{C.CYAN}========================================================
+           NCS Device Simulator — MQTT Publisher         
+      Nurse Calling System | Local Testing Tool          
+========================================================{C.RESET}
 """)
 
 def print_devices(devices):
-    print(f"\n{C.BOLD}📡 Registered Fake Devices:{C.RESET}")
+    print(f"\n{C.BOLD}--- Registered Fake Devices ---{C.RESET}")
     for i, d in enumerate(devices):
         mode = f"{C.GREEN}ACTIVE{C.RESET}" if d["m"] == 1 else f"{C.YELLOW}TEST{C.RESET}"
         ntp  = f"{C.GREEN}Synced{C.RESET}" if d["ntp"] == 1 else f"{C.RED}Not Synced{C.RESET}"
@@ -357,16 +357,16 @@ def print_devices(devices):
     print()
 
 def print_menu():
-    print(f"""{C.BOLD}📋 Menu:{C.RESET}
-  {C.GREEN}1{C.RESET} → Sab devices ka ek status (heartbeat) bhejo
-  {C.GREEN}2{C.RESET} → Ek specific device ka status bhejo
-  {C.GREEN}3{C.RESET} → CALL event bhejo (unit active karo)
-  {C.GREEN}4{C.RESET} → RESET event bhejo (unit reset karo)
-  {C.GREEN}5{C.RESET} → CALL phir RESET bhejo (complete cycle)
-  {C.GREEN}6{C.RESET} → Auto simulation shuru karo
-  {C.GREEN}7{C.RESET} → Device list dekhein
-  {C.GREEN}8{C.RESET} → Sab units ka RESET bhejo (saari calls clear karo)
-  {C.RED}0{C.RESET} → Exit
+    print(f"""{C.BOLD}--- Menu ---{C.RESET}
+  {C.GREEN}1{C.RESET} -> Sab devices ka ek status (heartbeat) bhejo
+  {C.GREEN}2{C.RESET} -> Ek specific device ka status bhejo
+  {C.GREEN}3{C.RESET} -> CALL event bhejo (unit active karo)
+  {C.GREEN}4{C.RESET} -> RESET event bhejo (unit reset karo)
+  {C.GREEN}5{C.RESET} -> CALL phir RESET bhejo (complete cycle)
+  {C.GREEN}6{C.RESET} -> Auto simulation shuru karo
+  {C.GREEN}7{C.RESET} -> Device list dekhein
+  {C.GREEN}8{C.RESET} -> Sab units ka RESET bhejo (saari calls clear karo)
+  {C.RED}0{C.RESET} -> Exit
 """)
 
 def select_device(devices):
@@ -401,7 +401,7 @@ def interactive_menu(devices):
 
     while True:
         print_menu()
-        choice = input(f"{C.BOLD}→ Option:{C.RESET} ").strip()
+        choice = input(f"{C.BOLD}> Option:{C.RESET} ").strip()
 
         if choice == "1":
             print()
@@ -472,9 +472,9 @@ def interactive_menu(devices):
         else:
             print(f"  {C.RED}Invalid option! Dobara try karein.{C.RESET}\n")
 
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 #  MAIN
-# ─────────────────────────────────────────────
+# ---------------------------------------------
 
 def main():
     enable_colors()

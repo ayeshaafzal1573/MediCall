@@ -5,7 +5,10 @@ Connects to local MQTT broker, subscribes to device topics, and inserts data int
 Includes HTTP fallback mechanism when MQTT connection is lost.
 """
 
+import sys
 import os
+import signal
+import ctypes  # Added for Windows QuickEdit fix
 import json
 import time
 import threading
@@ -26,7 +29,6 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Configure logging with UTF-8 encoding for Windows compatibility
-import sys
 
 # Create handlers with UTF-8 encoding
 file_handler = logging.FileHandler('ingestion.log', encoding='utf-8')
@@ -976,7 +978,35 @@ class MQTTIngestionService:
         # Find port
         port = self.db.find_port_by_device_and_unit(device['id'], unit_num)
         if not port:
-            logger.warning(f"[EVENT] Port not found for device {device_id}, unit {unit_num}")
+            logger.warning(f"[EVENT] Port not found for device {device_id}, unit {unit_num}. Attempting AUTO-CREATION...")
+            # Auto-create missing port and link to the same room as the device
+            port_id = f"{device_id}-U{unit_num}-{int(time.time())}"
+            port_type = 'TOILET' if unit_num == 6 else 'BED'
+            
+            # Use device's room if available
+            room_id = device.get('roomId')
+            
+            # Insert missing port into DB
+            conn = self.db.get_connection()
+            try:
+                with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                    cur.execute(
+                        "INSERT INTO device_ports (id, \"deviceId\", \"roomId\", \"portNumber\", \"portId\", \"portType\", \"displayName\", \"isActive\", \"createdAt\", \"updatedAt\") "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW()) RETURNING *",
+                        (str(uuid.uuid4()), device['id'], room_id, unit_num, port_id, port_type, f"Auto Unit {unit_num}", True)
+                    )
+                    port = cur.fetchone()
+                    conn.commit()
+                    logger.info(f"[EVENT] Successfully auto-created missing port {unit_num} for device {device_id}")
+            except Exception as e:
+                conn.rollback()
+                logger.error(f"[EVENT] Failed to auto-create port: {e}")
+                return
+            finally:
+                self.db.return_connection(conn)
+
+        if not port:
+            logger.warning(f"[EVENT] Port could not be found or created for device {device_id}, unit {unit_num}")
             return
         
         logger.debug(f"[EVENT] Found port {port.get('portId')} for device {device_id}, unit {unit_num}")
@@ -1092,6 +1122,29 @@ class MQTTIngestionService:
         logger.info("[SYSTEM] MQTT Ingestion Service stopped")
 
 
+def disable_quick_edit():
+    """
+    Disables QuickEdit mode in Windows CMD to prevent the script from 
+    getting stuck when the user clicks on the terminal window.
+    """
+    if os.name == 'nt':
+        try:
+            kernel32 = ctypes.windll.kernel32
+            # STD_INPUT_HANDLE = -10
+            h_stdin = kernel32.GetStdHandle(-10)
+            mode = ctypes.c_uint()
+            kernel32.GetConsoleMode(h_stdin, ctypes.byref(mode))
+            # ENABLE_QUICK_EDIT_MODE = 0x0040
+            # Clear the QuickEdit bit
+            mode.value &= ~0x0040
+            # ENABLE_EXTENDED_FLAGS = 0x0080 (necessary to make QuickEdit change stick)
+            mode.value |= 0x0080
+            kernel32.SetConsoleMode(h_stdin, mode)
+            print("[INFO] Windows QuickEdit mode disabled to prevent terminal freezing.")
+        except Exception as e:
+            print(f"[WARN] Failed to disable QuickEdit mode: {e}")
+
+
 def main():
     """Main entry point"""
     try:
@@ -1146,5 +1199,6 @@ def main():
 
 
 if __name__ == '__main__':
+    # Disable QuickEdit on Windows to prevent freezing
+    disable_quick_edit()
     main()
-

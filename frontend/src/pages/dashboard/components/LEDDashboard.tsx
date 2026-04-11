@@ -34,6 +34,10 @@ const LEDDashboard: React.FC = () => {
     greenThreshold: number;
     orangeThreshold: number;
   }>({ greenThreshold: 5, orangeThreshold: 10 });
+  const [notificationConfig, setNotificationConfig] = useState<any>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const stopTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const prevActiveCallsCount = useRef<number>(0);
 
   // Update current time every second
   useEffect(() => {
@@ -83,7 +87,18 @@ const LEDDashboard: React.FC = () => {
         console.error("Error fetching LED indicator config:", error);
       }
     };
+
+    const fetchNotificationConfig = async () => {
+      try {
+        const config = await apiService.getNotificationConfig();
+        setNotificationConfig(config);
+      } catch (error) {
+        console.error("Error fetching notification config:", error);
+      }
+    };
+
     fetchLEDConfig();
+    fetchNotificationConfig();
   }, []);
 
   // Fetch stations and set default tab
@@ -166,9 +181,9 @@ const LEDDashboard: React.FC = () => {
   useEffect(() => {
     if (!activeTab) return;
 
-    const fetchActiveCalls = async (): Promise<void> => {
+    const fetchActiveCalls = async (isInitial = false): Promise<void> => {
       try {
-        setLoading(true);
+        if (isInitial) setLoading(true);
         const filters: any = {
           status: "PENDING",
         };
@@ -193,13 +208,11 @@ const LEDDashboard: React.FC = () => {
         );
 
         // Update call map
-        // The useEffect that filters callMap will update activeCalls automatically
         const newMap = new Map<string, CallEvent>();
         calls.forEach((call) => {
           newMap.set(call.id, call);
         });
         setCallMap(newMap);
-        // Don't set activeCalls directly - let the useEffect handle it from callMap
       } catch (error) {
         console.error("Error fetching active calls:", error);
       } finally {
@@ -207,10 +220,9 @@ const LEDDashboard: React.FC = () => {
       }
     };
 
-    fetchActiveCalls();
-    // Add fallback polling every 10 seconds as backup if WebSocket misses messages
-    // This ensures updates even if WebSocket is unreliable
-    const interval = setInterval(fetchActiveCalls, 10000);
+    fetchActiveCalls(callMap.size === 0);
+    // Add fallback polling every 60 seconds as backup (SILENT)
+    const interval = setInterval(() => fetchActiveCalls(false), 60000);
     return () => {
       clearInterval(interval);
     };
@@ -340,6 +352,56 @@ const LEDDashboard: React.FC = () => {
     };
   }, [activeTab, user]);
 
+
+  // Audio Logic
+  const stopNotificationAudio = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
+    if (stopTimeoutRef.current) {
+      clearTimeout(stopTimeoutRef.current);
+      stopTimeoutRef.current = null;
+    }
+  }, []);
+
+  const playNotificationAudio = useCallback(() => {
+    if (!notificationConfig) return;
+
+    // Stop existing audio and timeout
+    if (stopTimeoutRef.current) clearTimeout(stopTimeoutRef.current);
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
+
+    const tunePath = notificationConfig.useCustomTune 
+      ? notificationConfig.customTunePath 
+      : notificationConfig.defaultTunePath;
+
+    if (!tunePath) return;
+
+    // Resolve full URL for uploaded files
+    const fullPath = tunePath.startsWith('http') 
+      ? tunePath 
+      : tunePath.startsWith('/public') 
+        ? `${apiService.baseUrl}${tunePath}` 
+        : tunePath;
+
+    const audio = new Audio(fullPath);
+    audio.loop = notificationConfig.playMode === 'LOOP';
+    audioRef.current = audio;
+
+    audio.play().catch(err => console.error("Audio play failed:", err));
+
+    // Stop after duration
+    const durationMs = notificationConfig.playDuration * 1000;
+    stopTimeoutRef.current = setTimeout(() => {
+      stopNotificationAudio();
+    }, durationMs);
+  }, [notificationConfig, stopNotificationAudio]);
+
   // Use callMap for real-time display
   useEffect(() => {
     const calls = Array.from(callMap.values()).filter((call) => {
@@ -354,8 +416,28 @@ const LEDDashboard: React.FC = () => {
         (call.status === "PENDING" || call.status === "IN_PROGRESS")
       );
     });
+    
+    // Check if we should play audio
+    const currentCount = calls.length;
+    if (currentCount > prevActiveCallsCount.current && notificationConfig) {
+      playNotificationAudio();
+    }
+    
+    // If no more calls, stop audio immediately
+    if (currentCount === 0 && audioRef.current) {
+      stopNotificationAudio();
+    }
+
+    prevActiveCallsCount.current = currentCount;
     setActiveCalls(calls);
-  }, [callMap, activeTab, user]);
+  }, [callMap, activeTab, user, notificationConfig, playNotificationAudio, stopNotificationAudio]);
+
+  // Cleanup audio on unmount
+  useEffect(() => {
+    return () => {
+      stopNotificationAudio();
+    };
+  }, [stopNotificationAudio]);
 
   // Format device display - display room type as received from backend
   const formatDeviceDisplay = useCallback((call: CallEvent) => {

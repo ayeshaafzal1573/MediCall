@@ -265,9 +265,10 @@ class MQTTService extends EventEmitter {
       // Python script processes MQTT messages and writes to PostgreSQL
       // Without delay, WebSocket broadcast happens before DB commit completes
       if (topicInfo.type === "event") {
-        console.log(`[MQTT] Event message detected - waiting 150ms for database sync...`);
-        // Wait 150ms for Python ingestion script to complete database write
-        await new Promise((resolve) => setTimeout(resolve, 150));
+        console.log(`[MQTT] Event message detected - waiting 400ms for database sync...`);
+        // Wait 400ms for Python ingestion script to complete database write
+        // Increased from 150ms to prevent race conditions on slower systems
+        await new Promise((resolve) => setTimeout(resolve, 400));
       }
 
       // Broadcast via WebSocket AFTER database write has time to complete

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Clock, Edit, Trash2, UserPlus, X, Save } from "lucide-react";
+import { Clock, Edit, Trash2, UserPlus, X, Save, Upload } from "lucide-react";
 import { apiService } from "../../../services/api";
 import { useAuth } from "../../auth/hooks/useAuth";
 import Toast from "../../../components/Toast";
@@ -38,9 +38,19 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
     isActive: false,
   });
 
+  // Notification Config state
+  const [notificationConfig, setNotificationConfig] = useState<any>(null);
+  const [notifFormData, setNotifFormData] = useState({
+    useCustomTune: false,
+    customTunePath: "",
+    playDuration: 10,
+    playMode: "LOOP",
+  });
+
   useEffect(() => {
     fetchShiftTimings();
     fetchLEDConfigs();
+    fetchNotifConfig();
   }, []);
 
   const fetchShiftTimings = async () => {
@@ -62,6 +72,21 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
       setLedConfigs(response.configs);
     } catch (error) {
       console.error("Error fetching LED indicator configs:", error);
+    }
+  };
+
+  const fetchNotifConfig = async () => {
+    try {
+      const config = await apiService.getNotificationConfig();
+      setNotificationConfig(config);
+      setNotifFormData({
+        useCustomTune: config.useCustomTune,
+        customTunePath: config.customTunePath || "",
+        playDuration: config.playDuration,
+        playMode: config.playMode,
+      });
+    } catch (error) {
+      console.error("Error fetching notification config:", error);
     }
   };
 
@@ -88,6 +113,43 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
         error.message || "Failed to update shift timings",
         "error",
       );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUpdateNotifConfig = async () => {
+    if (!notificationConfig) return;
+    try {
+      setSaving(true);
+      await apiService.updateNotificationConfig(notificationConfig.id, notifFormData);
+      showToastNotification("Notification settings updated successfully", "success");
+      fetchNotifConfig();
+    } catch (error: any) {
+      console.error("Error updating notification config:", error);
+      showToastNotification(error.message || "Failed to update notification settings", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setSaving(true);
+      const result = await apiService.uploadAudio(file);
+      if (result.success) {
+        setNotifFormData({
+          ...notifFormData,
+          customTunePath: result.path
+        });
+        showToastNotification("Audio file uploaded successfully", "success");
+      }
+    } catch (error: any) {
+      console.error("Error uploading audio:", error);
+      showToastNotification(error.message || "Failed to upload audio", "error");
     } finally {
       setSaving(false);
     }
@@ -730,6 +792,151 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Audio Notification Settings Section */}
+      <div className="bg-white rounded-lg shadow p-6 mb-6">
+        <div className="flex justify-between items-center mb-6">
+          <div>
+            <h3 className="text-xl font-semibold text-gray-900 mb-2 flex items-center gap-2">
+              <Clock className="w-6 h-6 text-blue-600" />
+              Audio Notification Settings
+            </h3>
+            <p className="text-sm text-gray-600">
+              Configure the audio tune and playback behavior for new calls
+            </p>
+          </div>
+          {user?.role === "ADMIN" && (
+            <button
+              onClick={handleUpdateNotifConfig}
+              disabled={saving}
+              style={{ backgroundColor: "#4F90C0" }}
+              className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Save className="w-4 h-4" />
+              {saving ? "Saving..." : "Save Settings"}
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div className="space-y-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Tune Selection
+              </label>
+              <div className="flex items-center gap-4">
+                <div className="flex gap-4">
+                  <label className="flex items-center">
+                    <input
+                      type="radio"
+                      checked={!notifFormData.useCustomTune}
+                      onChange={() => setNotifFormData({ ...notifFormData, useCustomTune: false })}
+                      disabled={user?.role !== "ADMIN"}
+                      className="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span className="ml-2 text-sm text-gray-700">Default Tune</span>
+                  </label>
+                  <label className="flex items-center">
+                    <input
+                      type="radio"
+                      checked={notifFormData.useCustomTune}
+                      onChange={() => setNotifFormData({ ...notifFormData, useCustomTune: true })}
+                      disabled={user?.role !== "ADMIN"}
+                      className="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span className="ml-2 text-sm text-gray-700">Custom Tune</span>
+                  </label>
+                </div>
+                <button
+                  onClick={() => {
+                    const tunePath = notifFormData.useCustomTune ? notifFormData.customTunePath : "/audio/doorbell.mp3";
+                    if (tunePath) {
+                      const fullPath = tunePath.startsWith('http') 
+                        ? tunePath 
+                        : tunePath.startsWith('/public') 
+                          ? `${apiService.baseUrl}${tunePath}` 
+                          : tunePath;
+                      const audio = new Audio(fullPath);
+                      audio.play().catch(err => {
+                        console.error("Test play failed:", err);
+                        showToastNotification("Audio file not found at: " + fullPath, "error");
+                      });
+                    }
+                  }}
+                  className="px-3 py-1 text-xs bg-gray-100 text-gray-600 rounded border border-gray-200 hover:bg-gray-200 transition-colors cursor-pointer"
+                >
+                  🔊 Test Sound
+                </button>
+              </div>
+            </div>
+
+            {notifFormData.useCustomTune && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Custom Tune File
+                </label>
+                <div className="flex gap-2">
+                  <div className="flex-1 relative">
+                    <input
+                      type="text"
+                      readOnly
+                      value={notifFormData.customTunePath.split('/').pop() || "No file selected"}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-sm"
+                    />
+                  </div>
+                  <label className="px-4 py-2 bg-blue-50 text-blue-600 border border-blue-200 rounded-lg text-sm font-medium cursor-pointer hover:bg-blue-100 transition-colors flex items-center gap-2">
+                    <Upload className="w-4 h-4" />
+                    Choose File
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      onChange={handleFileUpload}
+                      disabled={user?.role !== "ADMIN" || saving}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                <p className="text-xs text-gray-500 mt-1">
+                  Upload an MP3/WAV file. It will be saved permanently.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Play Duration (seconds)
+                </label>
+                <input
+                  type="number"
+                  min="5"
+                  value={notifFormData.playDuration}
+                  onChange={(e) => setNotifFormData({ ...notifFormData, playDuration: Math.max(5, parseInt(e.target.value) || 5) })}
+                  disabled={user?.role !== "ADMIN"}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
+                />
+                <p className="text-xs text-gray-500 mt-1">Min 5 seconds</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Play Mode
+                </label>
+                <select
+                  value={notifFormData.playMode}
+                  onChange={(e) => setNotifFormData({ ...notifFormData, playMode: e.target.value })}
+                  disabled={user?.role !== "ADMIN"}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
+                >
+                  <option value="ONCE">Play Once</option>
+                  <option value="LOOP">Loop Back</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       {/* Toast Notification */}
       <Toast

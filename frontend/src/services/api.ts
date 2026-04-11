@@ -12,6 +12,7 @@ import type {
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
 class ApiService {
+  public baseUrl = API_URL;
   private getToken(): string | null {
     return localStorage.getItem("token");
   }
@@ -769,8 +770,41 @@ class ApiService {
     return this.request<{ configs: any[] }>("/api/led-indicators");
   }
 
-  async getActiveLEDIndicatorConfig(): Promise<{ config: any }> {
-    return this.request<{ config: any }>("/api/led-indicators/active");
+  async getActiveLEDIndicatorConfig(): Promise<{ config: LEDIndicatorConfig }> {
+    const response = await this.api.get<{ config: LEDIndicatorConfig }>('/led-indicator-config');
+    return response.data;
+  }
+
+  // Notification Config
+  async getNotificationConfig(): Promise<any> {
+    return this.request<any>("/api/notification-config");
+  }
+
+  async updateNotificationConfig(id: string, data: any): Promise<any> {
+    return this.request<any>(`/api/notification-config/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async uploadAudio(file: File): Promise<{ success: boolean; path: string }> {
+    const formData = new FormData();
+    formData.append('audio', file);
+    
+    const response = await fetch(`${this.baseUrl}/api/upload-audio`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to upload audio');
+    }
+
+    return response.json();
   }
 
   async getLEDIndicatorConfig(id: string): Promise<{ config: any }> {

@@ -4,6 +4,9 @@ import jwt from "@fastify/jwt";
 import websocket from "@fastify/websocket";
 import { PrismaClient } from "@prisma/client";
 import dotenv from "dotenv";
+import multipart from "@fastify/multipart";
+import fastifyStatic from "@fastify/static";
+import path from "path";
 import { mqttService } from "./services/mqtt.service";
 import { websocketService } from "./services/websocket.service";
 import { heartbeatMonitorService } from "./services/heartbeat-monitor.service";
@@ -21,6 +24,7 @@ import mqttRoutes from "./routes/mqtt.routes";
 import stationRoutes from "./routes/station.routes";
 import shiftTimingsRoutes from "./routes/shiftTimings.routes";
 import rolesRoutes from "./routes/roles.routes";
+import notificationRoutes from "./routes/notification.routes";
 
 // Load environment variables
 dotenv.config();
@@ -56,9 +60,20 @@ async function build() {
 
   // JWT
   await fastify.register(jwt, {
-    secret:
-      process.env.JWT_SECRET ||
-      "your-super-secret-jwt-key-change-in-production-min-32-chars",
+    secret: process.env.JWT_SECRET || "ncs-secret",
+  });
+
+  // Multipart for file uploads
+  await fastify.register(multipart, {
+    limits: {
+      fileSize: 10 * 1024 * 1024, // 10MB
+    },
+  });
+
+  // Static files for uploaded audio
+  await fastify.register(fastifyStatic, {
+    root: path.join(__dirname, "../public"),
+    prefix: "/public/",
   });
 
   // Auth plugin
@@ -80,6 +95,7 @@ async function build() {
   await fastify.register(userRoutes, { prefix: "/api/users" });
   await fastify.register(mqttRoutes, { prefix: "/api/mqtt" });
   await fastify.register(stationRoutes, { prefix: "/api/stations" });
+  await fastify.register(notificationRoutes, { prefix: "/api" });
   await fastify.register(shiftTimingsRoutes, { prefix: "/api" });
 
   // Import and register new routes

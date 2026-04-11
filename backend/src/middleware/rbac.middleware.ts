@@ -7,13 +7,19 @@ import { canPerformAction, hasStationAccess } from "../utils/rbac";
  */
 export function requireRole(...allowedRoles: UserRole[]) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
-    const user = (request as any).user;
+    let user = (request as any).user;
 
+    // If user not populated by hook, try verifying now
     if (!user) {
-      return reply.code(401).send({ error: "Unauthorized" });
+      try {
+        user = await request.jwtVerify();
+        (request as any).user = user;
+      } catch (err) {
+        return reply.code(401).send({ error: "Unauthorized", message: "Invalid or missing token" });
+      }
     }
 
-    if (!allowedRoles.includes(user.role)) {
+    if (!user || !allowedRoles.includes(user.role)) {
       return reply.code(403).send({
         error: "Forbidden",
         message: `Access denied. Required role: ${allowedRoles.join(" or ")}`,

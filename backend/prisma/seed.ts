@@ -1262,6 +1262,26 @@ async function main() {
   console.log("   2. Assign beds/toilets to devices via Beds Dashboard");
   console.log("   3. Configure port types via MQTT (Location Type command)");
   console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
+
+  // ============================================
+  // 12. CREATE DEFAULT NOTIFICATION CONFIG
+  // ============================================
+  console.log("🔔 Creating default notification configuration...");
+  await prisma.notificationConfig.upsert({
+    where: { id: "default" },
+    update: {},
+    create: {
+      id: "default",
+      name: "Default Config",
+      defaultTunePath: "/audio/doorbell.mp3",
+      customTunePath: "",
+      useCustomTune: false,
+      playDuration: 10,
+      playMode: "LOOP",
+      isActive: true,
+    },
+  });
+  console.log("✅ Default notification config created\n");
 }
 
 main()
