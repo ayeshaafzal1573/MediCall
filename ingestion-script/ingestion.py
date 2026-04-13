@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+import sys
+import io
+
+# Force UTF-8 encoding for stdout/stderr to handle emoji logging on Windows
+if sys.stdout and hasattr(sys.stdout, 'buffer'):
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+if sys.stderr and hasattr(sys.stderr, 'buffer'):
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+
 """
 Nurse Calling System - Independent MQTT Ingestion Script
 Connects to local MQTT broker, subscribes to device topics, and inserts data into PostgreSQL database.

@@ -278,39 +278,43 @@ class NCSServiceManager:
             return False
     
     def remove_service(self, service_name):
-        """Remove a Windows service"""
+        """Remove a Windows service with retry logic and full cleanup"""
         if not self.service_exists(service_name):
             return True
         
-        self.stop_service(service_name)
+        print(f"⏸️  Stopping {service_name}...")
+        subprocess.run(["sc", "stop", service_name], capture_output=True)
+        
+        # Poll until service is stopped or timeout
+        import time
+        for _ in range(10):  # wait up to 10 seconds
+            if not self.service_running(service_name):
+                break
+            time.sleep(1)
+            
         print(f"🗑️  Removing {service_name}...")
         
         try:
-            # Force stop
-            subprocess.run(["sc", "stop", service_name], capture_output=True)
-            time.sleep(2)
-            
+            # Attempt deletion
             result = subprocess.run(["sc", "delete", service_name], capture_output=True, text=True)
             
             # Wait for it to be actually gone
             retries = 10
             while self.service_exists(service_name) and retries > 0:
                 print(f"   Waiting for {service_name} to be fully removed... ({retries})")
-                time.sleep(2)
+                time.sleep(1)
+                
+                # If still exists, try delete again (handles 1072 ERROR_SERVICE_MARKED_FOR_DELETE)
+                if self.service_exists(service_name):
+                    subprocess.run(["sc", "delete", service_name], capture_output=True)
+                
                 retries -= 1
                 
-            if result.returncode != 0 or self.service_exists(service_name):
-                # 1072 is ERROR_SERVICE_MARKED_FOR_DELETE
-                if "1072" in result.stdout or "1072" in result.stderr:
-                    print(f"⚠️  {service_name} is marked for deletion but locked.")
-                    print("   Please CLOSE Task Manager, Services.msc, Event Viewer, and any unneeded consoles.")
-                    print("   The installation will retry in 5 seconds...")
-                    time.sleep(5)
-                    subprocess.run(["sc", "delete", service_name], capture_output=True)
-                    time.sleep(2)
-                    if self.service_exists(service_name):
-                        print(f"❌ {service_name} is STILL locked. A reboot might be required.")
-                        return False
+            if self.service_exists(service_name):
+                print(f"❌ {service_name} is STILL locked. A reboot might be required.")
+                return False
+                
+            print(f"✅ {service_name} removed successfully")
             return True
         except Exception as e:
             print(f"⚠️  Failed to remove {service_name}: {e}")
@@ -327,6 +331,23 @@ class NCSServiceManager:
                         # Keep KEY=VALUE exactly
                         envs.append(line)
         return envs
+
+    def load_env_dict(self, env_path: Path):
+        """Parse .env file into a dictionary"""
+        env_dict = {}
+        if env_path.exists():
+            with open(env_path, 'r', encoding='utf-8') as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith('#') and '=' in line:
+                        parts = line.split('=', 1)
+                        if len(parts) == 2:
+                            key, val = parts
+                            # Remove quotes if present
+                            if (val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'")):
+                                val = val[1:-1]
+                            env_dict[key.strip()] = val.strip()
+        return env_dict
     
     def install_backend_service(self):
         """Install backend as Windows service using NSSM"""
@@ -343,38 +364,49 @@ class NCSServiceManager:
             print(f"❌ Backend server.js not found at {server_js}")
             return False
         
-        # Remove existing service if present
-        self.remove_service(self.backend_service)
-        
+        # Check if service exists first
+        if self.service_exists(self.backend_service):
+            print(f"✅ {self.backend_service} already registered. Skipping to preserve manual configurations.")
+            return True
+            
         print(f"📦 Installing {self.backend_service} service...")
-        
         try:
+            # Quote executable and script paths (Task 1)
+            node_exe_str = str(self.node_exe)
+            server_js_str = str(server_js)
+            
             # Install service with NSSM
             subprocess.run([
                 str(self.nssm_path), "install", self.backend_service,
-                str(self.node_exe)
+                node_exe_str, f'"{server_js_str}"'
             ], check=True, capture_output=True)
             
-            # Set AppParameters separately to securely preserve quotes
-            subprocess.run([
-                str(self.nssm_path), "set", self.backend_service,
-                "AppParameters", f'"{server_js}"'
-            ], check=True, capture_output=True)
-            
-            # Set environment variables
-            env_vars = self.load_env(self.install_path / "backend" / ".env")
-            if env_vars:
-                subprocess.run([
-                    str(self.nssm_path), "set", self.backend_service,
-                    "AppEnvironmentExtra"
-                ] + env_vars, check=True, capture_output=True)
-            
-            # Set working directory
+            # Set AppDirectory (Task 1)
             subprocess.run([
                 str(self.nssm_path), "set", self.backend_service,
                 "AppDirectory", str(self.backend_dist.parent)
             ], check=True, capture_output=True)
-            
+
+            # Inject Environment Variables (Task 3)
+            env_vars = self.load_env_dict(self.install_path / "backend" / ".env")
+            db_url = env_vars.get('DATABASE_URL', '')
+            broker_url = env_vars.get('Local_Broker_URL', '127.0.0.1')
+            broker_port = env_vars.get('Local_Broker_PORT', '1883')
+            mqtt_prefix = env_vars.get('MQTT_TOPIC_PREFIX', 'ah/2/NCS')
+
+            subprocess.run([
+                str(self.nssm_path), "set", self.backend_service, "AppEnvironmentExtra",
+                "NODE_ENV=production",
+                "HOST=0.0.0.0",
+                "PORT=3000",
+                f"DATABASE_URL={db_url}",
+                f"Local_Broker_URL={broker_url}",
+                f"Local_Broker_PORT={broker_port}",
+                "Cloud_Broker_PORT=8883",
+                "Cloud_Broker_URL=test.mosquitto.org",
+                f"MQTT_TOPIC_PREFIX={mqtt_prefix}"
+            ], check=True, capture_output=True)
+
             # Set service to auto-start
             subprocess.run([
                 str(self.nssm_path), "set", self.backend_service,
@@ -387,7 +419,7 @@ class NCSServiceManager:
                 "Description", "Nurse Calling System Backend API Server"
             ], check=True, capture_output=True)
             
-            print(f"✅ {self.backend_service} service installed")
+            print(f"✅ {self.backend_service} service installed and configured")
             return True
             
         except Exception as e:
@@ -446,26 +478,24 @@ class NCSServiceManager:
                 print(f"   - {path}")
             return False
     
-        # Remove existing service
-        self.remove_service(self.frontend_service)
+        # Check if service exists first
+        if self.service_exists(self.frontend_service):
+            print(f"✅ {self.frontend_service} already registered. Skipping to preserve manual configurations.")
+            return True
     
         print(f"📦 Installing {self.frontend_service} service...")
-    
         try:
+            # Fix AppParameters and remove proxy flag (Task 1 & Task 2)
+            frontend_dist_str = str(self.frontend_dist)
+            app_params = f'"{frontend_dist_str}" -p 5173 -c-1'
+            
             # Install frontend service directly using the batch file
             subprocess.run([
                 str(self.nssm_path), "install", self.frontend_service,
-                str(http_server_cmd)
+                str(http_server_cmd), app_params
             ], check=True, capture_output=True)
             
-            # Set AppParameters with literal quotes
-            app_params = f'"{self.frontend_dist}" -p 5173 -c-1'
-            subprocess.run([
-                str(self.nssm_path), "set", self.frontend_service,
-                "AppParameters", app_params
-            ], check=True, capture_output=True)
-        
-            # Set working directory
+            # Set AppDirectory (Task 1)
             subprocess.run([
                 str(self.nssm_path), "set", self.frontend_service,
                 "AppDirectory", str(self.frontend_dist)
@@ -483,7 +513,7 @@ class NCSServiceManager:
                 "Description", "Nurse Calling System Frontend Web Server"
             ], check=True, capture_output=True)
         
-            print(f"✅ {self.frontend_service} service installed")
+            print(f"✅ {self.frontend_service} service installed and configured")
             return True
         
         except Exception as e:
@@ -502,36 +532,45 @@ class NCSServiceManager:
             print("   Install Python 3 and re-run service installation")
             return False
 
-        # Remove existing service
-        self.remove_service(self.ingestion_service)
+        # Check if service exists first
+        if self.service_exists(self.ingestion_service):
+            print(f"✅ {self.ingestion_service} already registered. Skipping to preserve manual configurations.")
+            return True
         
         print(f"📦 Installing {self.ingestion_service} service...")
-        
         try:
+            # Quote executable and script paths (Task 1)
+            python_exe_str = str(self.python_exe)
+            ingestion_script_str = str(self.ingestion_script)
+            
             # Install service
             subprocess.run([
                 str(self.nssm_path), "install", self.ingestion_service,
-                str(self.python_exe)
+                python_exe_str, f'"{ingestion_script_str}"'
             ], check=True, capture_output=True)
             
-            # Set AppParameters with literal quotes
-            subprocess.run([
-                str(self.nssm_path), "set", self.ingestion_service,
-                "AppParameters", f'"{self.ingestion_script}"'
-            ], check=True, capture_output=True)
-            
-            # Set environment variables
-            env_vars = self.load_env(self.install_path / "ingestion-script" / ".env")
-            if env_vars:
-                subprocess.run([
-                    str(self.nssm_path), "set", self.ingestion_service,
-                    "AppEnvironmentExtra"
-                ] + env_vars, check=True, capture_output=True)
-            
-            # Set working directory
+            # Set AppDirectory (Task 1)
             subprocess.run([
                 str(self.nssm_path), "set", self.ingestion_service,
                 "AppDirectory", str(self.ingestion_script.parent)
+            ], check=True, capture_output=True)
+
+            # Inject Environment Variables with PYTHONUTF8=1 (Task 3 & Task 5)
+            env_vars = self.load_env_dict(self.install_path / "ingestion-script" / ".env")
+            db_url = env_vars.get('DATABASE_URL', '')
+            broker_url = env_vars.get('Local_Broker_URL', '127.0.0.1')
+            broker_port = env_vars.get('Local_Broker_PORT', '1883')
+            mqtt_prefix = env_vars.get('MQTT_TOPIC_PREFIX', 'ah/2/NCS')
+
+            subprocess.run([
+                str(self.nssm_path), "set", self.ingestion_service, "AppEnvironmentExtra",
+                f"DATABASE_URL={db_url}",
+                f"Local_Broker_URL={broker_url}",
+                f"Local_Broker_PORT={broker_port}",
+                "Cloud_Broker_PORT=8883",
+                "Cloud_Broker_URL=test.mosquitto.org",
+                f"MQTT_TOPIC_PREFIX={mqtt_prefix}",
+                "PYTHONUTF8=1"
             ], check=True, capture_output=True)
             
             # Auto-start
@@ -546,7 +585,7 @@ class NCSServiceManager:
                 "Description", "Nurse Calling System Data Ingestion Service"
             ], check=True, capture_output=True)
             
-            print(f"✅ {self.ingestion_service} service installed")
+            print(f"✅ {self.ingestion_service} service installed and configured")
             return True
             
         except Exception as e:
@@ -927,6 +966,12 @@ def extract_bundled_files(base_path: Path, install_path: Path):
                     print(f"  📄 {folder_name}/{item}")
                     shutil.copy2(src_item, dst_item)
     
+    # Ensure backend/dist/public exists (required by backend server)
+    public_dir = install_path / "backend" / "dist" / "public"
+    if not public_dir.exists():
+        print(f"  📁 Creating backend/dist/public...")
+        public_dir.mkdir(parents=True, exist_ok=True)
+        
     print("✅ Files extracted")
     return True
 
