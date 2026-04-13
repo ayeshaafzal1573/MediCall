@@ -50,9 +50,9 @@ def get_base_path():
     return Path(__file__).parent.absolute()
 
 def get_install_path():
-    """Get installation directory (where .exe is located or script runs)"""
+    """Get installation directory"""
     if getattr(sys, 'frozen', False):
-        return Path(sys.executable).parent.absolute()
+        return Path(os.environ.get("ProgramFiles", "C:\\Program Files")) / "NCS"
     return Path(__file__).parent.absolute()
 
 class NCSServiceManager:
@@ -163,7 +163,9 @@ class NCSServiceManager:
         print(f"   Source: {nssm_download_url}")
 
         try:
-            with urllib.request.urlopen(nssm_download_url, timeout=300) as response, open(nssm_zip_path, "wb") as archive:
+            import ssl
+            context = ssl._create_unverified_context()
+            with urllib.request.urlopen(nssm_download_url, timeout=300, context=context) as response, open(nssm_zip_path, "wb") as archive:
                 shutil.copyfileobj(response, archive)
 
             with zipfile.ZipFile(nssm_zip_path, "r") as zip_file:
@@ -236,15 +238,50 @@ class NCSServiceManager:
             return True
         
         self.stop_service(service_name)
-        
         print(f"🗑️  Removing {service_name}...")
+        
         try:
-            subprocess.run(["sc", "delete", service_name], check=True, capture_output=True)
+            # Force stop
+            subprocess.run(["sc", "stop", service_name], capture_output=True)
             time.sleep(2)
+            
+            result = subprocess.run(["sc", "delete", service_name], capture_output=True, text=True)
+            
+            # Wait for it to be actually gone
+            retries = 10
+            while self.service_exists(service_name) and retries > 0:
+                print(f"   Waiting for {service_name} to be fully removed... ({retries})")
+                time.sleep(2)
+                retries -= 1
+                
+            if result.returncode != 0 or self.service_exists(service_name):
+                # 1072 is ERROR_SERVICE_MARKED_FOR_DELETE
+                if "1072" in result.stdout or "1072" in result.stderr:
+                    print(f"⚠️  {service_name} is marked for deletion but locked.")
+                    print("   Please CLOSE Task Manager, Services.msc, Event Viewer, and any unneeded consoles.")
+                    print("   The installation will retry in 5 seconds...")
+                    time.sleep(5)
+                    subprocess.run(["sc", "delete", service_name], capture_output=True)
+                    time.sleep(2)
+                    if self.service_exists(service_name):
+                        print(f"❌ {service_name} is STILL locked. A reboot might be required.")
+                        return False
             return True
         except Exception as e:
             print(f"⚠️  Failed to remove {service_name}: {e}")
             return False
+
+    def load_env(self, env_path: Path):
+        """Parse .env file for NSSM AppEnvironmentExtra"""
+        envs = []
+        if env_path.exists():
+            with open(env_path, 'r', encoding='utf-8') as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith('#'):
+                        # Keep KEY=VALUE exactly
+                        envs.append(line)
+        return envs
     
     def install_backend_service(self):
         """Install backend as Windows service using NSSM"""
@@ -270,9 +307,22 @@ class NCSServiceManager:
             # Install service with NSSM
             subprocess.run([
                 str(self.nssm_path), "install", self.backend_service,
-                str(self.node_exe),
-                str(server_js)
+                str(self.node_exe)
             ], check=True, capture_output=True)
+            
+            # Set AppParameters separately to securely preserve quotes
+            subprocess.run([
+                str(self.nssm_path), "set", self.backend_service,
+                "AppParameters", f'"{server_js}"'
+            ], check=True, capture_output=True)
+            
+            # Set environment variables
+            env_vars = self.load_env(self.install_path / "backend" / ".env")
+            if env_vars:
+                subprocess.run([
+                    str(self.nssm_path), "set", self.backend_service,
+                    "AppEnvironmentExtra"
+                ] + env_vars, check=True, capture_output=True)
             
             # Set working directory
             subprocess.run([
@@ -357,16 +407,17 @@ class NCSServiceManager:
         print(f"📦 Installing {self.frontend_service} service...")
     
         try:
-            # Use CMD to run the batch file
+            # Install frontend service directly using the batch file
             subprocess.run([
-            str(self.nssm_path), "install", self.frontend_service,
-            "cmd.exe",
-            "/c",
-            http_server_cmd,
-            str(self.frontend_dist),
-            "-p", "5173",
-            "-c-1",
-            "--proxy", "http://localhost:5173?"  # SPA fallback
+                str(self.nssm_path), "install", self.frontend_service,
+                str(http_server_cmd)
+            ], check=True, capture_output=True)
+            
+            # Set AppParameters with literal quotes
+            app_params = f'"{self.frontend_dist}" -p 5173 -c-1'
+            subprocess.run([
+                str(self.nssm_path), "set", self.frontend_service,
+                "AppParameters", app_params
             ], check=True, capture_output=True)
         
             # Set working directory
@@ -415,9 +466,22 @@ class NCSServiceManager:
             # Install service
             subprocess.run([
                 str(self.nssm_path), "install", self.ingestion_service,
-                str(self.python_exe),
-                str(self.ingestion_script)
+                str(self.python_exe)
             ], check=True, capture_output=True)
+            
+            # Set AppParameters with literal quotes
+            subprocess.run([
+                str(self.nssm_path), "set", self.ingestion_service,
+                "AppParameters", f'"{self.ingestion_script}"'
+            ], check=True, capture_output=True)
+            
+            # Set environment variables
+            env_vars = self.load_env(self.install_path / "ingestion-script" / ".env")
+            if env_vars:
+                subprocess.run([
+                    str(self.nssm_path), "set", self.ingestion_service,
+                    "AppEnvironmentExtra"
+                ] + env_vars, check=True, capture_output=True)
             
             # Set working directory
             subprocess.run([
@@ -800,7 +864,7 @@ def extract_bundled_files(base_path: Path, install_path: Path):
     folders = {
         "backend": ["dist", "prisma", "package.json", ".env"],
         "frontend": ["dist", "package.json"],
-        "ingestion-script": ["ingestion.py", "requirements.txt"]
+        "ingestion-script": ["ingestion.py", "requirements.txt", ".env"]
     }
     
     for folder_name, items in folders.items():
@@ -812,17 +876,11 @@ def extract_bundled_files(base_path: Path, install_path: Path):
                 dst_item.parent.mkdir(parents=True, exist_ok=True)
                 
                 if src_item.is_dir():
-                    if not dst_item.exists():
-                        print(f"  📁 {folder_name}/{item}/")
-                        shutil.copytree(src_item, dst_item, dirs_exist_ok=True)
-                    else:
-                        print(f"  ✓ {folder_name}/{item}/ (already exists)")
+                    print(f"  📁 {folder_name}/{item}/")
+                    shutil.copytree(src_item, dst_item, dirs_exist_ok=True)
                 else:
-                    if not dst_item.exists():
-                        print(f"  📄 {folder_name}/{item}")
-                        shutil.copy2(src_item, dst_item)
-                    else:
-                        print(f"  ✓ {folder_name}/{item} (already exists)")
+                    print(f"  📄 {folder_name}/{item}")
+                    shutil.copy2(src_item, dst_item)
     
     print("✅ Files extracted")
     return True

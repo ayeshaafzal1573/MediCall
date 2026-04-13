@@ -8,3 +8,7 @@ build/
 *.zip
 *.msi
 *.md
+.env
+dist/
+node_modules/
+nssm/

@@ -42,10 +42,10 @@ echo   - npm: OK
 
 REM Check PyInstaller
 python -m pip show pyinstaller >nul 2>&1
-if %ERRORLEVEL% NEQ 0 (
+if errorlevel 1 (
     echo   - PyInstaller: Not installed, installing...
     python -m pip install pyinstaller
-    if %ERRORLEVEL% NEQ 0 (
+    if errorlevel 1 (
         echo ERROR: Failed to install PyInstaller
         pause
         exit /b 1

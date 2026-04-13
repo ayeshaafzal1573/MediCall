@@ -55,8 +55,19 @@ for item, dest in backend_items.items():
     else:
         print(f"⚠️  Missing: backend/{item}")
 
-# 3. Frontend - only dist directory
-frontend_dist = project_root / 'frontend' / 'dist'
+# 3. Frontend - run build if needed
+frontend_dir = project_root / 'frontend'
+frontend_dist = frontend_dir / 'dist'
+
+print("🔄 Ensuring Frontend is built...")
+import subprocess
+try:
+    if not (frontend_dir / 'node_modules').exists():
+        subprocess.run(['npm', 'install'], cwd=str(frontend_dir), shell=True, check=True)
+    subprocess.run(['npm', 'run', 'build'], cwd=str(frontend_dir), shell=True, check=True)
+except Exception as e:
+    print(f"⚠️  Frontend build failed: {e}")
+
 if frontend_dist.exists() and frontend_dist.is_dir():
     for file in frontend_dist.rglob('*'):
         if file.is_file():
