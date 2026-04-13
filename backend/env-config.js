@@ -1,4 +1,4 @@
 window.NCS_CONFIG = {
-  VITE_API_URL: "http://localhost:3000",
-  VITE_WS_URL: "ws://localhost:3000"
+  VITE_API_URL: "http://192.168.17.14:3000",
+  VITE_WS_URL: "ws://192.168.17.14:3000"
 };

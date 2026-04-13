@@ -904,34 +904,18 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
           </div>
 
           <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Play Duration (seconds)
+                  Play Duration
                 </label>
                 <input
-                  type="number"
-                  min="5"
-                  value={notifFormData.playDuration}
-                  onChange={(e) => setNotifFormData({ ...notifFormData, playDuration: Math.max(5, parseInt(e.target.value) || 5) })}
-                  disabled={user?.role !== "ADMIN"}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
+                  type="text"
+                  value="Forever"
+                  disabled={true}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100 font-semibold text-blue-700"
                 />
-                <p className="text-xs text-gray-500 mt-1">Min 5 seconds</p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Play Mode
-                </label>
-                <select
-                  value={notifFormData.playMode}
-                  onChange={(e) => setNotifFormData({ ...notifFormData, playMode: e.target.value })}
-                  disabled={user?.role !== "ADMIN"}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
-                >
-                  <option value="ONCE">Play Once</option>
-                  <option value="LOOP">Loop Back</option>
-                </select>
+                <p className="text-xs text-gray-500 mt-1">Bell will ring until resolved</p>
               </div>
             </div>
           </div>

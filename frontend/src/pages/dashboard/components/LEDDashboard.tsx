@@ -369,13 +369,6 @@ const LEDDashboard: React.FC = () => {
   const playNotificationAudio = useCallback(() => {
     if (!notificationConfig) return;
 
-    // Stop existing audio and timeout
-    if (stopTimeoutRef.current) clearTimeout(stopTimeoutRef.current);
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-    }
-
     const tunePath = notificationConfig.useCustomTune 
       ? notificationConfig.customTunePath 
       : notificationConfig.defaultTunePath;
@@ -389,18 +382,32 @@ const LEDDashboard: React.FC = () => {
         ? `${apiService.baseUrl}${tunePath}` 
         : tunePath;
 
+    // If already playing this tune, don't restart (keeps loop stable).
+    if (audioRef.current && audioRef.current.src === fullPath) {
+      if (audioRef.current.paused) {
+        audioRef.current.play().catch((err) => {
+          console.error("Audio play failed:", err);
+        });
+      }
+      return;
+    }
+
+    // Stop any previous audio
+    if (stopTimeoutRef.current) clearTimeout(stopTimeoutRef.current);
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
+
     const audio = new Audio(fullPath);
-    audio.loop = notificationConfig.playMode === 'LOOP';
+    // Force loop mode always: keep ringing until ALL calls are resolved.
+    audio.loop = true;
     audioRef.current = audio;
 
-    audio.play().catch(err => console.error("Audio play failed:", err));
-
-    // Stop after duration
-    const durationMs = notificationConfig.playDuration * 1000;
-    stopTimeoutRef.current = setTimeout(() => {
-      stopNotificationAudio();
-    }, durationMs);
-  }, [notificationConfig, stopNotificationAudio]);
+    audio.play().catch((err) => console.error("Audio play failed:", err));
+    console.log("[LED] Audio playing in permanent loop until all calls are resolved.");
+  }, [notificationConfig]);
 
   // Use callMap for real-time display
   useEffect(() => {
@@ -419,7 +426,10 @@ const LEDDashboard: React.FC = () => {
     
     // Check if we should play audio
     const currentCount = calls.length;
-    if (currentCount > prevActiveCallsCount.current && notificationConfig) {
+
+    // Start (or resume) audio whenever there is at least one active call.
+    // This guarantees the tune doesn't stop until resolved, even if the first play attempt failed.
+    if (currentCount > 0 && notificationConfig) {
       playNotificationAudio();
     }
     
@@ -448,6 +458,9 @@ const LEDDashboard: React.FC = () => {
       (call as any).port?.device?.room?.roomNumber ||
       "";
     const portType = call.port?.portType === "TOILET" ? "T" : "B";
+    const portDisplayName = call.port?.displayName || "";
+    const roomDisplayName =
+      call.room?.displayName || (call as any).port?.device?.room?.displayName;
     // Get room type name as received from backend (no short term mapping)
     const roomType =
       call.room?.roomType || (call as any).port?.device?.room?.roomType;
@@ -466,6 +479,8 @@ const LEDDashboard: React.FC = () => {
       portId,
       roomNumber,
       portType,
+      portDisplayName,
+      roomDisplayName,
       roomTypeName,
     };
   }, []);
@@ -473,8 +488,15 @@ const LEDDashboard: React.FC = () => {
   // Format duration
   const formatTime = useCallback((seconds: number): string => {
     if (!seconds || seconds < 0) return "0:00";
-    const mins = Math.floor(seconds / 60);
+    
+    const hrs = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
     const secs = seconds % 60;
+    
+    if (hrs > 0) {
+      return `${hrs}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+    }
+    
     return `${mins}:${secs.toString().padStart(2, "0")}`;
   }, []);
 
@@ -662,7 +684,7 @@ const LEDDashboard: React.FC = () => {
             <p className="text-gray-600">Loading active calls...</p>
           </div>
         ) : activeCalls.length > 0 ? (
-          <div className="grid grid-cols-5 gap-3">
+          <div className="grid grid-cols-4 gap-4 items-start">
             {activeCalls
               .sort((a, b) => {
                 // Toilet calls ALWAYS come first, regardless of timestamp or priority
@@ -714,8 +736,8 @@ const LEDDashboard: React.FC = () => {
                   return (
                     <div
                       key={call.id}
-                      className="bg-white rounded-lg p-4 border border-gray-200 opacity-0"
-                      style={{ minHeight: "140px" }}
+                      className="bg-white rounded-xl p-4 border border-gray-200 opacity-0"
+                      style={{ minHeight: "155px" }}
                     >
                       {/* Empty placeholder */}
                     </div>
@@ -726,6 +748,16 @@ const LEDDashboard: React.FC = () => {
                 const callDuration = getCallDuration(call);
                 const priorityColor = getPriorityColor(call, callDuration);
                 const totalSeconds = callDuration;
+                const leftTitle =
+                  display.portDisplayName &&
+                  display.portDisplayName !== call.deviceId
+                    ? display.portDisplayName
+                    : display.portId;
+                const rightTitle =
+                  display.roomDisplayName &&
+                  display.roomDisplayName !== call.deviceId
+                    ? display.roomDisplayName
+                    : display.roomTypeName;
 
                 // Calculate progress bar percentage based on configurable thresholds from database
                 // Uses seconds-based comparison for accurate threshold detection
@@ -755,42 +787,41 @@ const LEDDashboard: React.FC = () => {
                 return (
                   <div
                     key={call.id}
-                    className="relative bg-white rounded-lg p-4 shadow-sm border border-gray-200 hover:shadow-md transition-all"
-                    style={{ minHeight: "140px" }}
+                    className="relative bg-white rounded-xl p-4 shadow-sm border border-gray-200 hover:shadow-md transition-all h-fit"
                   >
                     {/* Indicator Dot (top-right) */}
                     <div
-                      className={`absolute top-3 right-3 w-3 h-3 rounded-full ${priorityColor} animate-pulse`}
+                      className={`absolute top-4 right-4 w-3.5 h-3.5 rounded-full ${priorityColor} animate-pulse`}
                     ></div>
 
                     {/* Port ID and Room Type on same line - blue color matching Ward button */}
                     <div
-                      className="text-lg font-bold mb-3"
+                      className="text-xl font-bold mb-2 whitespace-normal break-words leading-tight"
                       style={{ color: "#4F90C0" }}
                     >
-                      {display.portId} {display.roomTypeName}
+                      {leftTitle} {rightTitle}
                     </div>
 
                     {/* Duration with progress bar */}
-                    <div className="mb-3">
-                      <div className="flex justify-between items-center mb-1.5">
-                        <span className="text-xs text-gray-500">Duration</span>
-                        <span className="text-lg font-bold text-gray-900">
+                    <div className="mb-1.5">
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-gray-500">Duration</span>
+                        <span className="text-xl font-bold text-gray-900">
                           {formatTime(callDuration)}
                         </span>
                       </div>
                       {/* Progress Bar */}
-                      <div className="w-full bg-gray-200 rounded-full h-2">
+                      <div className="w-full bg-gray-200 rounded-full h-2.5">
                         <div
-                          className={`h-2 rounded-full transition-all ${priorityColor}`}
+                          className={`h-2.5 rounded-full transition-all ${priorityColor}`}
                           style={{ width: `${progressPercent}%` }}
                         ></div>
                       </div>
                     </div>
 
                     {/* Timer (Call Time) */}
-                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                      <Clock className="w-3.5 h-3.5" />
+                    <div className="flex items-center gap-2 text-sm text-gray-500">
+                      <Clock className="w-4 h-4" />
                       <span>
                         {new Date(call.timestamp).toLocaleTimeString("en-US", {
                           hour12: false,
