@@ -52,7 +52,32 @@ logger = logging.getLogger(__name__)
 # Configuration
 MQTT_TOPIC_PREFIX = os.getenv('MQTT_TOPIC_PREFIX', 'ah/2/NCS')
 DATABASE_URL = os.getenv('DATABASE_URL')
-LOCAL_BROKER_URL = os.getenv('Local_Broker_URL', 'localhost')
+
+def get_local_ip():
+    """Detect local IP address of this machine"""
+    import socket
+    try:
+        # Create a temporary socket to determine the local IP
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        # Doesn't actually connect, but picks the right interface
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+# Detect if we should use localhost or auto-detect the local IP
+# If Mosquitto is running on the same machine, 127.0.0.1 is always safer
+LOCAL_BROKER_URL = os.getenv('Local_Broker_URL')
+if not LOCAL_BROKER_URL or LOCAL_BROKER_URL == 'localhost':
+    LOCAL_BROKER_URL = '127.0.0.1' 
+    print(f"[CONFIG] Using localhost (127.0.0.1) for broker")
+else:
+    # If a specific IP was provided but doesn't exist, we could auto-detect
+    # For now, we'll favor the .env but provide the option
+    pass
+
 LOCAL_BROKER_PORT = int(os.getenv('Local_Broker_PORT', '1883'))
 HEARTBEAT_TIMEOUT_SECONDS = 10
 HTTP_FALLBACK_INTERVAL_SECONDS = 10

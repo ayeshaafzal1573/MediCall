@@ -71,6 +71,51 @@ class NCSServiceManager:
         self.nssm_path = install_path / "nssm.exe"
         self.node_exe = self.find_node_exe()
         self.python_exe = self.find_python_exe()
+
+    def get_current_machine_ip(self):
+        """Get the current local IP of the machine"""
+        import socket
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.connect(("8.8.8.8", 80))
+            ip = s.getsockname()[0]
+            s.close()
+            return ip
+        except Exception:
+            return "127.0.0.1"
+
+    def auto_update_configs(self):
+        """Detect IP and update all .env and config files automatically"""
+        ip = self.get_current_machine_ip()
+        print(f"\n🔍 Auto-Detecting Network Configuration...")
+        print(f"   Detected IP: {ip}")
+
+        config_files = [
+            self.install_path / "backend" / ".env",
+            self.install_path / "frontend" / ".env",
+            self.install_path / "ingestion-script" / ".env",
+        ]
+
+        # 1. Update .env files
+        for env_file in config_files:
+            if env_file.exists():
+                print(f"   Updating {env_file.parent.name}/.env...")
+                content = env_file.read_text(encoding='utf-8')
+                # Replace any old 192.168.x.x IPs or localhost placeholders
+                import re
+                new_content = re.sub(r'192\.168\.\d+\.\d+', ip, content)
+                new_content = re.sub(r'localhost(?=:3000)', ip, new_content)
+                env_file.write_text(new_content, encoding='utf-8')
+
+        # 2. Update env-config.js (for browser)
+        for folder in ["public", "dist"]:
+            cfg_js = self.install_path / "frontend" / folder / "env-config.js"
+            if cfg_js.exists():
+                print(f"   Updating frontend/{folder}/env-config.js...")
+                js_content = f'window.NCS_CONFIG = {{\n  VITE_API_URL: "http://{ip}:3000",\n  VITE_WS_URL: "ws://{ip}:3000"\n}};'
+                cfg_js.write_text(js_content, encoding='utf-8')
+
+        print("✅ Network configuration synchronized successfully!\n")
         
     def find_node_exe(self):
         """Find Node.js executable"""
@@ -1018,6 +1063,9 @@ def main():
     
     # Create service manager
     service_mgr = NCSServiceManager(install_path)
+    
+    # AUTO-DETECT NETWORK CONFIGURATION
+    service_mgr.auto_update_configs()
     
     # AUTO-START SERVICES ON FIRST RUN (when running from exe)
     if getattr(sys, 'frozen', False):
