@@ -7,9 +7,6 @@ import {
   X,
   Download,
   Upload,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
   Eye,
   EyeOff,
 } from "lucide-react";
@@ -33,7 +30,7 @@ const StaffManagementDashboard: React.FC = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [errorMessage] = useState("");
 
   // Auto-dismissing toast notification
   const [showToast, setShowToast] = useState(false);
@@ -91,11 +88,6 @@ const StaffManagementDashboard: React.FC = () => {
     } catch (error) {
       console.error("Error fetching stations:", error);
     }
-  };
-
-  const showError = (message: string) => {
-    setErrorMessage(message);
-    setShowErrorModal(true);
   };
 
   const showToastNotification = (
@@ -407,24 +399,23 @@ const StaffManagementDashboard: React.FC = () => {
     });
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-lg shadow">
-        <div className="p-6 border-b border-gray-200">
-          <div className="flex justify-between items-start mb-6">
+    <div className="ncs-page space-y-5">
+      <div className="ncs-panel">
+        <div className="ncs-panel-header">
+          <div className="flex flex-col xl:flex-row justify-between items-start gap-4 mb-5">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">
+              <h2 className="text-2xl font-bold text-slate-900 mb-1">
                 Staff Management
               </h2>
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-slate-500">
                 Manage hospital staff members and their role assignments
               </p>
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-2">
               {user?.role === "ADMIN" && (
                 <button
                   onClick={() => setShowCreateModal(true)}
-                  style={{ backgroundColor: "#4F90C0" }}
-                  className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
+                  className="ncs-btn ncs-btn-primary"
                 >
                   <UserPlus className="w-4 h-4" />
                   Add New Staff
@@ -432,24 +423,21 @@ const StaffManagementDashboard: React.FC = () => {
               )}
               <button
                 onClick={handleExportExcel}
-                style={{ backgroundColor: "#4F90C0" }}
-                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer flex items-center gap-2"
+                className="ncs-btn ncs-btn-primary"
               >
                 <Download className="w-4 h-4" />
                 Export Excel
               </button>
               <button
                 onClick={handleExportPDF}
-                style={{ backgroundColor: "#4F90C0" }}
-                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer flex items-center gap-2"
+                className="ncs-btn ncs-btn-primary"
               >
                 <Download className="w-4 h-4" />
                 Export PDF
               </button>
               <button
                 onClick={handleImportExcel}
-                style={{ backgroundColor: "#4F90C0" }}
-                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
+                className="ncs-btn ncs-btn-primary"
               >
                 <Upload className="w-4 h-4" />
                 Import Excel
@@ -459,7 +447,7 @@ const StaffManagementDashboard: React.FC = () => {
           <div className="flex justify-end mb-4">
             <button
               onClick={downloadStaffTemplate}
-              className="text-sm text-[#0D5A96] hover:underline cursor-pointer"
+              className="text-sm font-semibold text-[#4F90C0] hover:underline cursor-pointer"
             >
               Download Import Template
             </button>
@@ -467,13 +455,13 @@ const StaffManagementDashboard: React.FC = () => {
 
           {/* Search Bar */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
             <input
               type="text"
               placeholder="Search by name, email, or role..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent"
+              className="ncs-input pl-10"
             />
           </div>
         </div>
@@ -485,8 +473,8 @@ const StaffManagementDashboard: React.FC = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50">
+            <table className="ncs-table">
+              <thead>
                 <tr>
                   <th
                     onClick={() => handleSort("name")}

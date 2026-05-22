@@ -248,15 +248,15 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="ncs-page space-y-5">
       {/* Header */}
-      <div className="p-6 border-b border-gray-200">
+      <div>
         <div className="flex justify-between items-start">
           <div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-1">
+            <h2 className="text-2xl font-bold text-slate-900 mb-1">
               Shift Timings & LED Configuration
             </h2>
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-slate-500">
               Configure shift timings and LED dashboard indicator thresholds
             </p>
           </div>
@@ -264,14 +264,14 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
       </div>
 
       {/* Shift Timings Section */}
-      <div className="bg-white rounded-lg shadow p-6">
+      <div className="ncs-panel p-6">
         <div className="flex justify-between items-center mb-6">
           <div>
-            <h3 className="text-xl font-semibold text-gray-900 mb-2 flex items-center gap-2">
+            <h3 className="text-xl font-bold text-slate-900 mb-2 flex items-center gap-2">
               <Clock className="w-6 h-6 text-blue-600" />
               Shift Timings Configuration
             </h3>
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-slate-500">
               Set the start and end times for each shift
             </p>
           </div>
@@ -279,8 +279,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
             <button
               onClick={handleUpdateShiftTimings}
               disabled={saving}
-              style={{ backgroundColor: "#4F90C0" }}
-              className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="ncs-btn ncs-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Save className="w-4 h-4" />
               {saving ? "Saving..." : "Save Changes"}
@@ -290,8 +289,8 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Morning Shift */}
-          <div className="border border-gray-200 rounded-lg p-4">
-            <h4 className="text-lg font-semibold text-gray-800 mb-4">
+          <div className="ncs-card p-4">
+            <h4 className="text-lg font-bold text-slate-800 mb-4">
               Morning Shift
             </h4>
             <div className="space-y-4">
@@ -309,7 +308,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                     })
                   }
                   disabled={user?.role !== "ADMIN"}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  className="ncs-input"
                 />
               </div>
               <div>
@@ -326,15 +325,15 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                     })
                   }
                   disabled={user?.role !== "ADMIN"}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  className="ncs-input"
                 />
               </div>
             </div>
           </div>
 
           {/* Evening Shift */}
-          <div className="border border-gray-200 rounded-lg p-4">
-            <h4 className="text-lg font-semibold text-gray-800 mb-4">
+          <div className="ncs-card p-4">
+            <h4 className="text-lg font-bold text-slate-800 mb-4">
               Evening Shift
             </h4>
             <div className="space-y-4">
@@ -352,7 +351,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                     })
                   }
                   disabled={user?.role !== "ADMIN"}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  className="ncs-input"
                 />
               </div>
               <div>
@@ -369,15 +368,15 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                     })
                   }
                   disabled={user?.role !== "ADMIN"}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  className="ncs-input"
                 />
               </div>
             </div>
           </div>
 
           {/* Night Shift */}
-          <div className="border border-gray-200 rounded-lg p-4">
-            <h4 className="text-lg font-semibold text-gray-800 mb-4">
+          <div className="ncs-card p-4">
+            <h4 className="text-lg font-bold text-slate-800 mb-4">
               Night Shift
             </h4>
             <div className="space-y-4">
@@ -395,7 +394,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                     })
                   }
                   disabled={user?.role !== "ADMIN"}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  className="ncs-input"
                 />
               </div>
               <div>
@@ -412,7 +411,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                     })
                   }
                   disabled={user?.role !== "ADMIN"}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  className="ncs-input"
                 />
               </div>
             </div>
@@ -421,14 +420,14 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
       </div>
 
       {/* LED Indicator Config Section */}
-      <div className="bg-white rounded-lg shadow">
-        <div className="p-6 border-b border-gray-200">
+      <div className="ncs-panel">
+        <div className="ncs-panel-header">
           <div className="flex justify-between items-start mb-6">
             <div>
-              <h3 className="text-xl font-semibold text-gray-900 mb-2">
+              <h3 className="text-xl font-bold text-slate-900 mb-2">
                 LED Dashboard Indicator Configuration
               </h3>
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-slate-500">
                 Configure color thresholds for LED dashboard indicators (Green,
                 Orange, Red)
               </p>
@@ -446,8 +445,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                   });
                   setShowLEDConfigModal(true);
                 }}
-                style={{ backgroundColor: "#4F90C0" }}
-                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
+                className="ncs-btn ncs-btn-primary"
               >
                 <UserPlus className="w-4 h-4" />
                 Add Configuration
@@ -456,8 +454,8 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50">
+            <table className="ncs-table">
+              <thead>
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Name
@@ -794,14 +792,14 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
       )}
 
       {/* Audio Notification Settings Section */}
-      <div className="bg-white rounded-lg shadow p-6 mb-6">
+      <div className="ncs-panel p-6 mb-6">
         <div className="flex justify-between items-center mb-6">
           <div>
-            <h3 className="text-xl font-semibold text-gray-900 mb-2 flex items-center gap-2">
+            <h3 className="text-xl font-bold text-slate-900 mb-2 flex items-center gap-2">
               <Clock className="w-6 h-6 text-blue-600" />
               Audio Notification Settings
             </h3>
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-slate-500">
               Configure the audio tune and playback behavior for new calls
             </p>
           </div>
@@ -809,8 +807,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
             <button
               onClick={handleUpdateNotifConfig}
               disabled={saving}
-              style={{ backgroundColor: "#4F90C0" }}
-              className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="ncs-btn ncs-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Save className="w-4 h-4" />
               {saving ? "Saving..." : "Save Settings"}

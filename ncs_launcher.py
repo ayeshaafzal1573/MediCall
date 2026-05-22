@@ -56,11 +56,15 @@ def get_install_path():
     return Path(__file__).parent.absolute()
 
 class NCSServiceManager:
-    def __init__(self, install_path: Path):
+    def __init__(self, install_path: Path, skip_migration=False, update_mode=None):
         self.install_path = install_path
         self.backend_dist = install_path / "backend" / "dist"
         self.frontend_dist = install_path / "frontend" / "dist"
         self.ingestion_script = install_path / "ingestion-script" / "ingestion.py"
+        
+        # Update mode support: full_install, frontend_backend_update, backend_only, etc.
+        self.update_mode = update_mode or "full_install"
+        self.skip_migration = skip_migration or (self.update_mode != "full_install")
         
         # Service names
         self.backend_service = "NCS_Backend"
@@ -73,16 +77,20 @@ class NCSServiceManager:
         self.python_exe = self.find_python_exe()
 
     def get_current_machine_ip(self):
-        """Get the current local IP of the machine"""
+        """Get the current local IP of the machine, defaulting to 192.168.17.14"""
         import socket
+        default_ip = "192.168.17.14"  # Default IP for device communication
         try:
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             s.connect(("8.8.8.8", 80))
             ip = s.getsockname()[0]
             s.close()
-            return ip
+            # If detected IP is not 127.0.0.1, use it; otherwise use default
+            if ip != "127.0.0.1":
+                return ip
         except Exception:
-            return "127.0.0.1"
+            pass
+        return default_ip
 
     def auto_update_configs(self):
         """Detect IP and update all .env and config files automatically"""
@@ -620,6 +628,10 @@ class NCSServiceManager:
 
     def run_prisma_migrations(self):
         """Run Prisma migrations to create database tables"""
+        if self.skip_migration:
+            print("⏭️  Skipping database migrations (update mode enabled)")
+            return True
+        
         backend_dir = self.install_path / "backend"
 
         print("📊 Running database migrations...")
@@ -1051,18 +1063,26 @@ def show_menu():
     print("\n" + "="*60)
     print("🏥 Nurse Calling System - Service Manager")
     print("="*60)
-    print("\n1. Install Prerequisites (Python, Node.js, PostgreSQL, Mosquitto)")
-    print("2. Install NCS Services")
-    print("3. Start Services")
-    print("4. Stop Services")
-    print("5. Remove Services")
-    print("6. Show Service Status")
-    print("7. Open Dashboard")
-    print("8. Run Database Migrations & Seed")
-    print("9. Exit")
+    print("\n--- INSTALLATION ---")
+    print("1. Install Prerequisites (Python, Node.js, PostgreSQL, Mosquitto)")
+    print("2. Install NCS Services (Full Installation)")
+    print("\n--- UPDATES ---")
+    print("3. Update Frontend & Backend (Skip DB Migrations)")
+    print("4. Update Backend Only (Skip DB Migrations)")
+    print("5. Update Frontend Only (Skip DB Migrations)")
+    print("\n--- SERVICE MANAGEMENT ---")
+    print("6. Start Services")
+    print("7. Stop Services")
+    print("8. Remove Services")
+    print("9. Show Service Status")
+    print("\n--- MAINTENANCE ---")
+    print("10. Run Database Migrations & Seed")
+    print("11. Open Dashboard")
+    print("12. Launch Device Simulator (Test Mode)")
+    print("13. Exit")
     print("\n" + "="*60)
     
-    choice = input("Enter choice (1-9): ").strip()
+    choice = input("Enter choice (1-13): ").strip()
     return choice
 
 def main():
@@ -1156,35 +1176,81 @@ def main():
             
             elif choice == "2":
                 if install_prerequisites(install_path):
-                    service_mgr = NCSServiceManager(install_path)
+                    service_mgr = NCSServiceManager(install_path, skip_migration=False, update_mode="full_install")
                     service_mgr.install_all_services()
             
             elif choice == "3":
+                print("\n🔄 Updating Frontend & Backend (Skipping Database Migrations)...")
+                service_mgr = NCSServiceManager(install_path, skip_migration=True, update_mode="frontend_backend_update")
+                service_mgr.install_all_services()
+                service_mgr.start_all_services()
+            
+            elif choice == "4":
+                print("\n🔄 Updating Backend Only (Skipping Database Migrations)...")
+                service_mgr = NCSServiceManager(install_path, skip_migration=True, update_mode="backend_only")
+                service_mgr.install_backend_dependencies()
+                if service_mgr.backend_dist.exists():
+                    service_mgr.stop_service(service_mgr.backend_service)
+                    time.sleep(2)
+                    service_mgr.start_service(service_mgr.backend_service)
+                    print("✅ Backend service restarted")
+                else:
+                    print("❌ Backend dist not found")
+            
+            elif choice == "5":
+                print("\n🔄 Updating Frontend Only (Skipping Database Migrations)...")
+                service_mgr = NCSServiceManager(install_path, skip_migration=True, update_mode="frontend_only")
+                service_mgr.install_frontend_service()
+                service_mgr.start_service(service_mgr.frontend_service)
+                print("✅ Frontend service restarted")
+            
+            elif choice == "6":
                 service_mgr.start_all_services()
                 print("\n🌐 Dashboard: http://localhost:5173")
                 print("🔌 Backend API: http://localhost:3000")
             
-            elif choice == "4":
+            elif choice == "7":
                 service_mgr.stop_all_services()
             
-            elif choice == "5":
+            elif choice == "8":
                 confirm = input("\n⚠️  Remove all services? (yes/no): ")
                 if confirm.lower() == "yes":
                     service_mgr.remove_all_services()
             
-            elif choice == "6":
+            elif choice == "9":
                 service_mgr.show_service_status()
             
-            elif choice == "7":
-                print("\n🌐 Opening dashboard...")
-                webbrowser.open("http://localhost:5173")
-            
-            elif choice == "8":
+            elif choice == "10":
                 service_mgr = NCSServiceManager(install_path)
                 if service_mgr.run_prisma_migrations():
                     service_mgr.run_database_seed()
-
-            elif choice == "9":
+            
+            elif choice == "11":
+                print("\n🌐 Opening dashboard...")
+                webbrowser.open("http://localhost:5173")
+            
+            elif choice == "12":
+                print("\n🤖 Launching Device Simulator in Test Mode...")
+                device_simulator_path = install_path / "device_simulator.py"
+                if device_simulator_path.exists():
+                    try:
+                        # Run device simulator with Python
+                        python_exe = service_mgr.python_exe or "python"
+                        subprocess.Popen(
+                            [str(python_exe), str(device_simulator_path)],
+                            cwd=str(install_path),
+                            creationflags=subprocess.CREATE_NEW_CONSOLE if sys.platform == 'win32' else 0
+                        )
+                        print("✅ Device simulator started in new window")
+                        print("   - Publishing test devices D-TEST-001 to D-TEST-006")
+                        print("   - Test mode: m=0 (testing/development mode)")
+                        print("   - Default IP: 192.168.17.14")
+                    except Exception as e:
+                        print(f"❌ Failed to start device simulator: {e}")
+                else:
+                    print(f"❌ Device simulator not found at {device_simulator_path}")
+            
+            elif choice == "13":
                 print("\n👋 Goodbye!")
                 break
             

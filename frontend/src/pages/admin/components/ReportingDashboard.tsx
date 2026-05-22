@@ -4,9 +4,6 @@ import {
   Search,
   FileText,
   Calendar,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
 } from "lucide-react";
 import { apiService } from "../../../services/api";
 import * as XLSX from "xlsx";
@@ -155,7 +152,7 @@ const ReportingDashboard: React.FC = () => {
     userRole: log.user.role,
   }));
 
-  const { sortedData, handleSort, sortConfig, getSortIcon, getSortClass } =
+  const { sortedData, handleSort, getSortIcon, getSortClass } =
     useTableSort<SortableLog>(sortableLogs);
 
   const handleExportExcel = () => {
@@ -237,31 +234,29 @@ const ReportingDashboard: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-lg shadow">
-        <div className="p-6 border-b border-gray-200">
-          <div className="flex justify-between items-start mb-6">
+    <div className="ncs-page space-y-5">
+      <div className="ncs-panel">
+        <div className="ncs-panel-header">
+          <div className="flex flex-col lg:flex-row justify-between items-start gap-4 mb-5">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">
+              <h2 className="text-2xl font-bold text-slate-900 mb-1">
                 Staff Activity Report
               </h2>
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-slate-500">
                 Track staff login and logout activities
               </p>
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-2">
               <button
                 onClick={handleExportExcel}
-                style={{ backgroundColor: "#4F90C0" }}
-                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
+                className="ncs-btn ncs-btn-primary"
               >
                 <Download className="w-4 h-4" />
                 Export Excel
               </button>
               <button
                 onClick={handleExportPDF}
-                style={{ backgroundColor: "#4F90C0" }}
-                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
+                className="ncs-btn ncs-btn-primary"
               >
                 <FileText className="w-4 h-4" />
                 Export PDF
@@ -270,8 +265,8 @@ const ReportingDashboard: React.FC = () => {
           </div>
 
           {/* Time Period Dropdown and Date Filters */}
-          <div className="flex justify-start items-end gap-4 mb-4 flex-wrap">
-            <div className="w-[140px]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
+            <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Time Period
               </label>
@@ -282,7 +277,7 @@ const ReportingDashboard: React.FC = () => {
                     e.target.value as "24h" | "7d" | "30d" | "custom",
                   )
                 }
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent bg-white text-sm cursor-pointer hover:border-gray-400 transition-colors"
+                className="w-full"
               >
                 <option value="24h">Last 24 hrs</option>
                 <option value="7d">Last 7d</option>
@@ -290,7 +285,7 @@ const ReportingDashboard: React.FC = () => {
                 <option value="custom">Custom Range</option>
               </select>
             </div>
-            <div className="w-[180px]">
+            <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Start Date
               </label>
@@ -300,11 +295,11 @@ const ReportingDashboard: React.FC = () => {
                   type="date"
                   value={startDate}
                   onChange={(e) => handleDateChange("start", e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent cursor-pointer hover:border-gray-400 transition-colors"
+                  className="ncs-input pl-10"
                 />
               </div>
             </div>
-            <div className="w-[180px]">
+            <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 End Date
               </label>
@@ -314,17 +309,17 @@ const ReportingDashboard: React.FC = () => {
                   type="date"
                   value={endDate}
                   onChange={(e) => handleDateChange("end", e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent cursor-pointer hover:border-gray-400 transition-colors"
+                  className="ncs-input pl-10"
                 />
               </div>
             </div>
-            <div className="w-[140px]">
+            <div>
               <label className="block text-sm font-medium text-gray-700 mb-1 opacity-0 pointer-events-none">
                 Clear Filters
               </label>
               <button
                 onClick={clearFilters}
-                className="w-full px-3 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer text-sm font-medium hover:border-gray-400"
+                className="ncs-btn ncs-btn-secondary w-full"
               >
                 Clear Filters
               </button>
@@ -339,7 +334,7 @@ const ReportingDashboard: React.FC = () => {
               placeholder="Search by name, email, role, or IP address..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent cursor-text hover:border-gray-400 transition-colors"
+              className="ncs-input pl-10"
             />
           </div>
         </div>
@@ -351,8 +346,8 @@ const ReportingDashboard: React.FC = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50">
+            <table className="ncs-table">
+              <thead>
                 <tr>
                   <th
                     onClick={() => handleSort("userName")}

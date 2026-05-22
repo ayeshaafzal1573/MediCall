@@ -8,7 +8,6 @@ import type {
   DashboardFilters,
   WebSocketMessage,
 } from "../../../types";
-import { Shift } from "../../../types";
 import { exportOverviewToPDF } from "../../../utils/pdfExport";
 import { exportOverviewToExcel } from "../../../utils/excelExport";
 import { useShiftTimings } from "../../../hooks/useShiftTimings";
@@ -19,9 +18,7 @@ interface OverviewDashboardProps {
   realTimeData?: CallEvent[];
 }
 
-const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
-  realTimeData = [],
-}) => {
+const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
   const { user } = useAuth();
   const { getCurrentShift, getShiftTimingDisplay: getShiftTiming } =
     useShiftTimings();
@@ -87,11 +84,16 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
 
         // Add station filter for SNI
         if (user?.role === "SNI" && user.stationAssignments?.[0]) {
-          filters.stationId = user.stationAssignments[0].stationId;
+          filters.stationId = [user.stationAssignments[0].stationId];
         }
 
         const response = await apiService.getOverview(filters);
-        setStats(response.stats);
+        setStats((prev) => ({
+          ...prev,
+          ...response.stats,
+          onTimeCallsCount:
+            (response.stats as any).onTimeCallsCount ?? prev.onTimeCallsCount,
+        }));
 
         // Always update filteredData with the response
         setFilteredData(response.activeCalls);
@@ -157,7 +159,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
 
       const filters: DashboardFilters = { responseTimeFilter: "all" };
       if (user?.role === "SNI" && user.stationAssignments?.[0]) {
-        filters.stationId = user.stationAssignments[0].stationId;
+        filters.stationId = [user.stationAssignments[0].stationId];
       }
 
       if (!isActive) {
@@ -188,7 +190,12 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
             `[Overview] API response: ${response.activeCalls.length} active calls, stats.activeCalls=${response.stats.activeCalls}`,
           );
 
-          setStats(response.stats);
+          setStats((prev) => ({
+            ...prev,
+            ...response.stats,
+            onTimeCallsCount:
+              (response.stats as any).onTimeCallsCount ?? prev.onTimeCallsCount,
+          }));
           setFilteredData(response.activeCalls);
 
           const newMap = new Map<string, CallEvent>();
@@ -442,9 +449,9 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
   ];
 
   return (
-    <div className="space-y-6 px-6 py-6 bg-slate-50/30 min-h-screen">
+    <div className="ncs-page space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             Overview Dashboard
@@ -454,13 +461,13 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-4 sm:gap-6 self-stretch sm:self-auto justify-between sm:justify-start">
+        <div className="flex items-center gap-3 self-stretch sm:self-auto justify-between sm:justify-start">
           {/* Shift Card */}
-          <div className=" border-blue-250 px-5 py-2.5 rounded-2xl text-center shadow-2xs">
-            <div className="text-[10px] font-bold tracking-wider text-dark uppercase">
+          <div className="ncs-card px-5 py-2.5 text-center">
+            <div className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
               Current Shift
             </div>
-            <div className="text-sm font-bold mt-0.5 text-dark">
+            <div className="text-sm font-bold mt-0.5 text-slate-900">
               {getShiftTiming(currentShift)}
             </div>
           </div>
@@ -476,13 +483,13 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
       </div>
 
         {/* Summary Cards - aligned with overall UI */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 mb-6 max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
           {/* Active Calls Card */}
-        <div className=" bg-white rounded-lg shadow p-6 flex flex-col justify-between relative overflow-hidden group">
+        <div className="ncs-card p-5 flex flex-col justify-between relative overflow-hidden group min-h-[140px]">
            
             <div className="flex items-start justify-between">
               <div>
-              <p className="text-sm text-gray-600">Active Calls</p>
+              <p className="text-sm font-semibold text-slate-500">Active Calls</p>
                 <p className="text-3xl font-bold text-red-600 mb-1 ">
                   {activeCallsCount}
                 </p>
@@ -498,11 +505,11 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
           </div>
 
           {/* Total Calls Card */}
-        <div className="bg-white rounded-lg shadow p-6 flex flex-col justify-between relative overflow-hidden group">
+        <div className="ncs-card p-5 flex flex-col justify-between relative overflow-hidden group min-h-[140px]">
             
             <div className="flex items-start justify-between">
               <div>
-              <p className="text-sm text-gray-600">Total Calls</p>
+              <p className="text-sm font-semibold text-slate-500">Total Calls</p>
                 <p className="text-3xl font-bold text-blue-600 ">
                   {displayedStats.totalCallsToday}
                 </p>
@@ -523,11 +530,11 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
 
           </div>
         </div>{/* Avg Response Time Card */}
-        <div className="bg-white rounded-lg shadow p-6 flex flex-col justify-between relative overflow-hidden group">
+        <div className="ncs-card p-5 flex flex-col justify-between relative overflow-hidden group min-h-[140px]">
 
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-gray-600">Avg Response</p>
+              <p className="text-sm font-semibold text-slate-500">Avg Response</p>
               <p className="text-3xl font-bold text-emerald-600">
                 {displayedStats.avgResponseTime.toFixed(1)}
                 <span className="text-sm ml-1">min</span>
@@ -548,11 +555,11 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
         </div>
 
         {/* Completion Rate Card */}
-        <div className="bg-white rounded-lg shadow p-6 flex flex-col justify-between relative overflow-hidden group">
+        <div className="ncs-card p-5 flex flex-col justify-between relative overflow-hidden group min-h-[140px]">
 
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-gray-600">Completion Rate</p>
+              <p className="text-sm font-semibold text-slate-500">Completion Rate</p>
               <p className="text-3xl font-bold text-purple-600">
                 {displayedStats.completionRate.toFixed(0)}%
               </p>
@@ -576,11 +583,11 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
         </div>
 
         {/* On-Time Calls Card */}
-        <div className="bg-white rounded-lg shadow p-6 flex flex-col justify-between relative overflow-hidden group">
+        <div className="ncs-card p-5 flex flex-col justify-between relative overflow-hidden group min-h-[140px]">
 
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-gray-600">On-Time Calls %</p>
+              <p className="text-sm font-semibold text-slate-500">On-Time Calls %</p>
               <p className="text-3xl font-bold text-indigo-600">
                 {displayedStats.totalCallsToday > 0
                   ? (
@@ -614,8 +621,8 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
         </div>
 
       {/* Active Calls Section */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-        <div className="p-6 border-b border-slate-100 bg-slate-50/20">
+      <div className="ncs-panel">
+        <div className="ncs-panel-header">
           <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
             <div>
               <h2 className="text-lg font-bold text-slate-900">
@@ -625,42 +632,43 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
               </h2>
               <p className="text-xs text-slate-500 mt-1">
                 {responseTimeFilter === "all"
-                  ? "Showing all active/pending nurse calls • Sorted by latest"
+                  ? "Showing all active/pending nurse calls - sorted by latest"
                   : `Showing resolved calls ${
                       responseTimeFilters
                         .find((f) => f.value === responseTimeFilter)
                         ?.label.toLowerCase() || ""
-                    } • Sorted by timestamp`}
+                    } - sorted by timestamp`}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
-              <UniversalDropdown
-                label="Room"
-                items={roomDropdownItems}
-                selected={selectedRooms}
-                onChange={setSelectedRooms}
-                className="w-full sm:w-52"
-              />
+            <div className="flex items-center gap-3 ">
+                <UniversalDropdown
+                 label="Room"
+                 items={roomDropdownItems}
+                 selected={selectedRooms}
+                 onChange={setSelectedRooms}
+                 className="sm:w-52"
+               />
 
-              {/* Response-time Filter */}
-              <div className="w-full sm:w-56">
-                <select
-                  value={responseTimeFilter}
-                  onChange={(e) =>
-                    setResponseTimeFilter(
-                      e.target.value as typeof responseTimeFilter,
-                    )
-                  }
-                  className="w-full"
-                >
-                  {responseTimeFilters.map((filter) => (
-                    <option key={filter.value} value={filter.value}>
-                      {filter.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+               {/* Response-time Filter */}
+               <div className="sm:w-56">
+                 <select
+                   value={responseTimeFilter}
+                   onChange={(e) =>
+                     setResponseTimeFilter(
+                       e.target.value as typeof responseTimeFilter,
+                     )
+                   }
+                   className="w-full"
+                 >
+                   {responseTimeFilters.map((filter) => (
+                     <option key={filter.value} value={filter.value}>
+                       {filter.label}
+                     </option>
+                   ))}
+                 </select>
+               </div>
+            </div>
 
               {user?.role === "SNI" ? (
                 <button
@@ -686,7 +694,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                       currentDate,
                     );
                   }}
-                  className="px-4 py-2.5  text-white rounded-xl text-sm font-semibold "
+                  className="ncs-btn ncs-btn-primary"
                 >
                   <Download className="w-4 h-4" />
                   Export PDF
@@ -701,7 +709,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                         )?.label || "All Responses";
                       exportOverviewToExcel(displayedData, filterLabel);
                     }}
-                    className="px-4 py-2.5 bg-[#4F90C0] text-white rounded-xl text-sm font-semibold shadow-sm hover:shadow hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-2 cursor-pointer border-0"
+                    className="ncs-btn ncs-btn-primary"
                   >
                     <Download className="w-4 h-4" />
                     Export Excel
@@ -729,7 +737,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                         currentDate,
                       );
                     }}
-                    className="px-4 py-2.5 bg-[#4F90C0] hover:bg-[#4F90C0]/90 text-white rounded-xl text-sm font-semibold shadow-sm hover:shadow hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-2 cursor-pointer border-0"
+                    className="ncs-btn ncs-btn-primary"
                   >
                     <Download className="w-4 h-4" />
                     Export PDF
@@ -907,8 +915,9 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
           </div>
         </div>
       </div>
-    </div>
+  
   );
 };
 
 export default OverviewDashboard;
+

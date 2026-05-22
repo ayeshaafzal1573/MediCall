@@ -37,16 +37,20 @@ from datetime import datetime
 # ---------------------------------------------
 #  CONFIGURATION — Yahan apni settings change karein
 # ---------------------------------------------
+DEFAULT_DEVICE_IP = "192.168.17.14" # Default device IP for simulator
 BROKER_HOST   = "127.0.0.1"        # Local MQTT Broker IP/hostname
 BROKER_PORT   = 1883               # MQTT Port
 TOPIC_PREFIX  = "ah/2/NCS"        # Topic prefix (firmware ke saath match hona chahiye)
 STATUS_INTERVAL = 5                # Heartbeat bhejne ka interval (seconds)
+TEST_MODE_ENABLED = True           # Enable test mode for team testing
 
 # Runtime-mutable config (argparse se override hoga)
 CFG = {
     "host":   BROKER_HOST,
     "port":   BROKER_PORT,
     "prefix": TOPIC_PREFIX,
+    "test_mode": TEST_MODE_ENABLED,
+    "default_ip": DEFAULT_DEVICE_IP,
 }
 
 # ---------------------------------------------
@@ -54,76 +58,53 @@ CFG = {
 # ---------------------------------------------
 FAKE_DEVICES = [
     {
-        "id":  "D-SIM-001",
-        "ip":  "192.168.1.101",
+        "id":  "D-TEST-001",
+        "ip":  DEFAULT_DEVICE_IP,
         "ntp": 1,
-        "m":   1,      # 1 = Active Mode, 0 = Test Mode
+        "m":   0,      # 0 = Test Mode (when TEST_MODE_ENABLED=True)
         "units": 6,
     },
     {
-        "id":  "D-SIM-002",
-        "ip":  "192.168.1.102",
+        "id":  "D-TEST-002",
+        "ip":  DEFAULT_DEVICE_IP,
         "ntp": 1,
-        "m":   1,
+        "m":   0,      # 0 = Test Mode
         "units": 6,
     },
-      {
-        "id":  "D-SIM-003",
-        "ip":  "192.168.1.103",
+    {
+        "id":  "D-TEST-003",
+        "ip":  DEFAULT_DEVICE_IP,
         "ntp": 1,
-        "m":   1,
+        "m":   0,
         "units": 6,
     },
-      {
-        "id":  "D-SIM-004",
-        "ip":  "192.168.1.104",
+    {
+        "id":  "D-TEST-004",
+        "ip":  DEFAULT_DEVICE_IP,
         "ntp": 1,
-        "m":   1,
+        "m":   0,
         "units": 6,
     },
-      {
-        "id":  "D-SIM-005",
-        "ip":  "192.168.1.105",
+    {
+        "id":  "D-TEST-005",
+        "ip":  DEFAULT_DEVICE_IP,
         "ntp": 1,
-        "m":   1,
+        "m":   0,
         "units": 6,
     },
-      {
-        "id":  "D-SIM-006",
-        "ip":  "192.168.1.106",
+    {
+        "id":  "D-TEST-006",
+        "ip":  DEFAULT_DEVICE_IP,
         "ntp": 1,
-        "m":   1,
-        "units": 6,
-    },
-      {
-        "id":  "D-SIM-007",
-        "ip":  "192.168.1.107",
-        "ntp": 1,
-        "m":   1,
-        "units": 6,
-    },
-      {
-        "id":  "D-SIM-008",
-        "ip":  "192.168.1.108",
-        "ntp": 1,
-        "m":   1,
-        "units": 6,
-    },
-      {
-        "id":  "D-SIM-009",
-        "ip":  "192.168.1.109",
-        "ntp": 1,
-        "m":   1,
-        "units": 6,
-    },
-      {
-        "id":  "D-SIM-010",
-        "ip":  "192.168.1.110",
-        "ntp": 1,
-        "m":   1,
+        "m":   0,
         "units": 6,
     },
 ]
+# NOTES:
+# - m=0: Test Mode (for team testing and development)
+# - m=1: Active Mode (for production)
+# - Default IP 192.168.17.14 ensures connectivity in local network
+
 
 # ---------------------------------------------
 #  COLORS (Windows CMD + PowerShell support)
@@ -480,7 +461,7 @@ def main():
     enable_colors()
 
     parser = argparse.ArgumentParser(
-        description="NCS MQTT Device Simulator",
+        description="NCS MQTT Device Simulator - For Team Testing",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
@@ -490,21 +471,22 @@ Examples:
   python device_simulator.py --device D-TEST-99       # Custom device ID
   python device_simulator.py --broker 192.168.1.50    # Custom broker IP
   python device_simulator.py --status                 # Status publish karke exit
+  python device_simulator.py --test-mode              # Test mode (m=0) - default for team testing
         """
     )
-    parser.add_argument("--broker",   default=BROKER_HOST, help="MQTT Broker IP/hostname")
+    parser.add_argument("--broker",   default=None, help=f"MQTT Broker IP/hostname (default: {DEFAULT_DEVICE_IP})")
     parser.add_argument("--port",     type=int, default=BROKER_PORT, help="MQTT Broker port")
     parser.add_argument("--prefix",   default=TOPIC_PREFIX, help="MQTT topic prefix")
     parser.add_argument("--device",   help="Custom Device ID add karo")
     parser.add_argument("--auto",     action="store_true", help="Auto simulation mode")
     parser.add_argument("--duration", type=int, default=60, help="Auto simulation duration (seconds)")
     parser.add_argument("--status",   action="store_true", help="Ek status bhejo phir exit")
-    parser.add_argument("--test-mode", action="store_true", help="Test mode (m=0) se devices chalao")
+    parser.add_argument("--test-mode", action="store_true", help="Test mode (m=0) for development - devices DO NOT sync with hardware")
 
     args = parser.parse_args()
 
-    # Runtime config update karo
-    CFG["host"]   = args.broker
+    # Runtime config update karo - use DEFAULT_DEVICE_IP if not specified
+    CFG["host"]   = args.broker or DEFAULT_DEVICE_IP
     CFG["port"]   = args.port
     CFG["prefix"] = args.prefix
 
@@ -515,19 +497,20 @@ Examples:
     if args.device:
         custom = {
             "id":    args.device,
-            "ip":    "192.168.1.200",
+            "ip":    DEFAULT_DEVICE_IP,
             "ntp":   1,
-            "m":     0 if args.test_mode else 1,
+            "m":     0 if (args.test_mode or TEST_MODE_ENABLED) else 1,
             "units": 6,
         }
         devices = [custom]
         log(f"Custom device set kiya: {args.device}", "INFO")
 
-    # Test mode
-    if args.test_mode:
+    # Test mode - enable by default if TEST_MODE_ENABLED or --test-mode flag
+    if args.test_mode or TEST_MODE_ENABLED:
         for d in devices:
             d["m"] = 0
-        log("TEST MODE active — m=0 (database mein data insert nahi hoga)", "WARN")
+        log("TEST MODE ENABLED — m=0 (testing/development mode)", "WARN")
+        log("Devices NOT syncing with actual hardware", "WARN")
 
     # ── MQTT Connect ──
     print_header()
