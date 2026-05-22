@@ -3,7 +3,6 @@ import {
   Download,
   Search,
   FileText,
-  Calendar,
 } from "lucide-react";
 import { apiService } from "../../../services/api";
 import * as XLSX from "xlsx";
@@ -290,7 +289,7 @@ const ReportingDashboard: React.FC = () => {
                 Start Date
               </label>
               <div className="relative">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+               
                 <input
                   type="date"
                   value={startDate}
@@ -304,7 +303,7 @@ const ReportingDashboard: React.FC = () => {
                 End Date
               </label>
               <div className="relative">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+             
                 <input
                   type="date"
                   value={endDate}
@@ -327,14 +326,31 @@ const ReportingDashboard: React.FC = () => {
           </div>
 
           {/* Search Bar */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+          <div className="relative group">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-blue-500 transition-colors duration-200 pointer-events-none" />
+
             <input
               type="text"
               placeholder="Search by name, email, role, or IP address..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="ncs-input pl-10"
+              className="
+      w-full h-12
+      rounded-2xl
+      border border-slate-200
+      bg-white/90
+      pl-12 pr-4
+      text-sm text-slate-700
+      placeholder:text-slate-400
+      shadow-sm
+      transition-all duration-200
+      outline-none
+
+      hover:border-slate-300
+      focus:border-blue-500
+      focus:ring-4 focus:ring-blue-100
+      focus:shadow-md
+    "
             />
           </div>
         </div>

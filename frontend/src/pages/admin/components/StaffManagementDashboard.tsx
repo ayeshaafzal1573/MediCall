@@ -322,7 +322,7 @@ const StaffManagementDashboard: React.FC = () => {
         console.error("Error importing Excel:", error);
         showToastNotification(
           error.message ||
-            "Failed to import Excel file. Please check the format.",
+          "Failed to import Excel file. Please check the format.",
           "error",
         );
       }
@@ -454,14 +454,31 @@ const StaffManagementDashboard: React.FC = () => {
           </div>
 
           {/* Search Bar */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+          <div className="relative group">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-blue-500 transition-colors duration-200 pointer-events-none" />
+
             <input
               type="text"
               placeholder="Search by name, email, or role..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="ncs-input pl-10"
+              className="
+      w-full h-12
+      rounded-2xl
+      border border-slate-200
+      bg-white/90
+      pl-12 pr-4
+      text-sm text-slate-700
+      placeholder:text-slate-400
+      shadow-sm
+      transition-all duration-200
+      outline-none
+
+      hover:border-slate-300
+      focus:border-blue-500
+      focus:ring-4 focus:ring-blue-100
+      focus:shadow-md
+    "
             />
           </div>
         </div>
@@ -557,16 +574,15 @@ const StaffManagementDashboard: React.FC = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span
-                        className={`px-2 py-1 text-xs font-medium rounded-full ${
-                          u.role === "ADMIN" || u.roleRef?.code === "ADMIN"
+                        className={`px-2 py-1 text-xs font-medium rounded-full ${u.role === "ADMIN" || u.roleRef?.code === "ADMIN"
                             ? "bg-red-100 text-red-800"
                             : u.role === "HON" ||
-                                u.role === "HN" ||
-                                u.roleRef?.code === "HON" ||
-                                u.roleRef?.code === "HN"
+                              u.role === "HN" ||
+                              u.roleRef?.code === "HON" ||
+                              u.roleRef?.code === "HN"
                               ? "bg-blue-100 text-blue-800"
                               : "bg-green-100 text-green-800"
-                        }`}
+                          }`}
                       >
                         {u.roleRef?.name || u.role.replace(/_/g, " ")}
                       </span>
@@ -577,10 +593,10 @@ const StaffManagementDashboard: React.FC = () => {
                     <td className="px-6 py-4 text-sm text-gray-500">
                       {u.stationAssignments && u.stationAssignments.length > 0
                         ? u.stationAssignments
-                            .map(
-                              (assignment) => assignment.station?.name || "N/A",
-                            )
-                            .join(", ")
+                          .map(
+                            (assignment) => assignment.station?.name || "N/A",
+                          )
+                          .join(", ")
                         : "-"}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">

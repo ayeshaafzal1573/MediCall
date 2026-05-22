@@ -33,10 +33,18 @@ export const UniversalDropdown: React.FC<UniversalDropdownProps> = ({
   formatItemLabel,
 }) => {
   const [open, setOpen] = useState(false);
+  const [tempSelected, setTempSelected] = useState<string[]>(selected);
   const rootRef = useRef<HTMLDivElement>(null);
 
+  // Sync tempSelected with the committed selection whenever the dropdown opens
+  useEffect(() => {
+    if (open) {
+      setTempSelected(selected);
+    }
+  }, [open]);
+
   const close = () => setOpen(false);
-  const isSelected = (id: string) => selected.includes(id);
+  const isSelected = (id: string) => tempSelected.includes(id);
 
   const getLabel = (item: Item) =>
     formatItemLabel?.(item) ||
@@ -111,21 +119,24 @@ export const UniversalDropdown: React.FC<UniversalDropdownProps> = ({
     const scrollSnapshot = captureScroll();
 
     if (multiple) {
-      onChange(
-        isSelected(id)
-          ? selected.filter((selectedId) => selectedId !== id)
-          : [...selected, id],
+      // Buffer the change in tempSelected — do NOT call onChange yet
+      setTempSelected((prev) =>
+        prev.includes(id)
+          ? prev.filter((selectedId) => selectedId !== id)
+          : [...prev, id],
       );
       window.requestAnimationFrame(() => restoreScroll(scrollSnapshot));
       return;
     }
 
+    // Single-select: apply immediately and close
     onChange([id]);
     close();
     window.requestAnimationFrame(() => restoreScroll(scrollSnapshot));
   };
 
   const summary = () => {
+    // Always reflect the committed (parent) selection in the button label
     if (selected.length === 0) return `All ${label}s`;
     if (selected.length === 1) {
       const item = items.find((candidate) => candidate.id === selected[0]);
@@ -167,13 +178,13 @@ export const UniversalDropdown: React.FC<UniversalDropdownProps> = ({
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Select {label}s
             </span>
-            {selected.length > 0 && (
+            {tempSelected.length > 0 && (
               <button
                 type="button"
                 onClick={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
-                  onChange([]);
+                  setTempSelected([]);
                 }}
                 className="text-xs font-semibold text-red-500 transition-colors hover:text-red-600"
               >
@@ -227,7 +238,7 @@ export const UniversalDropdown: React.FC<UniversalDropdownProps> = ({
               onClick={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
-                onChange(items.map((item) => item.id));
+                setTempSelected(items.map((item) => item.id));
               }}
               className="flex-1 rounded-xl bg-blue-50/50 px-3 py-2 text-xs font-bold text-[#4F90C0] transition-colors hover:bg-blue-50"
             >
@@ -238,6 +249,8 @@ export const UniversalDropdown: React.FC<UniversalDropdownProps> = ({
               onClick={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
+                // Commit the buffered selection and close
+                onChange(tempSelected);
                 close();
               }}
               className="flex-1 rounded-xl bg-[#4F90C0] px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-[#4F90C0]/90"
