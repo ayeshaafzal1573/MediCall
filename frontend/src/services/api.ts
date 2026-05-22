@@ -126,10 +126,18 @@ class ApiService {
       queryParams.append("endDate", filters.dateRange.end);
     }
     if (filters?.roomId) {
-      queryParams.append("roomId", filters.roomId);
+      if (Array.isArray(filters.roomId)) {
+        filters.roomId.forEach((id) => queryParams.append("roomId", id));
+      } else {
+        queryParams.append("roomId", filters.roomId);
+      }
     }
     if (filters?.stationId) {
-      queryParams.append("stationId", filters.stationId);
+      if (Array.isArray(filters.stationId)) {
+        filters.stationId.forEach((id) => queryParams.append("stationId", id));
+      } else {
+        queryParams.append("stationId", filters.stationId);
+      }
     }
 
     const query = queryParams.toString();
@@ -159,10 +167,18 @@ class ApiService {
       queryParams.append("endDate", filters.dateRange.end);
     }
     if (filters?.roomId) {
-      queryParams.append("roomId", filters.roomId);
+      if (Array.isArray(filters.roomId)) {
+        filters.roomId.forEach(id => queryParams.append('roomId', id));
+      } else {
+        queryParams.append('roomId', filters.roomId);
+      }
     }
     if (filters?.stationId) {
-      queryParams.append("stationId", filters.stationId);
+      if (Array.isArray(filters.stationId)) {
+        filters.stationId.forEach(id => queryParams.append('stationId', id));
+      } else {
+        queryParams.append('stationId', filters.stationId);
+      }
     }
     if (filters?.responseTimeFilter && filters.responseTimeFilter !== "all") {
       queryParams.append("responseTimeFilter", filters.responseTimeFilter);

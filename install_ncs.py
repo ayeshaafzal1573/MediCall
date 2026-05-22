@@ -24,7 +24,7 @@ class NCSInstaller:
         self.db_name = "ncs_db"
         self.db_user = "postgres"
         self.db_host = "localhost"
-        self.db_port = "5432"
+        self.db_port = "5433"
         self.node_download_url = "https://nodejs.org/dist/v22.18.0/node-v22.18.0-x64.msi"
         self.mosquitto_download_url = "https://mosquitto.org/files/binary/win64/mosquitto-2.0.18-install-windows-x64.exe"
         self.python_download_url = "https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe"

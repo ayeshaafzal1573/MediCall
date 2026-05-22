@@ -8,6 +8,8 @@ import { exportCallsFrequencyToExcel } from "../../../utils/excelExport";
 import CallsFrequencyBarChart from "../../../components/charts/CallsFrequencyBarChart";
 import { useTableSort } from "../../../hooks/useTableSort";
 import { useShiftTimings } from "../../../hooks/useShiftTimings";
+import { UniversalDropdown } from "../../../components/UniversalDropdown";
+import { formatRoom } from "../../../utils/formatRoom";
 
 // Sortable trend type for table
 type SortableTrend = {
@@ -119,17 +121,18 @@ const CallsFrequencyDashboard: React.FC = () => {
 
   // Update filters when user changes (for RBAC-based filtering)
   useEffect(() => {
-    if (user?.role === "SNI" && user.stationAssignments?.[0]) {
+    const assignedStationId = user?.stationAssignments?.[0]?.stationId;
+    if (user?.role === "SNI" && assignedStationId) {
       // SI: Only their assigned ward & shift
       setFilters((prev) => ({
         ...prev,
-        stationId: user.stationAssignments[0].stationId,
+        stationId: [assignedStationId],
       }));
-    } else if (user?.role === "HN" && user.stationAssignments?.[0]) {
+    } else if (user?.role === "HN" && assignedStationId) {
       // HN: Only their assigned ward, all shifts
       setFilters((prev) => ({
         ...prev,
-        stationId: user.stationAssignments[0].stationId,
+        stationId: [assignedStationId],
       }));
     }
     // HON and ADMIN: No automatic filtering (can see all)
@@ -162,35 +165,18 @@ const CallsFrequencyDashboard: React.FC = () => {
     await exportCallsFrequencyToPDF(data, currentDate, "calls-frequency-chart");
   };
 
-  // Filter trends by selected shift
-  const filteredTrends = useMemo(() => {
-    if (!data) return [];
-
-    if (selectedShift === "total") {
-      return data.trends.map((t) => ({
-        ...t,
-        value: t.morning + t.evening + t.night,
-      }));
-    }
-
-    return data.trends.map((t) => ({
-      ...t,
-      value: t[selectedShift as "morning" | "evening" | "night"],
-    }));
-  }, [data, selectedShift]);
-
-  // Calculate shift-specific totals from currentShiftStats (today's data)
+  // Calculate shift-specific totals from callsByShift (selected date range)
   const shiftTotals = useMemo(() => {
     if (!data) return { total: 0, morning: 0, evening: 0, night: 0 };
 
     return {
       total:
-        (data.currentShiftStats?.MORNING || 0) +
-        (data.currentShiftStats?.EVENING || 0) +
-        (data.currentShiftStats?.NIGHT || 0),
-      morning: data.currentShiftStats?.MORNING || 0,
-      evening: data.currentShiftStats?.EVENING || 0,
-      night: data.currentShiftStats?.NIGHT || 0,
+        (data.callsByShift?.MORNING || 0) +
+        (data.callsByShift?.EVENING || 0) +
+        (data.callsByShift?.NIGHT || 0),
+      morning: data.callsByShift?.MORNING || 0,
+      evening: data.callsByShift?.EVENING || 0,
+      night: data.callsByShift?.NIGHT || 0,
     };
   }, [data]);
 
@@ -251,9 +237,8 @@ const CallsFrequencyDashboard: React.FC = () => {
       {/* Summary Cards */}
       {data && (
         <div
-          className={`grid grid-cols-1 gap-6 ${
-            isShiftIncharge ? "md:grid-cols-1" : "md:grid-cols-4"
-          }`}
+          className={`grid grid-cols-1 gap-6 ${isShiftIncharge ? "md:grid-cols-1" : "md:grid-cols-4"
+            }`}
         >
           {/* Show only current shift card for SNI, all cards for HON/ADMIN */}
           {!isShiftIncharge && (
@@ -400,57 +385,37 @@ const CallsFrequencyDashboard: React.FC = () => {
                   <div className="hidden md:block"></div>
                 </>
               )}
+              {/* Ward Filter (Universal Dropdown) */}
               {canSeeWardFilter && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Ward
-                  </label>
-                  <select
-                    value={filters.stationId || ""}
-                    onChange={(e) =>
-                      setFilters({
-                        ...filters,
-                        stationId: e.target.value || undefined,
-                      })
-                    }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-                    disabled={isHeadNurse || isShiftIncharge} // HN and SNI have fixed ward
-                  >
-                    <option value="">All Wards</option>
-                    {stations.map((station) => (
-                      <option key={station.id} value={station.id}>
-                        {station.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <UniversalDropdown
+                  label="Ward"
+                  items={stations}
+                  selected={filters.stationId || []}
+                  onChange={(ids) =>
+                    setFilters({
+                      ...filters,
+                      stationId: ids.length ? ids : undefined,
+                    })
+                  }
+                  multiple={true}
+                  disabled={isHeadNurse || isShiftIncharge}
+                />
               )}
+              {/* Room Filter (Universal Dropdown) */}
               {canSeeAllFilters && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Room
-                  </label>
-                  <select
-                    value={filters.roomId || ""}
-                    onChange={(e) =>
-                      setFilters({
-                        ...filters,
-                        roomId: e.target.value || undefined,
-                      })
-                    }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-                  >
-                    <option value="">All Rooms</option>
-                    {rooms.map((room) => (
-                      <option key={room.id} value={room.id}>
-                        {room.roomNumber} -{" "}
-                        {typeof room.roomType === "object"
-                          ? room.roomType?.name || room.roomType?.code
-                          : room.roomType}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <UniversalDropdown
+                  label="Room"
+                  items={rooms}
+                  selected={filters.roomId || []}
+                  onChange={(ids) =>
+                    setFilters({
+                      ...filters,
+                      roomId: ids.length ? ids : undefined,
+                    })
+                  }
+                  multiple={true}
+                  formatItemLabel={(room) => formatRoom(room.roomNumber || room.id)}
+                />
               )}
             </div>
 
@@ -478,11 +443,10 @@ const CallsFrequencyDashboard: React.FC = () => {
                         ? { backgroundColor: "#4F90C0" }
                         : {}
                     }
-                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
-                      selectedShift === "total"
-                        ? "text-white"
-                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                    }`}
+                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "total"
+                      ? "text-white"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                      }`}
                   >
                     All Shifts
                   </button>
@@ -493,11 +457,10 @@ const CallsFrequencyDashboard: React.FC = () => {
                         ? { backgroundColor: "#4F90C0" }
                         : {}
                     }
-                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
-                      selectedShift === "morning"
-                        ? "text-white"
-                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                    }`}
+                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "morning"
+                      ? "text-white"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                      }`}
                   >
                     Morning
                   </button>
@@ -508,11 +471,10 @@ const CallsFrequencyDashboard: React.FC = () => {
                         ? { backgroundColor: "#4F90C0" }
                         : {}
                     }
-                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
-                      selectedShift === "evening"
-                        ? "text-white"
-                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                    }`}
+                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "evening"
+                      ? "text-white"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                      }`}
                   >
                     Evening
                   </button>
@@ -523,11 +485,10 @@ const CallsFrequencyDashboard: React.FC = () => {
                         ? { backgroundColor: "#4F90C0" }
                         : {}
                     }
-                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
-                      selectedShift === "night"
-                        ? "text-white"
-                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                    }`}
+                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "night"
+                      ? "text-white"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                      }`}
                   >
                     Night
                   </button>

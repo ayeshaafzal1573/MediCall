@@ -40,10 +40,17 @@ export class ResponseTimeController {
       historicalWhere.timestamp = { ...historicalWhere.timestamp, lte: end };
     }
     if (roomId) {
-      historicalWhere.roomId = roomId;
+      const roomIds = typeof roomId === "string" ? roomId.split(",") : [roomId];
+      historicalWhere.roomId = { in: roomIds };
     }
-    if (stationId && stationIds.includes(stationId)) {
-      historicalWhere.stationId = stationId;
+    if (stationId) {
+      const requestedStations = typeof stationId === "string" ? stationId.split(",") : [stationId];
+      const allowedStations = stationIds.length > 0
+        ? requestedStations.filter((id) => stationIds.includes(id))
+        : requestedStations;
+      if (allowedStations.length > 0) {
+        historicalWhere.stationId = { in: allowedStations };
+      }
     }
 
     // Filter by response time range
@@ -87,7 +94,7 @@ export class ResponseTimeController {
 
     const currentStatsWhere: any = {
       status: "RESOLVED",
-      responseTimeSeconds: { not: null },
+      responseTimeSeconds: { not: null, lte: 600 }, // Outlier removal applied here
       stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
       timestamp: {
         gte: today,
@@ -96,10 +103,17 @@ export class ResponseTimeController {
     };
 
     if (roomId) {
-      currentStatsWhere.roomId = roomId;
+      const roomIds = typeof roomId === "string" ? roomId.split(",") : [roomId];
+      currentStatsWhere.roomId = { in: roomIds };
     }
-    if (stationId && stationIds.includes(stationId)) {
-      currentStatsWhere.stationId = stationId;
+    if (stationId) {
+      const requestedStations = typeof stationId === "string" ? stationId.split(",") : [stationId];
+      const allowedStations = stationIds.length > 0
+        ? requestedStations.filter((id) => stationIds.includes(id))
+        : requestedStations;
+      if (allowedStations.length > 0) {
+        currentStatsWhere.stationId = { in: allowedStations };
+      }
     }
 
     const todayResets = await prisma.callEvent.findMany({
@@ -130,7 +144,7 @@ export class ResponseTimeController {
 
     const responseTimes = resets
       .map((r) => r.responseTimeSeconds)
-      .filter((rt): rt is number => rt !== null);
+      .filter((rt): rt is number => rt !== null && rt <= 600);
 
     // Group historical data by date and shift for trends
     // We need to track both sum and count to calculate averages

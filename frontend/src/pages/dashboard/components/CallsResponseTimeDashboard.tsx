@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Clock, Download, TrendingUp } from "lucide-react";
+import { formatRoom } from "../../../utils/formatRoom";
+
 import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
 import type { DashboardFilters } from "../../../types";
@@ -8,6 +10,7 @@ import { exportResponseTimeToExcel } from "../../../utils/excelExport";
 import ResponseTimeChart from "../../../components/charts/ResponseTimeChart";
 import { useTableSort } from "../../../hooks/useTableSort";
 import { useShiftTimings } from "../../../hooks/useShiftTimings";
+import { UniversalDropdown } from "../../../components/UniversalDropdown";
 
 // Sortable trend type for table
 type SortableResponseTrend = {
@@ -22,6 +25,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
   const { user } = useAuth();
   const { getCurrentShift, getShiftTimingDisplay } = useShiftTimings();
   const [loading, setLoading] = useState(true);
+
   const [rooms, setRooms] = useState<any[]>([]);
   const [stations, setStations] = useState<any[]>([]);
   const [shiftIncharges, setShiftIncharges] = useState<any[]>([]);
@@ -43,6 +47,8 @@ const CallsResponseTimeDashboard: React.FC = () => {
   const [dateRangePreset, setDateRangePreset] = useState<
     "24h" | "7d" | "30d" | "custom"
   >("7d");
+  const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
+  const [selectedWards, setSelectedWards] = useState<string[]>([]);
   const [selectedShift, setSelectedShift] = useState<
     "all" | "morning" | "evening" | "night"
   >("all");
@@ -62,10 +68,16 @@ const CallsResponseTimeDashboard: React.FC = () => {
   const isHeadNurse = user?.role === "HN";
   const isHouseOfNursing = user?.role === "HON";
   const isAdmin = user?.role === "ADMIN";
-
-  // Determine if user can see all filters or only ward filter
   const canSeeAllFilters = isAdmin || isHouseOfNursing;
   const canSeeWardFilter = isAdmin || isHouseOfNursing || isHeadNurse;
+  // Sync selected rooms and wards with filters
+  useEffect(() => {
+    setFilters((prev) => ({
+      ...prev,
+      roomId: selectedRooms.length ? selectedRooms : undefined,
+      stationId: selectedWards.length ? selectedWards : undefined,
+    }));
+  }, [selectedRooms, selectedWards]);
 
   // Fetch rooms, stations, and shift incharges for filters
   useEffect(() => {
@@ -121,17 +133,20 @@ const CallsResponseTimeDashboard: React.FC = () => {
 
   // Update filters when user changes (for RBAC-based filtering)
   useEffect(() => {
-    if (user?.role === "SNI" && user.stationAssignments?.[0]) {
+    const assignedStationId = user?.stationAssignments?.[0]?.stationId;
+    if (user?.role === "SNI" && assignedStationId) {
       // SI: Only their assigned ward & shift
+      setSelectedWards([assignedStationId]);
       setFilters((prev) => ({
         ...prev,
-        stationId: user.stationAssignments[0].stationId,
+        stationId: [assignedStationId],
       }));
-    } else if (user?.role === "HN" && user.stationAssignments?.[0]) {
+    } else if (user?.role === "HN" && assignedStationId) {
       // HN: Only their assigned ward, all shifts
+      setSelectedWards([assignedStationId]);
       setFilters((prev) => ({
         ...prev,
-        stationId: user.stationAssignments[0].stationId,
+        stationId: [assignedStationId],
       }));
     }
     // HON and ADMIN: No automatic filtering (can see all)
@@ -192,15 +207,9 @@ const CallsResponseTimeDashboard: React.FC = () => {
   const avgResponseTime = useMemo(() => {
     if (!data) return 0;
 
-    if (selectedShift === "all") {
-      return data.avgResponseTime;
-    }
-
-    const shiftKey = selectedShift.toUpperCase() as
-      | "MORNING"
-      | "EVENING"
-      | "NIGHT";
-    return data.responseTimeByShift[shiftKey] || 0;
+    // Sum of shift averages for correct tile calculation
+    const { MORNING = 0, EVENING = 0, NIGHT = 0 } = data.responseTimeByShift;
+    return MORNING + EVENING + NIGHT;
   }, [data, selectedShift]);
 
   // Calculate shift-specific averages from currentShiftStats (today's data)
@@ -209,9 +218,9 @@ const CallsResponseTimeDashboard: React.FC = () => {
 
     return {
       all:
-        (data.currentShiftStats?.MORNING?.avg || 0) +
+        ((data.currentShiftStats?.MORNING?.avg || 0) +
         (data.currentShiftStats?.EVENING?.avg || 0) +
-        (data.currentShiftStats?.NIGHT?.avg || 0),
+        (data.currentShiftStats?.NIGHT?.avg || 0)),
       morning: data.currentShiftStats?.MORNING?.avg || 0,
       evening: data.currentShiftStats?.EVENING?.avg || 0,
       night: data.currentShiftStats?.NIGHT?.avg || 0,
@@ -236,6 +245,24 @@ const CallsResponseTimeDashboard: React.FC = () => {
     getSortIcon: getResponseSortIcon,
     getSortClass: getResponseSortClass,
   } = useTableSort<SortableResponseTrend>(sortableResponseTrends);
+
+  const roomDropdownItems = useMemo(
+    () =>
+      rooms.map((room) => ({
+        ...room,
+        displayName: formatRoom(room.roomNumber),
+      })),
+    [rooms],
+  );
+
+  const wardDropdownItems = useMemo(
+    () =>
+      stations.map((station) => ({
+        ...station,
+        displayName: station.name,
+      })),
+    [stations],
+  );
 
   // Format response time in minutes and seconds
   const formatMinutes = (seconds: number) => {
@@ -409,26 +436,13 @@ const CallsResponseTimeDashboard: React.FC = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Room
                   </label>
-                  <select
-                    value={filters.roomId || ""}
-                    onChange={(e) =>
-                      setFilters({
-                        ...filters,
-                        roomId: e.target.value || undefined,
-                      })
-                    }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-                  >
-                    <option value="">All Rooms</option>
-                    {rooms.map((room) => (
-                      <option key={room.id} value={room.id}>
-                        {room.roomNumber} -{" "}
-                        {typeof room.roomType === "object"
-                          ? room.roomType?.name || room.roomType?.code
-                          : room.roomType}
-                      </option>
-                    ))}
-                  </select>
+                  <UniversalDropdown
+                    label="Room"
+                    items={roomDropdownItems}
+                    selected={selectedRooms}
+                    onChange={setSelectedRooms}
+                    formatItemLabel={(room) => formatRoom(room.roomNumber || room.id)}
+                  />
                 </div>
               )}
             </div>
@@ -479,24 +493,13 @@ const CallsResponseTimeDashboard: React.FC = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Ward
                   </label>
-                  <select
-                    value={filters.stationId || ""}
-                    onChange={(e) =>
-                      setFilters({
-                        ...filters,
-                        stationId: e.target.value || undefined,
-                      })
-                    }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-                    disabled={isHeadNurse || isShiftIncharge} // HN and SNI have fixed ward
-                  >
-                    <option value="">All Wards</option>
-                    {stations.map((station) => (
-                      <option key={station.id} value={station.id}>
-                        {station.name}
-                      </option>
-                    ))}
-                  </select>
+                  <UniversalDropdown
+                    label="Ward"
+                    items={wardDropdownItems}
+                    selected={selectedWards}
+                    onChange={setSelectedWards}
+                    disabled={isHeadNurse || isShiftIncharge}
+                  />
                 </div>
               )}
             </div>

@@ -2,6 +2,14 @@
 REM NCS Production Build Script
 REM Builds frontend, backend, and creates single .exe
 
+REM Parse optional flags
+set "SKIP_MIGRATE=0"
+if "%1"=="skip-migrate" set "SKIP_MIGRATE=1"
+
+
+REM Set default local broker IP
+set "LOCAL_BROKER_URL=192.168.17.14"
+
 echo ========================================
 echo NCS Production Builder
 echo ========================================
@@ -79,6 +87,20 @@ if not exist "node_modules" (
         pause
         exit /b 1
     )
+)
+
+REM Conditional Prisma migration
+if "%SKIP_MIGRATE%"=="0" (
+    echo   Running Prisma migration...
+    call npm run prisma:migrate
+    if %ERRORLEVEL% NEQ 0 (
+        echo ERROR: Prisma migration failed
+        cd ..
+        pause
+        exit /b 1
+    )
+) else (
+    echo   Skipping Prisma migration as per flag
 )
 
 REM Build TypeScript

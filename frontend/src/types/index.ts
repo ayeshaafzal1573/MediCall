@@ -201,8 +201,8 @@ export interface DashboardFilters {
     start: string;
     end: string;
   };
-  roomId?: string;
-  stationId?: string;
+  roomId?: string[];
+  stationId?: string[];
   shift?: Shift;
   responseTimeFilter?: "all" | "less3" | "3to5" | "5to10" | "more10";
 }

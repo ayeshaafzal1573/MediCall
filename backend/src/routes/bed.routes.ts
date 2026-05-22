@@ -83,6 +83,7 @@ const updateBedSchema = z.object({
   deviceId: z.string().uuid().optional().nullable(), // Can be null or undefined
   roomId: z.string().uuid().optional(), // Room ID can be updated
   portNumber: z.number().int().min(1).max(20).optional(),
+  portId: z.string().optional(), // Preserve custom portId if supplied
   portType: z.enum(["BED", "TOILET"]).optional(),
   displayName: z.string().optional(),
   mqttTopic: z.string().optional(),
@@ -207,7 +208,7 @@ const bedRoutes: FastifyPluginAsync = async (fastify) => {
         portNumber = 1;
       }
 
-      // Auto-generate portId based on SELECTED room (not device's room)
+      // Auto-generate portId only if not provided (custom IDs are preserved)
       const portId =
         inputData.portId ??
         (await generatePortId(room.roomNumber, inputData.portType));
@@ -326,17 +327,19 @@ const bedRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      // Only regenerate portId if roomId or portType actually changed
+      // Only regenerate portId if roomId or portType changed AND no custom portId supplied
       const roomChanged = data.roomId && data.roomId !== existingBed.roomId;
-      const portTypeChanged =
-        data.portType && data.portType !== existingBed.portType;
+      const portTypeChanged = data.portType && data.portType !== existingBed.portType;
 
-      if (roomChanged || portTypeChanged) {
+      if ((roomChanged || portTypeChanged) && !data.portId) {
         const newPortId = await generatePortId(
           targetRoom.roomNumber,
           targetPortType
         );
         updateData.portId = newPortId;
+      } else if (data.portId) {
+        // Preserve the custom portId provided in the request
+        updateData.portId = data.portId;
       }
 
       // Regenerate MQTT topic if device or port number changed
