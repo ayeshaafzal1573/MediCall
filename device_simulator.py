@@ -42,7 +42,7 @@ BROKER_HOST   = "127.0.0.1"        # Local MQTT Broker IP/hostname
 BROKER_PORT   = 1883               # MQTT Port
 TOPIC_PREFIX  = "ah/2/NCS"        # Topic prefix (firmware ke saath match hona chahiye)
 STATUS_INTERVAL = 5                # Heartbeat bhejne ka interval (seconds)
-TEST_MODE_ENABLED = True           # Enable test mode for team testing
+TEST_MODE_ENABLED = False          # Disabled - devices should be in Active Mode (m=1)
 
 # Runtime-mutable config (argparse se override hoga)
 CFG = {
@@ -58,45 +58,73 @@ CFG = {
 # ---------------------------------------------
 FAKE_DEVICES = [
     {
-        "id":  "D-TEST-001",
-        "ip":  DEFAULT_DEVICE_IP,
+        "id":  "D-SIM-001",
+        "ip":  "192.168.1.101",
         "ntp": 1,
-        "m":   0,      # 0 = Test Mode (when TEST_MODE_ENABLED=True)
+        "m":   1,      # 1 = Active Mode
         "units": 6,
     },
     {
-        "id":  "D-TEST-002",
-        "ip":  DEFAULT_DEVICE_IP,
+        "id":  "D-SIM-002",
+        "ip":  "192.168.1.102",
         "ntp": 1,
-        "m":   0,      # 0 = Test Mode
+        "m":   1,      # 1 = Active Mode
         "units": 6,
     },
     {
-        "id":  "D-TEST-003",
-        "ip":  DEFAULT_DEVICE_IP,
+        "id":  "D-SIM-003",
+        "ip":  "192.168.1.103",
         "ntp": 1,
-        "m":   0,
+        "m":   1,
         "units": 6,
     },
     {
-        "id":  "D-TEST-004",
-        "ip":  DEFAULT_DEVICE_IP,
+        "id":  "D-SIM-004",
+        "ip":  "192.168.1.104",
         "ntp": 1,
-        "m":   0,
+        "m":   1,
         "units": 6,
     },
     {
-        "id":  "D-TEST-005",
-        "ip":  DEFAULT_DEVICE_IP,
+        "id":  "D-SIM-005",
+        "ip":  "192.168.1.105",
         "ntp": 1,
-        "m":   0,
+        "m":   1,
         "units": 6,
     },
     {
-        "id":  "D-TEST-006",
-        "ip":  DEFAULT_DEVICE_IP,
+        "id":  "D-SIM-006",
+        "ip":  "192.168.1.106",
         "ntp": 1,
-        "m":   0,
+        "m":   1,
+        "units": 6,
+    },
+    {
+        "id":  "D-SIM-007",
+        "ip":  "192.168.1.107",
+        "ntp": 1,
+        "m":   1,
+        "units": 6,
+    },
+    {
+        "id":  "D-SIM-008",
+        "ip":  "192.168.1.108",
+        "ntp": 1,
+        "m":   1,
+        "units": 6,
+    },
+    {
+        "id":  "D-SIM-009",
+        "ip":  "192.168.1.109",
+        "ntp": 1,
+        "m":   1,
+        "units": 6,
+    },
+    {
+        "id":  "D-SIM-010",
+        "ip":  "192.168.1.110",
+        "ntp": 1,
+        "m":   1,
         "units": 6,
     },
 ]
@@ -486,7 +514,7 @@ Examples:
     args = parser.parse_args()
 
     # Runtime config update karo - use DEFAULT_DEVICE_IP if not specified
-    CFG["host"]   = args.broker or DEFAULT_DEVICE_IP
+    CFG["host"]   = args.broker or BROKER_HOST
     CFG["port"]   = args.port
     CFG["prefix"] = args.prefix
 

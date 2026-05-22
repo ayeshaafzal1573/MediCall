@@ -788,12 +788,15 @@ class NCSServiceManager:
             print("   Services may not start properly")
 
         # Run database migrations
-        if not self.run_prisma_migrations():
-            print("⚠️  Database migrations failed")
-            print("   Backend may not work properly")
-            success = False
+        if self.skip_migration:
+            print("⏭️  Skipping database migrations and seeding (update mode enabled)")
         else:
-            self.run_database_seed()
+            if not self.run_prisma_migrations():
+                print("⚠️  Database migrations failed")
+                print("   Backend may not work properly")
+                success = False
+            else:
+                self.run_database_seed()
 
         # Install backend service
         if not self.install_backend_service():
@@ -1274,7 +1277,8 @@ def main():
             
             elif choice == "13":
                 print("\n🤖 Launching Device Simulator in Test Mode...")
-                device_simulator_path = install_path / "device_simulator.py"
+                base_path = Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else install_path
+                device_simulator_path = base_path / "device_simulator.py"
                 if device_simulator_path.exists():
                     try:
                         # Run device simulator with Python
