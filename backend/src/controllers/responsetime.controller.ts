@@ -20,7 +20,7 @@ export class ResponseTimeController {
     // Base where clause for historical data
     const historicalWhere: any = {
       status: "RESOLVED",
-      responseTimeSeconds: { not: null },
+      responseTimeSeconds: { not: null, gte: 0 },
       stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
     };
 
@@ -94,7 +94,7 @@ export class ResponseTimeController {
 
     const currentStatsWhere: any = {
       status: "RESOLVED",
-      responseTimeSeconds: { not: null, lte: 600 }, // Outlier removal applied here
+      responseTimeSeconds: { not: null, gte: 0, lte: 600 }, // Outlier removal applied here
       stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
       timestamp: {
         gte: today,
@@ -128,7 +128,7 @@ export class ResponseTimeController {
     };
 
     todayResets.forEach((reset) => {
-      if (reset.shift && reset.responseTimeSeconds !== null) {
+      if (reset.shift && reset.responseTimeSeconds !== null && reset.responseTimeSeconds >= 0) {
         currentShiftStats[reset.shift].avg += reset.responseTimeSeconds;
         currentShiftStats[reset.shift].count += 1;
       }
@@ -144,7 +144,7 @@ export class ResponseTimeController {
 
     const responseTimes = resets
       .map((r) => r.responseTimeSeconds)
-      .filter((rt): rt is number => rt !== null && rt <= 600);
+      .filter((rt): rt is number => rt !== null && rt >= 0 && rt <= 600);
 
     // Group historical data by date and shift for trends
     // We need to track both sum and count to calculate averages
@@ -166,7 +166,11 @@ export class ResponseTimeController {
 
     resets.forEach((reset) => {
       const date = new Date(reset.timestamp).toISOString().split("T")[0];
-      const responseTime = reset.responseTimeSeconds || 0;
+      const responseTime = reset.responseTimeSeconds ?? 0;
+      // Skip negative values
+      if (responseTime < 0) {
+        return;
+      }
 
       if (responseTimeByShift[reset.shift] === undefined) {
         responseTimeByShift[reset.shift] = 0;

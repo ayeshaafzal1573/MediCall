@@ -146,7 +146,7 @@ export class OverviewController {
       where: {
         ...where,
         status: "RESOLVED",
-        responseTimeSeconds: { lt: 300 },
+        responseTimeSeconds: { gte: 0, lt: 300 },
         timestamp: { gte: shiftStart, lt: shiftEnd },
       },
     });

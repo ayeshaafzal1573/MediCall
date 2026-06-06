@@ -162,10 +162,11 @@ export class EventController {
       return reply.code(403).send({ error: 'Access denied' });
     }
 
-    // Calculate response time
+    // Calculate response time (ensure non‑negative)
     const resetTime = new Date();
     const callTime = event.timestamp;
-    const responseTimeSeconds = Math.floor((resetTime.getTime() - callTime.getTime()) / 1000);
+    const rawResponseTime = Math.floor((resetTime.getTime() - callTime.getTime()) / 1000);
+    const responseTimeSeconds = Math.max(0, rawResponseTime);
 
     // Update event
     const updatedEvent = await prisma.callEvent.update({
