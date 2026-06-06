@@ -1156,39 +1156,11 @@ def main():
     # AUTO-DETECT NETWORK CONFIGURATION
     service_mgr.auto_update_configs()
     
-    # AUTO-START SERVICES ON FIRST RUN (when running from exe)
+    # Show current service status as a quick info line before the menu
     if getattr(sys, 'frozen', False):
-        print("\n⚙️  Checking NCS Services...")
-        
-        # Check if services are installed
-        backend_exists = service_mgr.service_exists(service_mgr.backend_service)
-        ingestion_exists = service_mgr.service_exists(service_mgr.ingestion_service)
-        
-        # If backend isn't installed, do full installation
-        if not backend_exists:
-            print("\n📦 First run detected - installing prerequisites and services...")
-            if not install_prerequisites(install_path):
-                print("ERROR: Automatic prerequisite installation failed")
-                input("\nPress Enter to continue...")
-                return 1
-            print("   Installing services...")
-            service_mgr.install_all_services()
-            print("\n▶️  Starting services...")
-            service_mgr.start_all_services()
-        # If backend exists but services aren't running, start them
-        elif not service_mgr.service_running(service_mgr.backend_service):
-            print("\n▶️  Starting NCS Services...")
-            service_mgr.start_all_services()
-        
-        # Ensure ingestion service is running (most critical for device status)
-        if ingestion_exists and not service_mgr.service_running(service_mgr.ingestion_service):
-            print("\n⚠️  Ingestion service stopped - restarting...")
-            service_mgr.start_service(service_mgr.ingestion_service)
-            time.sleep(2)
-            # If still not running, try direct start as backup
-            if not service_mgr.service_running(service_mgr.ingestion_service):
-                print("\n⚠️  Service start failed - attempting direct launch...")
-                service_mgr.start_ingestion_direct()
+        backend_running = service_mgr.service_running(service_mgr.backend_service)
+        status_str = "✅ Services Running" if backend_running else "⚠️  Services Not Running"
+        print(f"\n{status_str} — Use the menu below to manage the system.")
     
     # Interactive menu
     while True:

@@ -2,6 +2,9 @@
 REM NCS Production Build Script
 REM Builds frontend, backend, and creates single .exe
 
+REM Add Python to PATH
+set PATH=C:\Users\hc\AppData\Local\Programs\Python\Python314;C:\Users\hc\AppData\Local\Programs\Python\Python314\Scripts;%PATH%
+
 REM Parse optional flags
 set "SKIP_MIGRATE=0"
 if "%1"=="skip-migrate" set "SKIP_MIGRATE=1"

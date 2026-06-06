@@ -20,7 +20,7 @@ class NCSInstaller:
         self.mosquitto_exe = self.base_dir / "mosquitto-2.0.18-install-windows-x64.exe"
         self.node_exe = self.base_dir / "node-v22.18.0-x64.msi"
         self.python_exe = self.base_dir / "python-3.12.10-amd64.exe"
-        self.db_password = "yCxMRZcM5kUWkFGQRGno"
+        self.db_password = "test"
         self.db_name = "ncs_db"
         self.db_user = "postgres"
         self.db_host = "localhost"
