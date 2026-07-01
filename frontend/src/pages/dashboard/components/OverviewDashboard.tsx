@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { Bell, Clock, Download, Activity, CheckCircle } from "lucide-react";
+import { Bell, Clock, Download, Activity, CheckCircle, Search } from "lucide-react";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
 import { websocketService } from "../../../services/websocket";
@@ -24,12 +24,15 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
     useShiftTimings();
 
   const [filteredData, setFilteredData] = useState<CallEvent[]>([]);
-  const [responseTimeFilter, setResponseTimeFilter] = useState<
-    "all" | "less3" | "3to5" | "5to10" | "more10"
-  >("all");
+  const [filters, setFilters] = useState<DashboardFilters>({
+    responseTimeFilter: "all",
+  });
+  const [dateRangePreset, setDateRangePreset] = useState<
+    "current" | "24h" | "7d" | "30d" | "custom"
+  >("current");
   const [stats, setStats] = useState({
     activeCalls: 0,
-    totalCallsToday: 0,
+    totalCalls: 0,
     avgResponseTime: 0,
     completionRate: 0,
     onTimeCallsCount: 0,
@@ -40,9 +43,53 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
   const [allRooms, setAllRooms] = useState<string[]>([]);
   const [now, setNow] = useState<Date>(new Date());
   const [callMap, setCallMap] = useState<Map<string, CallEvent>>(new Map());
+  const [searchQuery, setSearchQuery] = useState("");
+  const [editingRemarks, setEditingRemarks] = useState<Record<string, string>>({});
+  const [savingRemarks, setSavingRemarks] = useState<Record<string, boolean>>({});
+
+  const activeFilter = filters.responseTimeFilter || "all";
+  const handleFilterChange = (value: string) => {
+    setFilters((prev) => ({ ...prev, responseTimeFilter: value as typeof activeFilter }));
+  };
 
   // Track previous filter to detect changes
-  const prevFilterRef = useRef<string>(responseTimeFilter);
+  const prevFilterRef = useRef<string>(activeFilter);
+
+  // Update date range based on preset
+  useEffect(() => {
+    if (dateRangePreset === "current") {
+      setFilters((prev) => {
+        const { dateRange: _, ...rest } = prev;
+        return rest;
+      });
+      return;
+    }
+
+    const now = new Date();
+    let start: Date;
+
+    switch (dateRangePreset) {
+      case "24h":
+        start = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+        break;
+      case "7d":
+        start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        break;
+      case "30d":
+        start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        break;
+      default:
+        return;
+    }
+
+    setFilters((prev) => ({
+      ...prev,
+      dateRange: {
+        start: start.toISOString().split("T")[0],
+        end: now.toISOString().split("T")[0],
+      },
+    }));
+  }, [dateRangePreset]);
 
   // Fetch all rooms on mount to populate the custom multi-select
   useEffect(() => {
@@ -66,28 +113,28 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
   useEffect(() => {
     const fetchData = async (): Promise<void> => {
       try {
+        const currentFilter = filters.responseTimeFilter || "all";
         // Show loading state when switching filters
         const isFilterChange =
-          prevFilterRef.current !== responseTimeFilter && !loading;
+          prevFilterRef.current !== currentFilter && !loading;
         if (loading) {
           setLoading(true);
         } else if (isFilterChange) {
-          // When switching filters, show loading in the table
           setFilterLoading(true);
         }
-        prevFilterRef.current = responseTimeFilter;
+        prevFilterRef.current = currentFilter;
 
-        const filters: DashboardFilters = {
-          responseTimeFilter,
+        const queryFilters: DashboardFilters = {
+          ...filters,
           // We filter rooms client-side to allow multi-choice selection and avoid backend Zod validation failures
         };
 
         // Add station filter for SNI
         if (user?.role === "SNI" && user.stationAssignments?.[0]) {
-          filters.stationId = [user.stationAssignments[0].stationId];
+          queryFilters.stationId = [user.stationAssignments[0].stationId];
         }
 
-        const response = await apiService.getOverview(filters);
+        const response = await apiService.getOverview(queryFilters);
         setStats((prev) => ({
           ...prev,
           ...response.stats,
@@ -95,23 +142,17 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
             (response.stats as any).onTimeCallsCount ?? prev.onTimeCallsCount,
         }));
 
-        // Always update filteredData with the response
         setFilteredData(response.activeCalls);
 
-        // Update call map with fresh data (only for active calls when filter is 'all')
-        if (responseTimeFilter === "all") {
-          // When showing active calls, update the map with fresh data
-          // This ensures real-time updates work correctly
+        if (currentFilter === "all") {
           const newMap = new Map<string, CallEvent>();
           response.activeCalls.forEach((call) => {
-            // Only add active calls to the map
             if (call.status === "PENDING" || call.status === "IN_PROGRESS") {
               newMap.set(call.id, call);
             }
           });
           setCallMap(newMap);
         } else {
-          // When showing resolved calls, clear the map (no real-time updates needed)
           setCallMap(new Map());
         }
       } catch (error) {
@@ -123,18 +164,15 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
     };
 
     fetchData();
-    // Refresh stats every 30 seconds (but calls update via WebSocket) - only if filter is 'all'
-    if (responseTimeFilter === "all") {
-      const interval = setInterval(() => {
-        fetchData();
-      }, 30000);
+    if ((filters.responseTimeFilter || "all") === "all") {
+      const interval = setInterval(fetchData, 30000);
       return () => clearInterval(interval);
     }
-  }, [responseTimeFilter, user]);
+  }, [filters, user]);
 
   // WebSocket real-time updates for call events - ONLY for "All Responses" filter
   useEffect(() => {
-    if (responseTimeFilter !== "all") {
+    if ((filters.responseTimeFilter || "all") !== "all") {
       setCallMap(new Map());
       return;
     }
@@ -157,9 +195,12 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
         `[Overview] MQTT Event: device=${deviceId}, unit=${unitNum}, status=${status}, isActive=${isActive}`,
       );
 
-      const filters: DashboardFilters = { responseTimeFilter: "all" };
+      const wsFilters: DashboardFilters = {
+        responseTimeFilter: "all",
+        dateRange: filters.dateRange,
+      };
       if (user?.role === "SNI" && user.stationAssignments?.[0]) {
-        filters.stationId = [user.stationAssignments[0].stationId];
+        wsFilters.stationId = [user.stationAssignments[0].stationId];
       }
 
       if (!isActive) {
@@ -182,7 +223,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
 
       // Fetch fresh data - NO DELAY (Node.js already delayed the broadcast)
       apiService
-        .getOverview(filters)
+        .getOverview(wsFilters)
         .then((response) => {
           if (!isMounted) return;
 
@@ -228,7 +269,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
         )}`,
       );
     };
-  }, [responseTimeFilter, user]);
+  }, [filters.responseTimeFilter, filters.dateRange, user]);
 
   // Derive unique room options from data
   const roomOptions = useMemo(() => {
@@ -307,6 +348,65 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
     [now],
   );
 
+  const getLocationLabel = useCallback((call: CallEvent): string => {
+    const portNumber =
+      call.port?.portNumber ||
+      (call as any).portNumber ||
+      (typeof call.port?.portId === "string"
+        ? call.port.portId.match(/(?:^|-)U(\d+)(?:-|$)/)?.[1]
+        : undefined);
+
+    if (call.room?.roomNumber && portNumber) {
+      return `${formatRoom(call.room.roomNumber)} - U${portNumber}`;
+    }
+
+    if (call.deviceId && portNumber) {
+      return `${call.deviceId} - U${portNumber}`;
+    }
+
+    return call.port?.portId || (call as any).portId || call.deviceId || "N/A";
+  }, []);
+
+  const handleSaveRemark = useCallback(async (eventId: string) => {
+    const remark = editingRemarks[eventId]?.trim();
+    if (!remark) return;
+    setSavingRemarks((prev) => ({ ...prev, [eventId]: true }));
+    try {
+      await apiService.updateRemarks(eventId, remark);
+      setFilteredData((prev) =>
+        prev.map((call) =>
+          call.id === eventId ? { ...call, remarks: remark } : call,
+        ),
+      );
+      setCallMap((prevMap) => {
+        const newMap = new Map(prevMap);
+        const call = newMap.get(eventId);
+        if (call) {
+          newMap.set(eventId, { ...call, remarks: remark });
+        }
+        return newMap;
+      });
+      setEditingRemarks((prev) => {
+        const next = { ...prev };
+        delete next[eventId];
+        return next;
+      });
+    } catch (err) {
+      console.error("Failed to save remark:", err);
+    } finally {
+      setSavingRemarks((prev) => ({ ...prev, [eventId]: false }));
+    }
+  }, [editingRemarks]);
+
+  const needsRemark = useCallback((call: CallEvent): boolean => {
+    if (user?.role !== "SNI") return false;
+    if (call.remarks) return false;
+    if (call.responseTimeSeconds !== null && call.responseTimeSeconds !== undefined) {
+      return call.responseTimeSeconds > 300;
+    }
+    return false;
+  }, [user]);
+
   const currentShift = getCurrentShift();
   const currentTime = new Date().toLocaleTimeString("en-US", {
     hour: "2-digit",
@@ -328,7 +428,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
 
   // Sort data based on filter
   const sortedData = useMemo(() => {
-    if (responseTimeFilter === "all") {
+    if (activeFilter === "all") {
       // For "All Responses", use filteredData (from API) to ensure sync with card
       const activeCallsFromAPI = [...filteredData].filter((call) => {
         return call.status === "PENDING" || call.status === "IN_PROGRESS";
@@ -374,25 +474,42 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
           );
         });
     }
-  }, [activeCallsList, filteredData, responseTimeFilter, stats.activeCalls]);
+  }, [activeCallsList, filteredData, activeFilter, stats.activeCalls]);
 
   // Locally filtered displayed data
   const displayedData = useMemo(() => {
-    if (selectedRooms.length === 0) return sortedData;
-    return sortedData.filter((call) => {
-      return call.room?.roomNumber && selectedRooms.includes(call.room.roomNumber);
-    });
-  }, [sortedData, selectedRooms]);
+    let data = sortedData;
+    if (selectedRooms.length > 0) {
+      data = data.filter((call) =>
+        call.room?.roomNumber && selectedRooms.includes(call.room.roomNumber)
+      );
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      data = data.filter((call) =>
+        getLocationLabel(call).toLowerCase().includes(q) ||
+        (call.room?.roomNumber || "").toLowerCase().includes(q) ||
+        (call.station?.name || "").toLowerCase().includes(q) ||
+        (call.deviceId || "").toLowerCase().includes(q) ||
+        (typeof (call.room?.roomType as any) === "object"
+          ? ((call.room?.roomType as any)?.name || (call.room?.roomType as any)?.code || "")
+          : call.room?.roomType || ""
+        ).toLowerCase().includes(q) ||
+        (call.remarks || "").toLowerCase().includes(q)
+      );
+    }
+    return data;
+  }, [sortedData, selectedRooms, searchQuery]);
 
   // Dynamically calculated stats based on selected room filter
   const displayedStats = useMemo(() => {
     if (selectedRooms.length === 0) {
       return {
-        activeCalls: stats.activeCalls,
-        totalCallsToday: stats.totalCallsToday,
-        avgResponseTime: stats.avgResponseTime,
-        completionRate: stats.completionRate,
-        onTimeCallsCount: stats.onTimeCallsCount,
+        activeCalls: Number(stats.activeCalls || 0),
+        totalCalls: Number(stats.totalCalls || 0),
+        avgResponseTime: Number(stats.avgResponseTime || 0),
+        completionRate: Number(stats.completionRate || 0),
+        onTimeCallsCount: Number(stats.onTimeCallsCount || 0),
       };
     }
 
@@ -429,7 +546,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
 
     return {
       activeCalls: activeCallsCountVal,
-      totalCallsToday: totalCalls,
+      totalCalls,
       avgResponseTime,
       completionRate,
       onTimeCallsCount: onTimeCalls,
@@ -511,7 +628,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
               <div>
               <p className="text-sm font-semibold text-slate-500">Total Calls</p>
                 <p className="text-3xl font-bold text-blue-600 ">
-                  {displayedStats.totalCallsToday}
+                  {displayedStats.totalCalls}
                 </p>
               </div>
               <div className="p-3 text-blue-500">
@@ -572,11 +689,11 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
 
           <div className="mt-4 pt-3 border-t border-slate-50 flex items-center justify-between text-xs text-slate-500">
             <span>
-              {displayedStats.totalCallsToday > 0
+              {displayedStats.totalCalls > 0
                 ? `${Math.round(
                   (displayedStats.completionRate / 100) *
-                  displayedStats.totalCallsToday
-                )} / ${displayedStats.totalCallsToday} resolved`
+                  displayedStats.totalCalls
+                )} / ${displayedStats.totalCalls} resolved`
                 : "No calls today"}
             </span>
           </div>
@@ -589,10 +706,10 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
             <div>
               <p className="text-sm font-semibold text-slate-500">On-Time Calls %</p>
               <p className="text-3xl font-bold text-indigo-600">
-                {displayedStats.totalCallsToday > 0
+                {displayedStats.totalCalls > 0
                   ? (
                     (displayedStats.onTimeCallsCount /
-                      displayedStats.totalCallsToday) *
+                      displayedStats.totalCalls) *
                     100
                   ).toFixed(1)
                   : "0.0"}
@@ -619,46 +736,108 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
 
          
         </div>
-
+      {/* Search Bar */}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+        <input
+          type="text"
+          placeholder="Search location, room, ward..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="h-[42px] w-full rounded-xl border border-slate-200 pl-9 pr-4 py-2 text-sm text-slate-700 outline-none focus:border-[#4F90C0] focus:ring-2 focus:ring-[#4F90C0]/25"
+        />
+      </div>
       {/* Active Calls Section */}
       <div className="ncs-panel">
         <div className="ncs-panel-header">
-          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-            <div>
+          <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
+            <div className="min-w-0">
               <h2 className="text-lg font-bold text-slate-900">
-                {responseTimeFilter === "all"
-                  ? "Active Calls"
-                  : "Resolved Calls"}
+        {activeFilter === "all"
+          ? "Active Calls"
+          : "Resolved Calls"}
               </h2>
               <p className="text-xs text-slate-500 mt-1">
-                {responseTimeFilter === "all"
+                {activeFilter === "all"
                   ? "Showing all active/pending nurse calls - sorted by latest"
                   : `Showing resolved calls ${
                       responseTimeFilters
-                        .find((f) => f.value === responseTimeFilter)
+                        .find((f) => f.value === activeFilter)
                         ?.label.toLowerCase() || ""
                     } - sorted by timestamp`}
               </p>
             </div>
 
-            <div className="flex items-center gap-3 ">
+            <div className="flex w-full flex-col gap-3 2xl:w-auto 2xl:flex-row 2xl:items-center 2xl:justify-end">
+              <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap 2xl:w-auto 2xl:flex-nowrap 2xl:items-center 2xl:justify-end">
+                {/* Date Range Preset */}
+                <div className="w-full sm:w-44">
+                  <select
+                    value={dateRangePreset}
+                    onChange={(e) =>
+                      setDateRangePreset(
+                        e.target.value as typeof dateRangePreset,
+                      )
+                    }
+                    className="w-full"
+                  >
+                    <option value="current">Current Shift</option>
+                    <option value="24h">Last 24 Hours</option>
+                    <option value="7d">Last 7 Days</option>
+                    <option value="30d">Last 30 Days</option>
+                    <option value="custom">Custom Range</option>
+                  </select>
+                </div>
+
+                {/* Custom Date Range when custom is selected */}
+                {dateRangePreset === "custom" && (
+                  <>
+                    <input
+                      type="date"
+                      value={filters.dateRange?.start || ""}
+                      onChange={(e) =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          dateRange: {
+                            start: e.target.value,
+                            end: prev.dateRange?.end || new Date().toISOString().split("T")[0],
+                          },
+                        }))
+                      }
+                      className="h-[42px] w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-[#4F90C0] focus:ring-2 focus:ring-[#4F90C0]/25 sm:w-40"
+                    />
+                    <input
+                      type="date"
+                      value={filters.dateRange?.end || ""}
+                      onChange={(e) =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          dateRange: {
+                            start: prev.dateRange?.start || "",
+                            end: e.target.value,
+                          },
+                        }))
+                      }
+                      className="h-[42px] w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-[#4F90C0] focus:ring-2 focus:ring-[#4F90C0]/25 sm:w-40"
+                    />
+                  </>
+                )}
+
                 <UniversalDropdown
                  label="Room"
                  items={roomDropdownItems}
                  selected={selectedRooms}
                  onChange={setSelectedRooms}
-                 className="sm:w-52"
+                 className="w-full sm:w-52"
                />
 
+             
+
                {/* Response-time Filter */}
-               <div className="sm:w-56">
+                <div className="w-full sm:w-56">
                  <select
-                   value={responseTimeFilter}
-                   onChange={(e) =>
-                     setResponseTimeFilter(
-                       e.target.value as typeof responseTimeFilter,
-                     )
-                   }
+                   value={activeFilter}
+                   onChange={(e) => handleFilterChange(e.target.value)}
                    className="w-full"
                  >
                    {responseTimeFilters.map((filter) => (
@@ -668,14 +847,14 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                    ))}
                  </select>
                </div>
-            </div>
+              </div>
 
               {user?.role === "SNI" ? (
                 <button
                   onClick={() => {
                     const filterLabel =
                       responseTimeFilters.find(
-                        (f) => f.value === responseTimeFilter,
+                        (f) => f.value === activeFilter,
                       )?.label || "All Responses";
                     const currentShift = getShiftTiming(getCurrentShift());
                     const currentDate = new Date().toLocaleString("en-US", {
@@ -686,49 +865,6 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                       hour: "2-digit",
                       minute: "2-digit",
                     });
-                    exportOverviewToPDF(
-                      displayedStats,
-                      displayedData,
-                      filterLabel,
-                      currentShift,
-                      currentDate,
-                    );
-                  }}
-                  className="ncs-btn ncs-btn-primary"
-                >
-                  <Download className="w-4 h-4" />
-                  Export PDF
-                </button>
-              ) : user?.role === "ADMIN" || user?.role === "HON" || user?.role === "HN" ? (
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      const filterLabel =
-                        responseTimeFilters.find(
-                          (f) => f.value === responseTimeFilter,
-                        )?.label || "All Responses";
-                      exportOverviewToExcel(displayedData, filterLabel);
-                    }}
-                    className="ncs-btn ncs-btn-primary"
-                  >
-                    <Download className="w-4 h-4" />
-                    Export Excel
-                  </button>
-                  <button
-                    onClick={() => {
-                      const filterLabel =
-                        responseTimeFilters.find(
-                          (f) => f.value === responseTimeFilter,
-                        )?.label || "All Responses";
-                      const currentShift = getShiftTiming(getCurrentShift());
-                      const currentDate = new Date().toLocaleString("en-US", {
-                        weekday: "long",
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      });
                       exportOverviewToPDF(
                         displayedStats,
                         displayedData,
@@ -737,7 +873,50 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                         currentDate,
                       );
                     }}
-                    className="ncs-btn ncs-btn-primary"
+                    className="ncs-btn ncs-btn-primary w-full shrink-0 sm:w-auto"
+                  >
+                    <Download className="w-4 h-4" />
+                    Export PDF
+                  </button>
+                ) : user?.role === "ADMIN" || user?.role === "HON" || user?.role === "HN" ? (
+                  <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 2xl:w-auto">
+                    <button
+                      onClick={() => {
+                        const filterLabel =
+                          responseTimeFilters.find(
+                            (f) => f.value === activeFilter,
+                          )?.label || "All Responses";
+                        exportOverviewToExcel(displayedData, filterLabel);
+                      }}
+                      className="ncs-btn ncs-btn-primary w-full shrink-0"
+                    >
+                      <Download className="w-4 h-4" />
+                      Export Excel
+                    </button>
+                    <button
+                      onClick={() => {
+                        const filterLabel =
+                          responseTimeFilters.find(
+                            (f) => f.value === activeFilter,
+                          )?.label || "All Responses";
+                        const currentShift = getShiftTiming(getCurrentShift());
+                        const currentDate = new Date().toLocaleString("en-US", {
+                          weekday: "long",
+                          year: "numeric",
+                          month: "long",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        });
+                        exportOverviewToPDF(
+                          displayedStats,
+                          displayedData,
+                        filterLabel,
+                        currentShift,
+                        currentDate,
+                      );
+                    }}
+                    className="ncs-btn ncs-btn-primary w-full shrink-0"
                   >
                     <Download className="w-4 h-4" />
                     Export PDF
@@ -755,7 +934,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
               style={{ borderColor: "#4F90C0", borderTopColor: "transparent" }}
             ></div>
             <p className="text-sm text-slate-500 font-medium">
-              Loading {responseTimeFilter === "all" ? "active" : "resolved"} calls...
+              Loading {activeFilter === "all" ? "active" : "resolved"} calls...
             </p>
           </div>
         ) : displayedData.length === 0 ? (
@@ -764,44 +943,40 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
               <CheckCircle className="w-8 h-8 stroke-[1.5]" />
             </div>
             <h3 className="text-base font-bold text-slate-950 mb-1">
-              {responseTimeFilter === "all"
+              {activeFilter === "all"
                 ? "All Quiet • Excellent!"
                 : "No Records Found"}
             </h3>
             <p className="text-sm text-slate-400">
-              {responseTimeFilter === "all"
+              {activeFilter === "all"
                 ? "There are currently no active/pending nurse calls. All requests have been resolved."
                 : "We couldn't find any resolved calls fitting the selected criteria for this shift."}
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
+            <table className="min-w-[1100px] w-full border-collapse">
               <thead>
                 <tr className="bg-slate-50/75 border-b border-slate-100">
-                  <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    Location
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    Room
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    Type
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    Station
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    Time Logged
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    {responseTimeFilter === "all"
-                      ? "Wait Time"
-                      : "Response Time"}
-                  </th>
+                  {[
+                    { key: "location", label: "Location" },
+                    { key: "room.roomNumber", label: "Room" },
+                    { key: "room.roomType", label: "Type" },
+                    { key: "station.name", label: "Station" },
+                    { key: "timestamp", label: "Time Logged" },
+                    { key: "status", label: "Status" },
+                    { key: activeFilter === "all" ? "timestamp" : "responseTimeSeconds", label: activeFilter === "all" ? "Wait Time" : "Response Time" },
+                    ...(user?.role === "SNI" ? [{ key: "remarks", label: "Remarks" }] : []),
+                  ].map((col) => (
+                    <th
+                      key={col.key}
+                      className="px-4 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider"
+                    >
+                      <div className="flex items-center gap-1.5 whitespace-nowrap">
+                        {col.label}
+                      </div>
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-slate-100">
@@ -821,7 +996,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                             }`}></span>
                           </div>
                           <span className="text-sm font-semibold text-slate-800 font-mono tracking-tight">
-                            {call.port?.portId || call.portId}
+                            {getLocationLabel(call)}
                           </span>
                         </div>
                       </td>
@@ -868,7 +1043,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        {responseTimeFilter === "all" ? (
+                        {activeFilter === "all" ? (
                           <div
                             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-3xs border ${
                               getWaitTimeColor(call.timestamp)
@@ -889,6 +1064,42 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                           </div>
                         )}
                       </td>
+                      {user?.role === "SNI" && (
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          {call.remarks ? (
+                            <span className="text-sm text-slate-600 max-w-[200px] truncate block" title={call.remarks}>
+                              {call.remarks}
+                            </span>
+                          ) : needsRemark(call) ? (
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                placeholder="Add remark..."
+                                value={editingRemarks[call.id] ?? ""}
+                                onChange={(e) =>
+                                  setEditingRemarks((prev) => ({
+                                    ...prev,
+                                    [call.id]: e.target.value,
+                                  }))
+                                }
+                                className="w-36 px-2 py-1 text-xs border border-rose-300 rounded bg-rose-50 focus:bg-white focus:border-rose-500 outline-none"
+                              />
+                              <button
+                                onClick={() => handleSaveRemark(call.id)}
+                                disabled={
+                                  savingRemarks[call.id] ||
+                                  !editingRemarks[call.id]?.trim()
+                                }
+                                className="px-2 py-1 text-xs font-semibold text-white bg-rose-600 rounded hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                              >
+                                {savingRemarks[call.id] ? "..." : "Save"}
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -900,7 +1111,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
         <div className="p-4 border-t border-slate-100 flex justify-between items-center text-xs font-semibold text-slate-500 bg-slate-50/10">
           <span>
             Showing {displayedData.length}{" "}
-            {responseTimeFilter === "all" ? "active" : "resolved"} call
+            {activeFilter === "all" ? "active" : "resolved"} call
             {displayedData.length !== 1 ? "s" : ""}
           </span>
           <div className="flex items-center gap-4">
@@ -915,9 +1126,8 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
           </div>
         </div>
       </div>
-  
+  </div>
   );
 };
 
 export default OverviewDashboard;
-

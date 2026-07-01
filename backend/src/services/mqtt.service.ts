@@ -258,20 +258,44 @@ class MQTTService extends EventEmitter {
       // Update heartbeat monitor for status messages
       if (topicInfo.type === "status" && topicInfo.deviceId) {
         heartbeatMonitorService.updateHeartbeat(topicInfo.deviceId);
-        console.log(`[MQTT] Updated heartbeat for device: ${topicInfo.deviceId}`);
+
+        // Update device IP address and connection status from status payload
+        if (data.ip) {
+          try {
+            const device = await prisma.device.findUnique({
+              where: { deviceId: topicInfo.deviceId },
+            });
+            if (device) {
+              const updateData: any = {
+                lastSeenAt: new Date(),
+                connectionStatus: "ONLINE",
+              };
+              if (data.ip !== device.ipAddress) {
+                updateData.ipAddress = data.ip;
+              }
+              await prisma.device.update({
+                where: { id: device.id },
+                data: updateData,
+              });
+            }
+          } catch (error) {
+            console.error(`[MQTT] Error updating device ${topicInfo.deviceId}:`, error);
+          }
+        }
+
+        console.log(`[MQTT] Updated heartbeat for device: ${topicInfo.deviceId} IP: ${data.ip || 'unknown'}`);
       }
 
-      // CRITICAL FIX: Add delay for event messages to allow Python script to commit to database
-      // Python script processes MQTT messages and writes to PostgreSQL
-      // Without delay, WebSocket broadcast happens before DB commit completes
-      if (topicInfo.type === "event") {
-        console.log(`[MQTT] Event message detected - waiting 400ms for database sync...`);
-        // Wait 400ms for Python ingestion script to complete database write
-        // Increased from 150ms to prevent race conditions on slower systems
-        await new Promise((resolve) => setTimeout(resolve, 400));
+      // Save CALL/RESET events to database directly
+      if (topicInfo.type === "event" && topicInfo.deviceId && topicInfo.unitNum !== undefined) {
+        try {
+          await this.saveCallEvent(topicInfo.deviceId, topicInfo.unitNum, data, topic);
+        } catch (error) {
+          console.error(`[MQTT] Error saving event for device ${topicInfo.deviceId}:`, error);
+        }
       }
 
-      // Broadcast via WebSocket AFTER database write has time to complete
+      // Broadcast via WebSocket
       websocketService.broadcast({
         type: "MQTT_MESSAGE",
         topic,
@@ -282,6 +306,122 @@ class MQTTService extends EventEmitter {
       });
     } catch (error) {
       console.error("❌ [MQTT] Error parsing MQTT message:", error);
+    }
+  }
+
+  private async saveCallEvent(deviceIdStr: string, unitNum: number, data: any, topic: string) {
+    const device = await prisma.device.findFirst({
+      where: { deviceId: deviceIdStr },
+      include: {
+        room: true,
+        ports: {
+          where: { portNumber: unitNum },
+        },
+      },
+    });
+
+    if (!device) {
+      console.warn(`[MQTT] Device ${deviceIdStr} not found - cannot save event`);
+      return;
+    }
+
+    if (!device.room) {
+      console.warn(`[MQTT] Device ${deviceIdStr} has no room assigned - cannot save event`);
+      return;
+    }
+
+    const port = device.ports[0];
+    if (!port) {
+      console.warn(`[MQTT] Port ${unitNum} not found for device ${deviceIdStr}`);
+      return;
+    }
+
+    const locationType: string = data.lt || 'b';
+    const status: number = data.s ?? 0;
+    const unixTimestamp: number = data.t || Math.floor(Date.now() / 1000);
+    const eventTimestamp = new Date(unixTimestamp * 1000);
+    const isActive = status === 1;
+    const portType = locationType === 't' ? 'TOILET' : 'BED';
+    const priority = portType === 'TOILET' ? 'HIGH' : 'NORMAL';
+
+    // Load shift timings from DB
+    const shiftConfigs = await prisma.systemConfig.findMany({
+      where: { category: 'SHIFT' },
+    });
+    const timings: Record<string, string> = {};
+    shiftConfigs.forEach((c) => { timings[c.key] = c.value; });
+    const morningStart = timings['SHIFT_MORNING_START'] || '08:30';
+    const morningEnd = timings['SHIFT_MORNING_END'] || '14:30';
+    const eveningStart = timings['SHIFT_EVENING_START'] || '14:30';
+    const eveningEnd = timings['SHIFT_EVENING_END'] || '20:30';
+
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    let shift: string;
+    if (timeStr >= morningStart && timeStr < morningEnd) {
+      shift = 'MORNING';
+    } else if (timeStr >= eveningStart && timeStr < eveningEnd) {
+      shift = 'EVENING';
+    } else {
+      shift = 'NIGHT';
+    }
+
+    if (isActive) {
+      const existing = await prisma.callEvent.findFirst({
+        where: {
+          portId: port.id,
+          eventType: 'CALL',
+          status: { in: ['PENDING', 'IN_PROGRESS'] },
+        },
+        orderBy: { timestamp: 'desc' },
+      });
+
+      if (!existing) {
+        await prisma.callEvent.create({
+          data: {
+            eventType: 'CALL',
+            portId: port.id,
+            deviceId: device.id,
+            roomId: device.room.id,
+            stationId: device.room.stationId,
+            shift: shift as any,
+            priority: priority as any,
+            status: 'PENDING',
+            timestamp: eventTimestamp,
+            mqttTopic: topic,
+            mqttReceivedAt: new Date(),
+            mqttPublishedAt: eventTimestamp,
+            syncStatus: 'SYNCED',
+            wasOffline: false,
+            syncedAt: new Date(),
+          },
+        });
+        console.log(`[MQTT] Created CALL event for device ${deviceIdStr} port ${unitNum}`);
+      }
+    } else {
+      const activeCall = await prisma.callEvent.findFirst({
+        where: {
+          portId: port.id,
+          eventType: 'CALL',
+          status: { in: ['PENDING', 'IN_PROGRESS'] },
+        },
+        orderBy: { timestamp: 'desc' },
+      });
+
+      if (activeCall) {
+        const responseTimeSeconds = Math.round(
+          (eventTimestamp.getTime() - activeCall.timestamp.getTime()) / 1000,
+        );
+        await prisma.callEvent.update({
+          where: { id: activeCall.id },
+          data: {
+            status: 'RESOLVED',
+            responseTimeSeconds: Math.max(0, responseTimeSeconds),
+            resetAt: eventTimestamp,
+          },
+        });
+        console.log(`[MQTT] Resolved CALL ${activeCall.id} for device ${deviceIdStr} port ${unitNum}`);
+      }
     }
   }
 

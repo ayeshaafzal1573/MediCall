@@ -11,7 +11,7 @@ const BUTTON_COLOR = "#4F90C0"; // rgb(79, 144, 192)
 export const exportOverviewToPDF = (
   stats: {
     activeCalls: number;
-    totalCallsToday: number;
+    totalCalls: number;
     avgResponseTime: number;
     completionRate: number;
   },
@@ -46,7 +46,7 @@ export const exportOverviewToPDF = (
   const statsData = [
     ["Metric", "Value"],
     ["Active Calls", stats.activeCalls.toString()],
-    ["Total Calls", stats.totalCallsToday.toString()],
+    ["Total Calls", stats.totalCalls.toString()],
     ["Avg Response Time", `${stats.avgResponseTime} min`],
     ["Completion Rate", `${stats.completionRate.toFixed(1)}%`],
   ];

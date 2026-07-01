@@ -122,7 +122,7 @@ class DatabaseManager:
             parsed = urlparse(self.database_url)
             db_config = {
                 'host': parsed.hostname,
-                'port': parsed.port or 5433,
+                'port': parsed.port or 5432,
                 'database': parsed.path[1:],  # Remove leading '/'
                 'user': parsed.username,
                 'password': parsed.password,

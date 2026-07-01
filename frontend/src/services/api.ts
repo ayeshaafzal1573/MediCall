@@ -149,7 +149,6 @@ class ApiService {
   async getResponseTime(filters?: DashboardFilters): Promise<{
     avgResponseTime: number;
     responseTimeByShift: Record<string, number>;
-    currentShiftStats: Record<string, { avg: number; count: number }>;
     trends: Array<{
       date: string;
       morning: number;
@@ -328,6 +327,34 @@ class ApiService {
       method: "POST",
       body: JSON.stringify({ nurseName }),
     });
+  }
+
+  async updateRemarks(
+    eventId: string,
+    remarks: string,
+  ): Promise<{ event: CallEvent }> {
+    return this.request<{ event: CallEvent }>(
+      `/api/events/${eventId}/remarks`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ remarks }),
+      },
+    );
+  }
+
+  async checkPendingRemarks(): Promise<{
+    pendingCount: number;
+    pendingCalls: Array<{
+      id: string;
+      portId: string;
+      roomNumber: string | null;
+      stationName: string | null;
+      status: string;
+      responseTimeSeconds: number | null;
+      timestamp: string;
+    }>;
+  }> {
+    return this.request("/api/auth/pending-remarks");
   }
 
   async logEvent(
@@ -924,6 +951,41 @@ class ApiService {
     }>("/api/shift-timings", {
       method: "PUT",
       body: JSON.stringify(timings),
+    });
+  }
+
+  // ============================
+  // OUTLIER THRESHOLD API
+  // ============================
+
+  async getOutlierThreshold(): Promise<{
+    key: string;
+    value: string;
+    category: string;
+    description: string;
+  }> {
+    return this.request<{
+      key: string;
+      value: string;
+      category: string;
+      description: string;
+    }>("/api/threshold/outlier");
+  }
+
+  async updateOutlierThreshold(value: string): Promise<{
+    key: string;
+    value: string;
+    category: string;
+    description: string;
+  }> {
+    return this.request<{
+      key: string;
+      value: string;
+      category: string;
+      description: string;
+    }>("/api/threshold/outlier", {
+      method: "PUT",
+      body: JSON.stringify({ value }),
     });
   }
 

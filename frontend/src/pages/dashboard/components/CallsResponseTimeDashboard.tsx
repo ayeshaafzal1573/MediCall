@@ -32,7 +32,6 @@ const CallsResponseTimeDashboard: React.FC = () => {
   const [data, setData] = useState<{
     avgResponseTime: number;
     responseTimeByShift: Record<string, number>;
-    currentShiftStats: Record<string, { avg: number; count: number }>;
     trends: Array<{
       date: string;
       morning: number;
@@ -212,18 +211,16 @@ const CallsResponseTimeDashboard: React.FC = () => {
     return MORNING + EVENING + NIGHT;
   }, [data, selectedShift]);
 
-  // Calculate shift-specific averages from currentShiftStats (today's data)
+  // Calculate shift-specific averages from responseTimeByShift (period data)
   const shiftAverages = useMemo(() => {
     if (!data) return { all: 0, morning: 0, evening: 0, night: 0 };
 
+    const { MORNING = 0, EVENING = 0, NIGHT = 0 } = data.responseTimeByShift;
     return {
-      all:
-        ((data.currentShiftStats?.MORNING?.avg || 0) +
-        (data.currentShiftStats?.EVENING?.avg || 0) +
-        (data.currentShiftStats?.NIGHT?.avg || 0)),
-      morning: data.currentShiftStats?.MORNING?.avg || 0,
-      evening: data.currentShiftStats?.EVENING?.avg || 0,
-      night: data.currentShiftStats?.NIGHT?.avg || 0,
+      all: MORNING + EVENING + NIGHT,
+      morning: MORNING,
+      evening: EVENING,
+      night: NIGHT,
     };
   }, [data]);
 
@@ -243,8 +240,9 @@ const CallsResponseTimeDashboard: React.FC = () => {
     sortedData: sortedResponseTrends,
     handleSort: handleResponseSort,
     getSortIcon: getResponseSortIcon,
-    getSortClass: getResponseSortClass,
-  } = useTableSort<SortableResponseTrend>(sortableResponseTrends);
+    filters: rtFilters,
+    setFilter: setRtFilter,
+  } = useTableSort<SortableResponseTrend>(sortableResponseTrends, undefined, "response_time");
 
   const roomDropdownItems = useMemo(
     () =>
@@ -654,84 +652,45 @@ const CallsResponseTimeDashboard: React.FC = () => {
                 <table className="w-full">
                   <thead className="bg-gray-50">
                     <tr>
-                      <th
-                        onClick={() => handleResponseSort("date")}
-                        className={`px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
-                          "date",
-                        )}`}
-                      >
-                        <div className="flex items-center gap-1">
-                          Date
-                          {getResponseSortIcon("date") && (
-                            <span className="text-gray-400">
-                              {getResponseSortIcon("date")}
-                            </span>
-                          )}
-                        </div>
-                      </th>
-                      <th
-                        onClick={() => handleResponseSort("morning")}
-                        className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
-                          "morning",
-                        )}`}
-                      >
-                        <div className="flex items-center justify-center gap-1">
-                          <span className="w-2 h-2 bg-green-500 rounded-full"></span>
-                          Morning
-                          {getResponseSortIcon("morning") && (
-                            <span className="text-gray-400">
-                              {getResponseSortIcon("morning")}
-                            </span>
-                          )}
-                        </div>
-                      </th>
-                      <th
-                        onClick={() => handleResponseSort("evening")}
-                        className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
-                          "evening",
-                        )}`}
-                      >
-                        <div className="flex items-center justify-center gap-1">
-                          <span className="w-2 h-2 bg-orange-500 rounded-full"></span>
-                          Evening
-                          {getResponseSortIcon("evening") && (
-                            <span className="text-gray-400">
-                              {getResponseSortIcon("evening")}
-                            </span>
-                          )}
-                        </div>
-                      </th>
-                      <th
-                        onClick={() => handleResponseSort("night")}
-                        className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
-                          "night",
-                        )}`}
-                      >
-                        <div className="flex items-center justify-center gap-1">
-                          <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
-                          Night
-                          {getResponseSortIcon("night") && (
-                            <span className="text-gray-400">
-                              {getResponseSortIcon("night")}
-                            </span>
-                          )}
-                        </div>
-                      </th>
-                      <th
-                        onClick={() => handleResponseSort("total")}
-                        className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
-                          "total",
-                        )}`}
-                      >
-                        <div className="flex items-center justify-center gap-1">
-                          Average
-                          {getResponseSortIcon("total") && (
-                            <span className="text-gray-400">
-                              {getResponseSortIcon("total")}
-                            </span>
-                          )}
-                        </div>
-                      </th>
+                      {[
+                        { key: "date", label: "Date", align: "text-left" },
+                        { key: "morning", label: "Morning", align: "text-center" },
+                        { key: "evening", label: "Evening", align: "text-center" },
+                        { key: "night", label: "Night", align: "text-center" },
+                        { key: "total", label: "Average", align: "text-center" },
+                      ].map((col) => (
+                        <th
+                          key={col.key}
+                          onClick={() => handleResponseSort(col.key)}
+                          className={`px-4 py-3 ${col.align} text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer select-none hover:text-gray-700 transition-colors`}
+                        >
+                          <div className={`flex items-center gap-1 ${col.align === "text-center" ? "justify-center" : ""}`}>
+                            {col.label}
+                            {getResponseSortIcon(col.key) || (
+                              <svg className="w-3 h-3 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" /></svg>
+                            )}
+                          </div>
+                        </th>
+                      ))}
+                    </tr>
+                    <tr className="bg-gray-50/50">
+                      {[
+                        { key: "date", placeholder: "Filter date..." },
+                        { key: "morning", placeholder: "Filter morning..." },
+                        { key: "evening", placeholder: "Filter evening..." },
+                        { key: "night", placeholder: "Filter night..." },
+                        { key: "total", placeholder: "Filter avg..." },
+                      ].map((col) => (
+                        <th key={col.key} className="px-4 py-2">
+                          <input
+                            type="text"
+                            placeholder={col.placeholder}
+                            value={rtFilters[col.key] ?? ""}
+                            onChange={(e) => setRtFilter(col.key, e.target.value)}
+                            className="w-full px-2 py-1 text-xs border border-gray-200 rounded bg-white focus:border-blue-400 focus:ring-1 focus:ring-blue-100 outline-none"
+                          />
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">

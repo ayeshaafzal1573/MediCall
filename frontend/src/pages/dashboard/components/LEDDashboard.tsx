@@ -39,6 +39,15 @@ const LEDDashboard: React.FC = () => {
   const stopTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const prevActiveCallsCount = useRef<number>(0);
 
+  const applyKpiStats = useCallback((stats: any) => {
+    const totalCalls = Number(stats?.totalCallsToday ?? stats?.totalCalls ?? 0);
+    const activeCount = Number(stats?.activeCalls ?? 0);
+    const rate = Number(stats?.completionRate ?? 0);
+
+    setResolvedToday(Math.max(0, totalCalls - activeCount));
+    setCompletionRate(Number.isFinite(rate) ? rate : 0);
+  }, []);
+
   // Update current time every second
   useEffect(() => {
     const timer = setInterval(() => {
@@ -129,10 +138,7 @@ const LEDDashboard: React.FC = () => {
         }
 
         const response = await apiService.getOverview(filters);
-        setResolvedToday(
-          response.stats.totalCallsToday - response.stats.activeCalls,
-        );
-        setCompletionRate(response.stats.completionRate);
+        applyKpiStats(response.stats);
       } catch (error) {
         console.error("Error fetching stats:", error);
       }
@@ -141,7 +147,7 @@ const LEDDashboard: React.FC = () => {
     fetchStats();
     const interval = setInterval(fetchStats, 30000);
     return () => clearInterval(interval);
-  }, [user]);
+  }, [user, applyKpiStats]);
 
   // Fetch active calls for all wards (for tab counts)
   useEffect(() => {
@@ -314,11 +320,7 @@ const LEDDashboard: React.FC = () => {
           setCallMap(newMap);
 
           // Update stats
-          setResolvedToday(
-            statsResponse.stats.totalCallsToday -
-              statsResponse.stats.activeCalls,
-          );
-          setCompletionRate(statsResponse.stats.completionRate);
+          applyKpiStats(statsResponse.stats);
 
           // Update all calls
           const allCallsList = allEventsResponse.events.filter(
@@ -350,7 +352,7 @@ const LEDDashboard: React.FC = () => {
         )}`,
       );
     };
-  }, [activeTab, user]);
+  }, [activeTab, user, applyKpiStats]);
 
 
   // Audio Logic
@@ -760,27 +762,25 @@ const LEDDashboard: React.FC = () => {
                     : display.roomTypeName;
 
                 // Calculate progress bar percentage based on configurable thresholds from database
-                // Uses seconds-based comparison for accurate threshold detection
                 const greenRangeSeconds = ledConfig.greenThreshold * 60;
                 const orangeRangeSeconds = ledConfig.orangeThreshold * 60;
                 let progressPercent = 0;
 
-                // All calls (beds, toilets, all priorities) use LED config thresholds
-                if (totalSeconds <= greenRangeSeconds) {
-                  // Green zone: 0 to greenThreshold minutes
+                if (greenRangeSeconds <= 0) {
+                  progressPercent = 33;
+                } else if (totalSeconds <= greenRangeSeconds) {
                   progressPercent = (totalSeconds / greenRangeSeconds) * 33;
                 } else if (totalSeconds <= orangeRangeSeconds) {
-                  // Orange zone: >greenThreshold to orangeThreshold minutes
-                  const orangeZoneSeconds =
-                    orangeRangeSeconds - greenRangeSeconds;
+                  const orangeZoneSeconds = orangeRangeSeconds - greenRangeSeconds;
                   const secondsInOrange = totalSeconds - greenRangeSeconds;
-                  progressPercent =
-                    33 + (secondsInOrange / orangeZoneSeconds) * 33;
+                  progressPercent = orangeZoneSeconds > 0
+                    ? 33 + (secondsInOrange / orangeZoneSeconds) * 33
+                    : 66;
                 } else {
-                  // Red zone: >orangeThreshold minutes
                   const secondsInRed = totalSeconds - orangeRangeSeconds;
-                  progressPercent =
-                    66 + Math.min((secondsInRed / orangeRangeSeconds) * 34, 34);
+                  progressPercent = orangeRangeSeconds > 0
+                    ? 66 + Math.min((secondsInRed / orangeRangeSeconds) * 34, 34)
+                    : 100;
                 }
                 progressPercent = Math.min(progressPercent, 100);
 

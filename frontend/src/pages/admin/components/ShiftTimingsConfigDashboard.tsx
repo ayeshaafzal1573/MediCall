@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Clock, Edit, Trash2, UserPlus, X, Save, Upload } from "lucide-react";
+import { Clock, Edit, Trash2, UserPlus, X, Save, Upload, Activity } from "lucide-react";
 import { apiService } from "../../../services/api";
 import { useAuth } from "../../auth/hooks/useAuth";
 import Toast from "../../../components/Toast";
@@ -47,10 +47,15 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
     playMode: "LOOP",
   });
 
+  // Outlier Threshold state
+  const [thresholdValue, setThresholdValue] = useState("600");
+  const [thresholdSaving, setThresholdSaving] = useState(false);
+
   useEffect(() => {
     fetchShiftTimings();
     fetchLEDConfigs();
     fetchNotifConfig();
+    fetchThreshold();
   }, []);
 
   const fetchShiftTimings = async () => {
@@ -87,6 +92,31 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
       });
     } catch (error) {
       console.error("Error fetching notification config:", error);
+    }
+  };
+
+  const fetchThreshold = async () => {
+    try {
+      const config = await apiService.getOutlierThreshold();
+      setThresholdValue(config.value);
+    } catch (error) {
+      console.error("Error fetching outlier threshold:", error);
+    }
+  };
+
+  const handleUpdateThreshold = async () => {
+    try {
+      setThresholdSaving(true);
+      await apiService.updateOutlierThreshold(thresholdValue);
+      showToastNotification("Outlier threshold updated successfully", "success");
+    } catch (error: any) {
+      console.error("Error updating outlier threshold:", error);
+      showToastNotification(
+        error.message || "Failed to update outlier threshold",
+        "error",
+      );
+    } finally {
+      setThresholdSaving(false);
     }
   };
 
@@ -790,6 +820,48 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Outlier Threshold Section */}
+      <div className="ncs-panel p-6">
+        <div className="flex justify-between items-center mb-6">
+          <div>
+            <h3 className="text-xl font-bold text-slate-900 mb-2 flex items-center gap-2">
+              <Activity className="w-6 h-6 text-blue-600" />
+              Response Time Outlier Threshold
+            </h3>
+            <p className="text-sm text-slate-500">
+              Calls exceeding this threshold (in seconds) are excluded from average response time and other aggregate stats
+            </p>
+          </div>
+          {user?.role === "ADMIN" && (
+            <button
+              onClick={handleUpdateThreshold}
+              disabled={thresholdSaving}
+              className="ncs-btn ncs-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Save className="w-4 h-4" />
+              {thresholdSaving ? "Saving..." : "Save"}
+            </button>
+          )}
+        </div>
+
+        <div className="max-w-xs">
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Threshold (seconds)
+          </label>
+          <input
+            type="number"
+            min="0"
+            value={thresholdValue}
+            onChange={(e) => setThresholdValue(e.target.value)}
+            disabled={user?.role !== "ADMIN"}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+          />
+          <p className="text-xs text-gray-500 mt-1">
+            Current value: {thresholdValue} seconds ({Math.floor(parseInt(thresholdValue, 10) / 60)} min {parseInt(thresholdValue, 10) % 60} sec)
+          </p>
+        </div>
+      </div>
 
       {/* Audio Notification Settings Section */}
       <div className="ncs-panel p-6 mb-6">

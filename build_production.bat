@@ -7,7 +7,9 @@ set PATH=C:\Users\hc\AppData\Local\Programs\Python\Python314;C:\Users\hc\AppData
 
 REM Parse optional flags
 set "SKIP_MIGRATE=0"
+set "MODE_14=0"
 if "%1"=="skip-migrate" set "SKIP_MIGRATE=1"
+if "%1"=="14" set "MODE_14=1"
 
 
 REM Set default local broker IP
@@ -93,7 +95,27 @@ if not exist "node_modules" (
 )
 
 REM Conditional Prisma migration
-if "%SKIP_MIGRATE%"=="0" (
+set "PRISMA_DONE=0"
+if "%MODE_14%"=="1" (
+    echo   [14 Mode] Running prisma generate + migrate deploy...
+    call npm run prisma:generate
+    if %ERRORLEVEL% NEQ 0 (
+        echo ERROR: Prisma generate failed
+        cd ..
+        pause
+        exit /b 1
+    )
+    call npm run prisma:migrate:deploy
+    if %ERRORLEVEL% NEQ 0 (
+        echo ERROR: Prisma migrate deploy failed
+        cd ..
+        pause
+        exit /b 1
+    )
+    echo   [OK] 14 Mode done
+    set "PRISMA_DONE=1"
+)
+if "%PRISMA_DONE%"=="0" if "%SKIP_MIGRATE%"=="0" (
     echo   Running Prisma migration...
     call npm run prisma:migrate
     if %ERRORLEVEL% NEQ 0 (
@@ -102,7 +124,8 @@ if "%SKIP_MIGRATE%"=="0" (
         pause
         exit /b 1
     )
-) else (
+)
+if "%PRISMA_DONE%"=="0" if "%SKIP_MIGRATE%"=="1" (
     echo   Skipping Prisma migration as per flag
 )
 

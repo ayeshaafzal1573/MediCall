@@ -182,6 +182,7 @@ export interface CallEvent {
   loggedBy?: string;
   loggedByUserId?: string;
   assignedNurseName?: string;
+  remarks?: string;
   port?: DevicePort;
   device?: Device;
   room?: Room;
@@ -191,7 +192,7 @@ export interface CallEvent {
 // Dashboard Types
 export interface OverviewStats {
   activeCalls: number;
-  totalCallsToday: number;
+  totalCalls: number;
   avgResponseTime: number;
   completionRate: number;
 }

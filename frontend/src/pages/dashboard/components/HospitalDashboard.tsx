@@ -21,7 +21,8 @@ import {
   FileText,
   ChevronLeft,
   ChevronRight,
-  Shield,
+  AlertTriangle,
+  X,
 } from "lucide-react";
 import OverviewDashboard from "./OverviewDashboard";
 import CallsFrequencyDashboard from "./CallsFrequencyDashboard";
@@ -36,9 +37,9 @@ import ConnectionSettingsDashboard from "../../admin/components/ConnectionSettin
 import StaffManagementDashboard from "../../admin/components/StaffManagementDashboard";
 import DevicesDashboard from "../../admin/components/DevicesDashboard";
 import ReportingDashboard from "../../admin/components/ReportingDashboard";
-import RolesDashboard from "../../admin/components/StaffRolesDashboard";
 import asaniLogo from "../../../assets/asani-logo.jpg";
 import { useAuth } from "../../auth/hooks/useAuth";
+import { apiService } from "../../../services/api";
 import { websocketService } from "../../../services/websocket";
 import type { WebSocketMessage } from "../../../types";
 
@@ -55,7 +56,6 @@ type TabKey =
   | "connection-settings"
   | "staff"
   | "devices"
-  | "roles"
   | "reporting";
 
 interface NavItem {
@@ -85,7 +85,6 @@ const HospitalDashboard: React.FC = () => {
       "shift-timings",
       "connection-settings",
       "staff",
-      "roles",
       "devices",
       "reporting",
     ];
@@ -99,6 +98,17 @@ const HospitalDashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabKey>(getInitialTab());
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showPendingRemarksModal, setShowPendingRemarksModal] = useState(false);
+  const [pendingRemarksCalls, setPendingRemarksCalls] = useState<Array<{
+    id: string;
+    portId: string;
+    roomNumber: string | null;
+    stationName: string | null;
+    status: string;
+    responseTimeSeconds: number | null;
+    timestamp: string;
+  }>>([]);
+  const [checkingPending, setCheckingPending] = useState(false);
   const { user, logout } = useAuth();
   const sidebarRef = useRef<HTMLDivElement>(null);
 
@@ -118,7 +128,6 @@ const HospitalDashboard: React.FC = () => {
       "shift-timings",
       "connection-settings",
       "staff",
-      "roles",
       "devices",
       "reporting",
     ];
@@ -203,7 +212,22 @@ const HospitalDashboard: React.FC = () => {
     };
   }, []);
 
-  const handleLogout = (): void => {
+  const handleLogout = async (): Promise<void> => {
+    if (user?.role === "SNI") {
+      setCheckingPending(true);
+      try {
+        const result = await apiService.checkPendingRemarks();
+        if (result.pendingCount > 0) {
+          setPendingRemarksCalls(result.pendingCalls);
+          setShowPendingRemarksModal(true);
+          setCheckingPending(false);
+          return;
+        }
+      } catch (err) {
+        console.error("Error checking pending remarks:", err);
+      }
+      setCheckingPending(false);
+    }
     logout();
   };
 
@@ -238,7 +262,6 @@ const HospitalDashboard: React.FC = () => {
       adminOnly: true,
     },
     { key: "staff", label: "Staff Management", icon: Users, adminOnly: true },
-    { key: "roles", label: "Staff Roles", icon: Shield, adminOnly: true },
     {
       key: "reporting",
       label: "Staff Activity Report",
@@ -488,10 +511,15 @@ const HospitalDashboard: React.FC = () => {
                       handleLogout();
                       setShowUserMenu(false);
                     }}
-                    className="w-full px-4 py-3 text-left text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                    disabled={checkingPending}
+                    className="w-full px-4 py-3 text-left text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <LogOut className="w-4 h-4" />
-                    <span>Logout</span>
+                    {checkingPending ? (
+                      <span className="w-4 h-4 border-2 border-red-600 border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <LogOut className="w-4 h-4" />
+                    )}
+                    <span>{checkingPending ? "Checking..." : "Logout"}</span>
                   </button>
                 </div>
               )}
@@ -513,10 +541,79 @@ const HospitalDashboard: React.FC = () => {
         {activeTab === "shift-timings" && <ShiftTimingsConfigDashboard />}
         {activeTab === "connection-settings" && <ConnectionSettingsDashboard />}
         {activeTab === "staff" && <StaffManagementDashboard />}
-        {activeTab === "roles" && <RolesDashboard />}
         {activeTab === "devices" && <DevicesDashboard />}
         {activeTab === "reporting" && <ReportingDashboard />}
       </main>
+
+      {/* Pending Remarks Modal */}
+      {showPendingRemarksModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden">
+            <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-full bg-rose-100 text-rose-600">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Remarks Required</h3>
+                  <p className="text-sm text-slate-500">
+                    {pendingRemarksCalls.length} call{pendingRemarksCalls.length !== 1 ? "s" : ""} need remark{pendingRemarksCalls.length !== 1 ? "s" : ""} before logout
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowPendingRemarksModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 max-h-72 overflow-y-auto">
+              <p className="text-sm text-slate-600 mb-4">
+                The following calls have response times exceeding 5 minutes and require a remark explanation before you can log out:
+              </p>
+              <ul className="space-y-3">
+                {pendingRemarksCalls.map((call) => (
+                  <li key={call.id} className="flex items-center justify-between p-3 bg-rose-50 rounded-lg border border-rose-100">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-800">
+                        {call.portId}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {call.roomNumber && `Room ${call.roomNumber}`}{call.stationName && ` • ${call.stationName}`}
+                      </p>
+                    </div>
+                    <span className="text-xs font-bold text-rose-700 bg-rose-100 px-2 py-1 rounded-full whitespace-nowrap">
+                      {call.responseTimeSeconds !== null
+                        ? `${Math.floor(call.responseTimeSeconds / 60)}m ${call.responseTimeSeconds % 60}s`
+                        : "N/A"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex justify-end gap-3">
+              <button
+                onClick={() => setShowPendingRemarksModal(false)}
+                className="px-4 py-2 text-sm font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer"
+              >
+                Go Back
+              </button>
+              <button
+                onClick={() => {
+                  setShowPendingRemarksModal(false);
+                  // Navigate to overview tab where the Remarks column is visible
+                  navigate("/dashboard/overview");
+                  setActiveTab("overview");
+                }}
+                className="px-4 py-2 text-sm font-semibold text-white bg-[#0D5A96] rounded-lg hover:bg-[#0A4A7A] cursor-pointer"
+              >
+                Add Remarks in Overview
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

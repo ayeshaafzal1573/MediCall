@@ -25,17 +25,6 @@ export class UserController {
         shift: true,
         isActive: true,
         createdAt: true,
-        roleId: true,
-        roleRef: {
-          select: {
-            id: true,
-            code: true,
-            name: true,
-            accessLevel: true,
-            canAccessAllStations: true,
-            canAccessAllShifts: true,
-          },
-        },
         stationAssignments: {
           where: { isActive: true },
           include: {
@@ -68,7 +57,6 @@ export class UserController {
     const user = await prisma.user.findUnique({
       where: { id: userId },
       include: {
-        roleRef: true,
         stationAssignments: {
           where: { isActive: true },
           include: {
@@ -90,22 +78,13 @@ export class UserController {
    */
   static async create(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as any).user;
-    const { email, password, name, role, roleId, stationIds, shift } =
+    const { email, password, name, role, stationIds, shift } =
       (request.body as any) || {};
-
-    // For dynamic roles, we'll check the role being assigned
-    let targetRoleCode = role;
-    if (roleId) {
-      const targetRole = await prisma.role.findUnique({
-        where: { id: roleId },
-      });
-      if (targetRole) targetRoleCode = targetRole.code as any;
-    }
 
     // ADMIN can create all, HON can create HN/SNI
     if (
       user.role === "HON" &&
-      (targetRoleCode === "ADMIN" || targetRoleCode === "HON")
+      (role === "ADMIN" || role === "HON")
     ) {
       return reply.code(403).send({
         error: "HON can only create HN or SNI users",
@@ -130,8 +109,7 @@ export class UserController {
         email,
         password: hashedPassword,
         name,
-        role: role || (targetRoleCode as any) || "SNI",
-        roleId,
+        role: role || "SNI",
         shift,
       },
     });
@@ -170,8 +148,6 @@ export class UserController {
       return reply.code(400).send({ error: "No users provided" });
     }
 
-    const allRoles = await prisma.role.findMany({ where: { isActive: true } });
-
     const results = {
       created: 0,
       failed: 0,
@@ -181,11 +157,6 @@ export class UserController {
     for (const userData of users) {
       try {
         const { email, password, name, role, stationIds, shift } = userData;
-
-        // Find dynamic role matching the code
-        const targetRoleCode = role || "SNI";
-        const matchedRole = allRoles.find((r) => r.code === targetRoleCode);
-        const roleId = matchedRole?.id;
 
         // Check if user already exists
         const existingUser = await prisma.user.findUnique({
@@ -210,8 +181,7 @@ export class UserController {
             email,
             password: hashedPassword,
             name,
-            role: targetRoleCode as any,
-            roleId,
+            role: role as any || "SNI",
             shift: shift || null,
           },
         });
@@ -254,14 +224,13 @@ export class UserController {
   static async update(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as any).user;
     const { userId } = request.params as any;
-    const { name, role, roleId, isActive, stationIds, shift, email, password } =
+    const { name, role, isActive, stationIds, shift, email, password } =
       (request.body as any) || {};
 
     const updateData: any = {};
     if (name) updateData.name = name;
     if (email) updateData.email = email;
     if (role) updateData.role = role;
-    if (roleId) updateData.roleId = roleId;
     if (shift !== undefined) updateData.shift = shift;
     if (isActive !== undefined) updateData.isActive = isActive;
     if (password) {
@@ -362,7 +331,6 @@ export class UserController {
             name: true,
             email: true,
             role: true,
-            roleRef: true,
           },
         },
       },

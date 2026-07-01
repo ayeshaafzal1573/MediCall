@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { validate } from '../middleware/validation.middleware';
 import { requireRole } from '../middleware/rbac.middleware';
-import { eventListSchema, eventAssignSchema, eventResetSchema, eventLogSchema } from '../validations/event.validation';
+import { eventListSchema, eventAssignSchema, eventResetSchema, eventLogSchema, eventUpdateRemarksSchema } from '../validations/event.validation';
 import { EventController } from '../controllers/event.controller';
 
 export default async function eventRoutes(fastify: FastifyInstance) {
@@ -76,5 +76,24 @@ export default async function eventRoutes(fastify: FastifyInstance) {
       ],
     },
     EventController.log
+  );
+
+  // Update remarks (for SNI)
+  fastify.patch(
+    '/:eventId/remarks',
+    {
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        requireRole('SNI'),
+        validate(eventUpdateRemarksSchema),
+      ],
+    },
+    EventController.updateRemarks
   );
 }

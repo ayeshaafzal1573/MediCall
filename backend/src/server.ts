@@ -23,7 +23,7 @@ import userRoutes from "./routes/user.routes";
 import mqttRoutes from "./routes/mqtt.routes";
 import stationRoutes from "./routes/station.routes";
 import shiftTimingsRoutes from "./routes/shiftTimings.routes";
-import rolesRoutes from "./routes/roles.routes";
+import thresholdRoutes from "./routes/threshold.routes";
 import notificationRoutes from "./routes/notification.routes";
 
 // Load environment variables
@@ -97,6 +97,7 @@ async function build() {
   await fastify.register(stationRoutes, { prefix: "/api/stations" });
   await fastify.register(notificationRoutes, { prefix: "/api" });
   await fastify.register(shiftTimingsRoutes, { prefix: "/api" });
+  await fastify.register(thresholdRoutes, { prefix: "/api" });
 
   // Import and register new routes
   const roomRoutes = await import("./routes/room.routes");
@@ -107,8 +108,6 @@ async function build() {
   await fastify.register(bedRoutes.default, { prefix: "/api/beds" });
   await fastify.register(floorRoutes.default, { prefix: "/api/floors" });
   await fastify.register(roomTypeRoutes.default, { prefix: "/api/room-types" });
-  await fastify.register(rolesRoutes, { prefix: "/api" });
-
   // WebSocket endpoint
   fastify.get("/ws", { websocket: true }, (connection, req) => {
     websocketService.handleConnection(connection, req);

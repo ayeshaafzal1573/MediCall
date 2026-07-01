@@ -210,5 +210,29 @@ export class EventController {
 
     return { event: updatedEvent };
   }
+
+  /**
+   * Update remarks for a call event (SNI only)
+   */
+  static async updateRemarks(request: FastifyRequest, reply: FastifyReply) {
+    const { eventId } = (request.params as any);
+    const { remarks } = (request.body as any);
+    const user = (request as any).user;
+
+    const event = await prisma.callEvent.findUnique({
+      where: { id: eventId },
+    });
+
+    if (!event) {
+      return reply.code(404).send({ error: 'Event not found' });
+    }
+
+    const updatedEvent = await prisma.callEvent.update({
+      where: { id: eventId },
+      data: { remarks },
+    });
+
+    return { event: updatedEvent };
+  }
 }
 

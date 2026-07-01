@@ -330,28 +330,6 @@ enum UserRole {
   SNI                // Shift Incharge - Only assigned ward & shift
 }
 
-/// Role model - Dynamic role management for staff
-model Role {
-  id          String   @id @default(uuid())
-  code        String   @unique @db.VarChar(20)  // Short code: ADMIN, HON, HN, SNI, etc.
-  name        String   @db.VarChar(100)         // Display name: "Head of Nursing"
-  description String?  @db.VarChar(255)         // Description of role permissions
-  accessLevel Int      @default(1)              // Higher = more access (ADMIN=100, HON=80, HN=60, SNI=40)
-  canAccessAllStations Boolean @default(false)  // Can access all stations without assignment
-  canAccessAllShifts   Boolean @default(false)  // Can access all shifts
-  isSystemRole Boolean @default(false)          // System roles cannot be deleted
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  // Relations
-  users       User[]
-
-  @@map("roles")
-  @@index([code])
-  @@index([isActive])
-}
-
 /// User represents system users with RBAC
 model User {
   id        String   @id @default(uuid())
@@ -359,14 +337,12 @@ model User {
   password  String   @db.VarChar(255) // Should be hashed in application
   name      String   @db.VarChar(100)
   role      UserRole                  // Kept for backward compatibility
-  roleId    String?                   // FK to Role table for dynamic roles
   shift     String?  @db.VarChar(20) // MORNING, EVENING, NIGHT
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Relations
-  roleRef                Role? @relation(fields: [roleId], references: [id])
   stationAssignments UserStationAssignment[] // RBAC: Scope-based access
   assignedCallEvents CallEvent[] @relation("UserCallEvents")
   resetCallEvents    CallEvent[] @relation("UserResetEvents")
@@ -376,7 +352,6 @@ model User {
   @@map("users")
   @@index([email])
   @@index([role])
-  @@index([roleId])
 }
 
 /// UserStationAssignment - RBAC Scope: Maps users to stations they can access
@@ -527,6 +502,9 @@ model CallEvent {
   
   loggedByUser  User?  @relation("UserLoggedEvents", fields: [loggedByUserId], references: [id], onDelete: SetNull)
   
+  // Remarks - SNI explanation for delayed responses
+  remarks String? @db.Text
+
   // Nurse tracking (nurses are just names, not stored in DB)
   assignedNurseName String? @db.VarChar(100) // Nurse name assigned by SNI (Shift Incharge)
 

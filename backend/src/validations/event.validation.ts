@@ -38,3 +38,12 @@ export const eventLogSchema = z.object({
   }),
 });
 
+export const eventUpdateRemarksSchema = z.object({
+  params: z.object({
+    eventId: z.string().uuid('Invalid event ID'),
+  }),
+  body: z.object({
+    remarks: z.string().min(1, 'Remarks cannot be empty'),
+  }),
+});
+

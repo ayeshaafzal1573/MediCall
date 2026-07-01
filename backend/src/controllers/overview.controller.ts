@@ -1,6 +1,8 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import { prisma } from "../server";
 import { getUserAccessibleStations } from "../utils/rbac";
+import { getOutlierThreshold } from "../utils/config";
+import { getShiftTimingsFromDB } from "../utils/shift";
 
 export class OverviewController {
   /**
@@ -14,6 +16,7 @@ export class OverviewController {
 
     // Get accessible stations
     const stationIds = await getUserAccessibleStations(user.id, user.role);
+    const outlierThreshold = await getOutlierThreshold();
 
     // Build where clause
     const where: any = {
@@ -24,12 +27,6 @@ export class OverviewController {
       where.stationId = { in: stationIds };
     }
 
-    if (startDate) {
-      where.timestamp = { ...where.timestamp, gte: new Date(startDate) };
-    }
-    if (endDate) {
-      where.timestamp = { ...where.timestamp, lte: new Date(endDate) };
-    }
     if (roomId) {
       const roomIds = typeof roomId === "string" ? roomId.split(",") : [roomId];
       where.roomId = { in: roomIds };
@@ -44,99 +41,67 @@ export class OverviewController {
       }
     }
 
-    // Helper to get current shift time range (local server time)
-    const now = new Date();
-    const hour = now.getHours();
-    const minute = now.getMinutes();
-    const currentMinutes = hour * 60 + minute;
+    // Determine time window: use provided date range or fall back to current shift
+    const timings = await getShiftTimingsFromDB();
+    const timeToMinutes = (t: string) => {
+      const [h, m] = t.split(":").map(Number);
+      return h * 60 + m;
+    };
 
-    const morningStart = 8 * 60 + 30; // 08:30
-    const eveningStart = 14 * 60 + 30; // 14:30
-    const nightStart = 20 * 60 + 30; // 20:30
+    let timeWindowStart: Date;
+    let timeWindowEnd: Date;
 
-    let shiftStart: Date;
-    let shiftEnd: Date;
-
-    if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
-      // Morning shift today
-      shiftStart = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-        8,
-        30,
-        0,
-        0
-      );
-      shiftEnd = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-        14,
-        30,
-        0,
-        0
-      );
-    } else if (currentMinutes >= eveningStart && currentMinutes < nightStart) {
-      // Evening shift today
-      shiftStart = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-        14,
-        30,
-        0,
-        0
-      );
-      shiftEnd = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-        20,
-        30,
-        0,
-        0
-      );
+    if (startDate && endDate) {
+      timeWindowStart = new Date(startDate);
+      timeWindowEnd = new Date(endDate);
+      timeWindowEnd.setHours(23, 59, 59, 999);
     } else {
-      // Night shift: 20:30 - 08:30 next day
-      if (currentMinutes >= nightStart) {
-        // Same-day night start, next-day end
-        shiftStart = new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          now.getDate(),
-          20,
-          30,
-          0,
-          0
+      const now = new Date();
+      const hour = now.getHours();
+      const minute = now.getMinutes();
+      const currentMinutes = hour * 60 + minute;
+
+      const morningStart = timeToMinutes(timings.morningStart);
+      const eveningStart = timeToMinutes(timings.eveningStart);
+      const nightStart = timeToMinutes(timings.nightStart);
+
+      if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
+        timeWindowStart = new Date(
+          now.getFullYear(), now.getMonth(), now.getDate(),
+          ...timings.morningStart.split(":").map(Number), 0, 0
         );
-        shiftEnd = new Date(
-          now.getFullYear(),
-          now.getDate() + 1,
-          8,
-          30,
-          0,
-          0
+        timeWindowEnd = new Date(
+          now.getFullYear(), now.getMonth(), now.getDate(),
+          ...timings.morningEnd.split(":").map(Number), 0, 0
+        );
+      } else if (currentMinutes >= eveningStart && currentMinutes < nightStart) {
+        timeWindowStart = new Date(
+          now.getFullYear(), now.getMonth(), now.getDate(),
+          ...timings.eveningStart.split(":").map(Number), 0, 0
+        );
+        timeWindowEnd = new Date(
+          now.getFullYear(), now.getMonth(), now.getDate(),
+          ...timings.eveningEnd.split(":").map(Number), 0, 0
+        );
+      } else if (currentMinutes >= nightStart) {
+        timeWindowStart = new Date(
+          now.getFullYear(), now.getMonth(), now.getDate(),
+          ...timings.nightStart.split(":").map(Number), 0, 0
+        );
+        const nextDay = new Date(now);
+        nextDay.setDate(nextDay.getDate() + 1);
+        timeWindowEnd = new Date(
+          nextDay.getFullYear(), nextDay.getMonth(), nextDay.getDate(),
+          ...timings.nightEnd.split(":").map(Number), 0, 0
         );
       } else {
-        // After midnight but before 08:30 → previous day's night shift
-        shiftStart = new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          now.getDate() - 1,
-          20,
-          30,
-          0,
-          0
+        timeWindowStart = new Date(
+          now.getFullYear(), now.getMonth(), now.getDate() - 1,
+          ...timings.nightStart.split(":").map(Number), 0, 0
         );
-        shiftEnd = new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          now.getDate(),
-          8,
-          30,
-          0,
-          0
+        timeWindowEnd = new Date(
+          now.getFullYear(), now.getMonth(), now.getDate(),
+          ...timings.nightEnd.split(":").map(Number), 0, 0
         );
       }
     }
@@ -147,7 +112,7 @@ export class OverviewController {
         ...where,
         status: "RESOLVED",
         responseTimeSeconds: { gte: 0, lt: 300 },
-        timestamp: { gte: shiftStart, lt: shiftEnd },
+        timestamp: { gte: timeWindowStart, lt: timeWindowEnd },
       },
     });
 
@@ -178,8 +143,8 @@ export class OverviewController {
           status: "RESOLVED",
           responseTimeSeconds: rangeFilter, // This automatically excludes null
           timestamp: {
-            gte: shiftStart,
-            lt: shiftEnd,
+            gte: timeWindowStart,
+            lt: timeWindowEnd,
           },
         };
 
@@ -221,8 +186,8 @@ export class OverviewController {
         where: {
           ...where,
           timestamp: {
-            gte: shiftStart,
-            lt: shiftEnd,
+            gte: timeWindowStart,
+            lt: timeWindowEnd,
           },
         },
         include: {
@@ -273,8 +238,8 @@ export class OverviewController {
       ...where,
       status: { in: ["PENDING", "IN_PROGRESS"] },
       timestamp: {
-        gte: shiftStart,
-        lt: shiftEnd,
+        gte: timeWindowStart,
+        lt: timeWindowEnd,
       },
     };
 
@@ -288,8 +253,8 @@ export class OverviewController {
       ...where,
       eventType: "CALL", // Only count CALL events, not RESET events
       timestamp: {
-        gte: shiftStart,
-        lt: shiftEnd,
+        gte: timeWindowStart,
+        lt: timeWindowEnd,
       },
     };
 
@@ -311,10 +276,10 @@ export class OverviewController {
         ...where,
         eventType: "CALL",
         status: "RESOLVED",
-        responseTimeSeconds: { not: null, lte: 600 },
+        responseTimeSeconds: { not: null, lte: outlierThreshold },
         timestamp: {
-          gte: shiftStart,
-          lt: shiftEnd,
+          gte: timeWindowStart,
+          lt: timeWindowEnd,
         },
       },
       _avg: {
@@ -328,7 +293,7 @@ export class OverviewController {
     return {
       stats: {
         activeCalls: activeCallsCountForStats, // Always use the separate active calls count
-        totalCallsToday: totalCalls,
+        totalCalls: totalCalls,
         onTimeCallsCount: onTimeCallsCount,
         avgResponseTime:
           avgResponseTimeSeconds > 0

@@ -19,7 +19,6 @@ export class AuthController {
     const user = await prisma.user.findUnique({
       where: { email },
       include: {
-        roleRef: true,
         stationAssignments: {
           where: { isActive: true },
           include: {
@@ -50,7 +49,6 @@ export class AuthController {
       id: user.id,
       email: user.email,
       role: user.role,
-      roleId: user.roleId,
       name: user.name,
     });
 
@@ -126,8 +124,6 @@ export class AuthController {
         email: user.email,
         name: user.name,
         role: user.role,
-        roleId: user.roleId,
-        roleRef: user.roleRef,
         stationAssignments: user.stationAssignments,
       },
     };
@@ -182,6 +178,65 @@ export class AuthController {
   static async verify(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as any).user;
     return { user };
+  }
+
+  /**
+   * Check pending remarks for SNI user - calls with responseTimeSeconds > 300 and no remarks
+   */
+  static async checkPendingRemarks(request: FastifyRequest, reply: FastifyReply) {
+    const user = (request as any).user;
+
+    if (!user) {
+      return reply.code(401).send({ error: "Unauthorized" });
+    }
+
+    if (user.role !== "SNI") {
+      return { pendingCount: 0, pendingCalls: [] };
+    }
+
+    const fiveMinutesAgo = 300; // 5 minutes in seconds
+
+    const pendingCalls = await prisma.callEvent.findMany({
+      where: {
+        loggedByUserId: user.id,
+        status: { in: ["PENDING", "IN_PROGRESS", "RESOLVED"] },
+        responseTimeSeconds: { gte: fiveMinutesAgo },
+        remarks: null,
+      },
+      include: {
+        room: {
+          select: {
+            roomNumber: true,
+            displayName: true,
+          },
+        },
+        port: {
+          select: {
+            portId: true,
+            displayName: true,
+          },
+        },
+        station: {
+          select: {
+            name: true,
+          },
+        },
+      },
+      orderBy: { timestamp: "desc" },
+    });
+
+    return {
+      pendingCount: pendingCalls.length,
+      pendingCalls: pendingCalls.map((c) => ({
+        id: c.id,
+        portId: c.portId,
+        roomNumber: c.room?.roomNumber || null,
+        stationName: c.station?.name || null,
+        status: c.status,
+        responseTimeSeconds: c.responseTimeSeconds,
+        timestamp: c.timestamp,
+      })),
+    };
   }
 
   /**
