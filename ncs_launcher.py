@@ -1103,10 +1103,12 @@ def show_menu():
     print("11. Run Database Migrations & Seed")
     print("12. Open Dashboard")
     print("13. Launch Device Simulator (Test Mode)")
-    print("14. Exit")
+    print("14. Run Migrations + Update All (No Seed)")
+    print("15. Launch Device Simulator (Dummy Run)")
+    print("16. Exit")
     print("\n" + "="*60)
     
-    choice = input("Enter choice (1-14): ").strip()
+    choice = input("Enter choice (1-16): ").strip()
     return choice
 
 def main():
@@ -1270,6 +1272,48 @@ def main():
                     print(f"❌ Device simulator not found at {device_simulator_path}")
             
             elif choice == "14":
+                print("\n🔄 Applying Pending Migrations + Updating All Services (No Seed)...")
+                service_mgr = NCSServiceManager(install_path)
+                
+                # Stop services first
+                service_mgr.stop_all_services()
+                time.sleep(2)
+                
+                # Install/update dependencies
+                service_mgr.install_backend_dependencies()
+                service_mgr.install_ingestion_dependencies()
+                
+                # Run prisma generate + migrate deploy (no seed)
+                service_mgr.run_prisma_migrations()
+                
+                # Install/update services (skip seed)
+                service_mgr.skip_migration = True
+                service_mgr.install_all_services()
+                
+                # Start all services
+                service_mgr.start_all_services()
+                print("✅ Migrations applied, services updated and started (seed not run)")
+            
+            elif choice == "15":
+                print("\n🤖 Launching Device Simulator (Dummy Run — publish status once)...")
+                base_path = Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else install_path
+                device_simulator_path = base_path / "device_simulator.py"
+                if device_simulator_path.exists():
+                    try:
+                        python_exe = service_mgr.python_exe or "python"
+                        subprocess.Popen(
+                            [str(python_exe), str(device_simulator_path), "--status"],
+                            cwd=str(install_path),
+                            creationflags=subprocess.CREATE_NEW_CONSOLE if sys.platform == 'win32' else 0
+                        )
+                        print("✅ Device simulator started in new window (dummy mode)")
+                        print("   Publishing one-time status for all devices, then exiting")
+                    except Exception as e:
+                        print(f"❌ Failed to start device simulator: {e}")
+                else:
+                    print(f"❌ Device simulator not found at {device_simulator_path}")
+            
+            elif choice == "16":
                 print("\n👋 Goodbye!")
                 break
             
