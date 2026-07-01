@@ -3,6 +3,7 @@ import { UserRole } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { prisma } from "../server";
 import { getUserAccessibleStations } from "../utils/rbac";
+import { getCurrentShiftAsync, getShiftBoundaries } from "../utils/shift";
 
 export class AuthController {
   /**
@@ -198,14 +199,24 @@ export class AuthController {
       return { pendingCount: 0, pendingCalls: [] };
     }
 
-    const fiveMinutesAgo = 300; // 5 minutes in seconds
+    const responseThreshold = await (async () => {
+      try {
+        const config = await prisma.systemConfig.findUnique({ where: { key: "RESPONSE_TIME_THRESHOLD" } });
+        return parseInt(config?.value || "300", 10);
+      } catch { return 300; }
+    })();
+    const currentShift = await getCurrentShiftAsync();
+    const now = new Date();
+    const boundaries = await getShiftBoundaries(now, currentShift);
+    const stationIds = await getUserAccessibleStations(user.id, user.role);
 
     const pendingCalls = await prisma.callEvent.findMany({
       where: {
-        loggedByUserId: user.id,
-        status: { in: ["PENDING", "IN_PROGRESS", "RESOLVED"] },
-        responseTimeSeconds: { gte: fiveMinutesAgo },
+        status: "RESOLVED",
+        resetAt: { gte: boundaries.start, lte: boundaries.end },
+        responseTimeSeconds: { gte: responseThreshold },
         remarks: null,
+        ...(stationIds.length > 0 ? { room: { stationId: { in: stationIds } } } : {}),
       },
       include: {
         room: {
@@ -218,6 +229,11 @@ export class AuthController {
           select: {
             portId: true,
             displayName: true,
+          },
+        },
+        device: {
+          select: {
+            deviceId: true,
           },
         },
         station: {
@@ -234,6 +250,9 @@ export class AuthController {
       pendingCalls: pendingCalls.map((c) => ({
         id: c.id,
         portId: c.portId,
+        portDisplayName: c.port?.displayName || null,
+        portDeviceId: c.port?.portId || null,
+        deviceId: c.device?.deviceId || null,
         roomNumber: c.room?.roomNumber || null,
         stationName: c.station?.name || null,
         status: c.status,

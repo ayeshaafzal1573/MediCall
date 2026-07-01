@@ -192,13 +192,30 @@ const CallsFrequencyDashboard: React.FC = () => {
     }));
   }, [data]);
 
+  const [globalSearch, setGlobalSearch] = React.useState("");
+
   const {
     sortedData: sortedTrends,
     handleSort,
     getSortIcon,
-    filters: freqFilters,
-    setFilter: setFreqFilter,
   } = useTableSort<SortableTrend>(sortableTrends, undefined, "calls_frequency");
+
+  const filteredTrends = React.useMemo(() => {
+    if (!globalSearch.trim()) return sortedTrends;
+    const query = globalSearch.toLowerCase().trim();
+    return sortedTrends.filter((t) => {
+      const dateStr = new Date(t.date).toLocaleDateString("en-US", {
+        weekday: "short", month: "short", day: "numeric",
+      }).toLowerCase();
+      return (
+        dateStr.includes(query) ||
+        String(t.morning).includes(query) ||
+        String(t.evening).includes(query) ||
+        String(t.night).includes(query) ||
+        String(t.total).includes(query)
+      );
+    });
+  }, [sortedTrends, globalSearch]);
 
   return (
     <div className="space-y-6 px-6 py-6">
@@ -524,9 +541,23 @@ const CallsFrequencyDashboard: React.FC = () => {
 
             {/* Tabular Data */}
             <div className="border-t border-gray-200 pt-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                Daily Call Frequency Data
-              </h3>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-gray-900">
+                  Daily Call Frequency Data
+                </h3>
+                <div className="relative w-72">
+                  <input
+                    type="text"
+                    placeholder="Search across all columns..."
+                    value={globalSearch}
+                    onChange={(e) => setGlobalSearch(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:border-blue-400 focus:ring-1 focus:ring-blue-100 outline-none"
+                  />
+                  <svg className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </div>
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead className="bg-gray-50">
@@ -552,28 +583,9 @@ const CallsFrequencyDashboard: React.FC = () => {
                         </th>
                       ))}
                     </tr>
-                    <tr className="bg-gray-50/50">
-                      {[
-                        { key: "date", placeholder: "Filter date..." },
-                        { key: "morning", placeholder: "Filter morning..." },
-                        { key: "evening", placeholder: "Filter evening..." },
-                        { key: "night", placeholder: "Filter night..." },
-                        { key: "total", placeholder: "Filter total..." },
-                      ].map((col) => (
-                        <th key={col.key} className="px-4 py-2">
-                          <input
-                            type="text"
-                            placeholder={col.placeholder}
-                            value={freqFilters[col.key] ?? ""}
-                            onChange={(e) => setFreqFilter(col.key, e.target.value)}
-                            className="w-full px-2 py-1 text-xs border border-gray-200 rounded bg-white focus:border-blue-400 focus:ring-1 focus:ring-blue-100 outline-none"
-                          />
-                        </th>
-                      ))}
-                    </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {sortedTrends.map((trend, index) => (
+                    {filteredTrends.map((trend, index) => (
                       <tr key={index} className="hover:bg-gray-50">
                         <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
                           {new Date(trend.date).toLocaleDateString("en-US", {

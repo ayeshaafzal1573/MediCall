@@ -57,76 +57,20 @@ CFG = {
 #  FAKE DEVICES — Yahan devices add/remove karein
 # ---------------------------------------------
 FAKE_DEVICES = [
-    {
-        "id":  "D-SIM-001",
-        "ip":  "192.168.1.101",
-        "ntp": 1,
-        "m":   1,      # 1 = Active Mode
-        "units": 6,
-    },
-    {
-        "id":  "D-SIM-002",
-        "ip":  "192.168.1.102",
-        "ntp": 1,
-        "m":   1,      # 1 = Active Mode
-        "units": 6,
-    },
-    {
-        "id":  "D-SIM-003",
-        "ip":  "192.168.1.103",
-        "ntp": 1,
-        "m":   1,
-        "units": 6,
-    },
-    {
-        "id":  "D-SIM-004",
-        "ip":  "192.168.1.104",
-        "ntp": 1,
-        "m":   1,
-        "units": 6,
-    },
-    {
-        "id":  "D-SIM-005",
-        "ip":  "192.168.1.105",
-        "ntp": 1,
-        "m":   1,
-        "units": 6,
-    },
-    {
-        "id":  "D-SIM-006",
-        "ip":  "192.168.1.106",
-        "ntp": 1,
-        "m":   1,
-        "units": 6,
-    },
-    {
-        "id":  "D-SIM-007",
-        "ip":  "192.168.1.107",
-        "ntp": 1,
-        "m":   1,
-        "units": 6,
-    },
-    {
-        "id":  "D-SIM-008",
-        "ip":  "192.168.1.108",
-        "ntp": 1,
-        "m":   1,
-        "units": 6,
-    },
-    {
-        "id":  "D-SIM-009",
-        "ip":  "192.168.1.109",
-        "ntp": 1,
-        "m":   1,
-        "units": 6,
-    },
-    {
-        "id":  "D-SIM-010",
-        "ip":  "192.168.1.110",
-        "ntp": 1,
-        "m":   1,
-        "units": 6,
-    },
+    # Ward-1 devices (rooms 201-205)
+    {"id": "D-201", "ip": "192.168.1.101", "ntp": 1, "m": 1, "units": 2},
+    {"id": "D-202", "ip": "192.168.1.102", "ntp": 1, "m": 1, "units": 2},
+    {"id": "D-203", "ip": "192.168.1.103", "ntp": 1, "m": 1, "units": 2},
+    {"id": "D-204", "ip": "192.168.1.104", "ntp": 1, "m": 1, "units": 2},
+    {"id": "D-205", "ip": "192.168.1.105", "ntp": 1, "m": 1, "units": 2},
+    # Ward-2 devices (rooms 252-254)
+    {"id": "D-252", "ip": "192.168.1.106", "ntp": 1, "m": 1, "units": 2},
+    {"id": "D-253", "ip": "192.168.1.107", "ntp": 1, "m": 1, "units": 2},
+    {"id": "D-254", "ip": "192.168.1.108", "ntp": 1, "m": 1, "units": 2},
+    # Ward-3 devices (rooms 301-303)
+    {"id": "D-301", "ip": "192.168.1.109", "ntp": 1, "m": 1, "units": 2},
+    {"id": "D-302", "ip": "192.168.1.110", "ntp": 1, "m": 1, "units": 2},
+    {"id": "D-303", "ip": "192.168.1.111", "ntp": 1, "m": 1, "units": 2},
 ]
 # NOTES:
 # - m=0: Test Mode (for team testing and development)
@@ -222,13 +166,14 @@ def publish_status(device: dict):
     Heartbeat / Status message publish karo.
     Topic:   ah/2/NCS/<DeviceID>/s
     Payload: {ip, rs, ab, at, ntp, m}
+    Backend isi topic ko heartbeat monitor ke liye use karta hai.
     """
     topic = f"{CFG['prefix']}/{device['id']}/s"
     payload = {
         "ip":  device["ip"],
         "rs":  0,          # Relay status (0=off)
-        "ab":  0,          # Active beds count
-        "at":  0,          # Active toilets count
+        "ab":  0,          # Active beds count (simulated)
+        "at":  0,          # Active toilets count (simulated)
         "ntp": device["ntp"],   # NTP synced: 1=yes, 0=no
         "m":   device["m"],     # Mode: 1=Active, 0=Test
     }
@@ -238,6 +183,30 @@ def publish_status(device: dict):
         log(f"STATUS  | {device['id']} | {topic} | {msg}", "STATUS")
     else:
         log(f"STATUS publish fail! Device: {device['id']}", "ERR")
+
+def publish_beat(device: dict):
+    """
+    Explicit BEAT message — backend ke heartbeat monitor ko trigger karta hai.
+    Same topic: ah/2/NCS/<DeviceID>/s
+    Minimal payload sirf backend ko device online batane ke liye.
+    """
+    topic = f"{CFG['prefix']}/{device['id']}/s"
+    payload = {
+        "ip":  device["ip"],
+        "rs":  0,
+        "ab":  0,
+        "at":  0,
+        "ntp": device["ntp"],
+        "m":   device["m"],
+        "beat": True,
+        "ts":  int(time.time()),
+    }
+    msg = json.dumps(payload)
+    result = client.publish(topic, msg, qos=0)
+    if result.rc == mqtt.MQTT_ERR_SUCCESS:
+        log(f"BEAT    | {device['id']} | {topic} | alive (ts={payload['ts']})", "STATUS")
+    else:
+        log(f"BEAT publish fail! Device: {device['id']}", "ERR")
 
 def publish_event(device: dict, unit_num: int, location_type: str = "b", is_active: bool = True):
     """
@@ -375,6 +344,10 @@ def print_menu():
   {C.GREEN}6{C.RESET} -> Auto simulation shuru karo
   {C.GREEN}7{C.RESET} -> Device list dekhein
   {C.GREEN}8{C.RESET} -> Sab units ka RESET bhejo (saari calls clear karo)
+  {C.GREEN}9{C.RESET} -> BEAT bhejo — all devices (heartbeat test)
+  {C.GREEN}10{C.RESET} -> CALL bhejo — ALL devices, ALL units (remarks testing)
+  {C.GREEN}11{C.RESET} -> CALL bhejo — ek device, ALL units
+  {C.GREEN}12{C.RESET} -> Remarks Test Flow: CALL → wait → RESET (all devices)
   {C.RED}0{C.RESET} -> Exit
 """)
 
@@ -470,6 +443,61 @@ def interactive_menu(devices):
                     publish_event(device, unit, "b", is_active=False)
                     time.sleep(0.1)
             log("Sab calls clear ho gayi!", "OK")
+            print()
+
+        elif choice == "9":
+            print()
+            log("BEAT bhej raha hai sab devices ko...", "INFO")
+            for d in devices:
+                publish_beat(d)
+                time.sleep(0.05)
+            log("Sab devices ka BEAT bhej diya!", "OK")
+            print()
+
+        elif choice == "10":
+            print()
+            log("CALL bhej raha hai — ALL devices, ALL units...", "WARN")
+            count = 0
+            for d in devices:
+                for u in range(1, d["units"] + 1):
+                    publish_event(d, u, "b", is_active=True)
+                    count += 1
+                    time.sleep(0.05)
+            log(f"{count} CALL events bhej di gayin! Ab remarks testing ke liye resolve karo.", "OK")
+            print()
+
+        elif choice == "11":
+            print()
+            device = select_device(devices)
+            lt = input("  Location type? (b=Bed, t=Toilet) [default: b]: ").strip() or "b"
+            lt = lt if lt in ["b", "t"] else "b"
+            log(f"{device['id']} ke saare units CALL ho rahe hain...", "WARN")
+            for u in range(1, device["units"] + 1):
+                publish_event(device, u, lt, is_active=True)
+                time.sleep(0.1)
+            log(f"{device['id']} — {device['units']} units CALL ho gaye!", "OK")
+            print()
+
+        elif choice == "12":
+            print()
+            delay = input("  CALL aur RESET ke beech delay (seconds) [default: 300 = 5min]: ").strip()
+            delay = int(delay) if delay.isdigit() else 300
+            log(f"REMARKS TEST FLOW: Sab devices CALL → {delay}s wait → RESET", "WARN")
+            log("CALL bhej raha hai...", "INFO")
+            for d in devices:
+                for u in range(1, d["units"] + 1):
+                    publish_event(d, u, "b", is_active=True)
+                    time.sleep(0.05)
+            log(f"Sab CALL ho gaye! {delay} seconds wait karega phir RESET karega...", "INFO")
+            log(f"NOTE: Response time = {delay}s (>5min = remarks required)", "WARN")
+            time.sleep(delay)
+            log("RESET bhej raha hai...", "INFO")
+            for d in devices:
+                for u in range(1, d["units"] + 1):
+                    publish_event(d, u, "b", is_active=False)
+                    time.sleep(0.05)
+            log("Remarks Test Flow complete! Sab resolved with >5min delay.", "OK")
+            log("Ab SNI login karo → Overview mein Remarks column check karo → logout try karo.", "WARN")
             print()
 
         elif choice == "0":

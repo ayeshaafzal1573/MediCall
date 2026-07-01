@@ -429,35 +429,24 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
   // Sort data based on filter
   const sortedData = useMemo(() => {
     if (activeFilter === "all") {
-      // For "All Responses", use filteredData (from API) to ensure sync with card
-      const activeCallsFromAPI = [...filteredData].filter((call) => {
-        return call.status === "PENDING" || call.status === "IN_PROGRESS";
-      });
-
+      // Show ALL calls (active + resolved) sorted by timestamp
       if (
         activeCallsList.length > 0 &&
-        activeCallsList.length === stats.activeCalls &&
-        activeCallsList.length === activeCallsFromAPI.length
+        activeCallsList.every((c) => c.status === "PENDING" || c.status === "IN_PROGRESS")
       ) {
-        const allActiveInList = activeCallsList.every(
-          (call) => call.status === "PENDING" || call.status === "IN_PROGRESS",
+        const merged = [...activeCallsList];
+        const activeIds = new Set(activeCallsList.map((c) => c.id));
+        filteredData
+          .filter((c) => !activeIds.has(c.id))
+          .forEach((c) => merged.push(c));
+        return merged.sort(
+          (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
         );
-        if (allActiveInList) {
-          // Use real-time data
-          return [...activeCallsList].sort((a, b) => {
-            return (
-              new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-            );
-          });
-        }
       }
 
-      // Default to API data to ensure sync with card
-      return activeCallsFromAPI.sort((a, b) => {
-        return (
-          new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-        );
-      });
+      return [...filteredData].sort(
+        (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
+      );
     } else {
       // For resolved calls filters, use filteredData directly
       return [...filteredData]
@@ -966,7 +955,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                     { key: "timestamp", label: "Time Logged" },
                     { key: "status", label: "Status" },
                     { key: activeFilter === "all" ? "timestamp" : "responseTimeSeconds", label: activeFilter === "all" ? "Wait Time" : "Response Time" },
-                    ...(user?.role === "SNI" ? [{ key: "remarks", label: "Remarks" }] : []),
+                    ...(user?.role === "SNI" || user?.role === "ADMIN" || user?.role === "HON" || user?.role === "HN" ? [{ key: "remarks", label: "Remarks" }] : []),
                   ].map((col) => (
                     <th
                       key={col.key}
@@ -1043,7 +1032,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        {activeFilter === "all" ? (
+                        {call.status === "PENDING" || call.status === "IN_PROGRESS" ? (
                           <div
                             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-3xs border ${
                               getWaitTimeColor(call.timestamp)
@@ -1064,13 +1053,21 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                           </div>
                         )}
                       </td>
-                      {user?.role === "SNI" && (
+                      {(user?.role === "SNI" || user?.role === "ADMIN" || user?.role === "HON" || user?.role === "HN") && (
                         <td className="px-6 py-4 whitespace-nowrap">
                           {call.remarks ? (
-                            <span className="text-sm text-slate-600 max-w-[200px] truncate block" title={call.remarks}>
-                              {call.remarks}
-                            </span>
-                          ) : needsRemark(call) ? (
+                            <div className="relative group">
+                              <span className="text-sm text-slate-600 max-w-[200px] truncate block cursor-default">
+                                {call.remarks}
+                              </span>
+                              <div className="absolute bottom-full left-0 mb-1 hidden group-hover:block z-50">
+                                <div className="bg-gray-900 text-white text-xs rounded-lg px-3 py-2 max-w-xs shadow-lg whitespace-normal break-words">
+                                  {call.remarks}
+                                  <div className="absolute top-full left-3 -mt-px border-4 border-transparent border-t-gray-900" />
+                                </div>
+                              </div>
+                            </div>
+                          ) : user?.role === "SNI" && needsRemark(call) ? (
                             <div className="flex items-center gap-2">
                               <input
                                 type="text"

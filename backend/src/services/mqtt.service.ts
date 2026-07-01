@@ -259,28 +259,50 @@ class MQTTService extends EventEmitter {
       if (topicInfo.type === "status" && topicInfo.deviceId) {
         heartbeatMonitorService.updateHeartbeat(topicInfo.deviceId);
 
-        // Update device IP address and connection status from status payload
-        if (data.ip) {
-          try {
-            const device = await prisma.device.findUnique({
-              where: { deviceId: topicInfo.deviceId },
-            });
-            if (device) {
-              const updateData: any = {
-                lastSeenAt: new Date(),
-                connectionStatus: "ONLINE",
-              };
-              if (data.ip !== device.ipAddress) {
-                updateData.ipAddress = data.ip;
-              }
-              await prisma.device.update({
-                where: { id: device.id },
-                data: updateData,
-              });
+        // Auto-create or update device
+        try {
+          const device = await prisma.device.findUnique({
+            where: { deviceId: topicInfo.deviceId },
+          });
+          if (device) {
+            const updateData: any = {
+              lastSeenAt: new Date(),
+              connectionStatus: "ONLINE",
+            };
+            if (data.ip && data.ip !== device.ipAddress) {
+              updateData.ipAddress = data.ip;
             }
-          } catch (error) {
-            console.error(`[MQTT] Error updating device ${topicInfo.deviceId}:`, error);
+            await prisma.device.update({
+              where: { id: device.id },
+              data: updateData,
+            });
+          } else {
+            // Auto-create device if it doesn't exist
+            const newDevice = await prisma.device.create({
+              data: {
+                deviceId: topicInfo.deviceId,
+                ipAddress: data.ip || "0.0.0.0",
+                connectionStatus: "ONLINE",
+                lastSeenAt: new Date(),
+                lastConnectedAt: new Date(),
+                status: "ACTIVE",
+                totalPorts: 6,
+                testMode: data.m === 0,
+              },
+            });
+            // Create 6 default ports for the new device
+            const portData = Array.from({ length: 6 }, (_, i) => ({
+              deviceId: newDevice.id,
+              portNumber: i + 1,
+              portId: `${topicInfo.deviceId}-P${i + 1}`,
+              portType: "BED" as const,
+              isActive: true,
+            }));
+            await prisma.devicePort.createMany({ data: portData });
+            console.log(`[MQTT] Auto-created device ${topicInfo.deviceId} with 6 ports`);
           }
+        } catch (error) {
+          console.error(`[MQTT] Error processing device ${topicInfo.deviceId}:`, error);
         }
 
         console.log(`[MQTT] Updated heartbeat for device: ${topicInfo.deviceId} IP: ${data.ip || 'unknown'}`);
@@ -310,7 +332,7 @@ class MQTTService extends EventEmitter {
   }
 
   private async saveCallEvent(deviceIdStr: string, unitNum: number, data: any, topic: string) {
-    const device = await prisma.device.findFirst({
+    let device = await prisma.device.findFirst({
       where: { deviceId: deviceIdStr },
       include: {
         room: true,
@@ -321,12 +343,43 @@ class MQTTService extends EventEmitter {
     });
 
     if (!device) {
-      console.warn(`[MQTT] Device ${deviceIdStr} not found - cannot save event`);
-      return;
+      // Auto-create device + ports if not found
+      const newDevice = await prisma.device.create({
+        data: {
+          deviceId: deviceIdStr,
+          ipAddress: data.ip || "0.0.0.0",
+          connectionStatus: "ONLINE",
+          lastSeenAt: new Date(),
+          lastConnectedAt: new Date(),
+          status: "ACTIVE",
+          totalPorts: 6,
+          testMode: data.m === 0,
+        },
+      });
+      const portData = Array.from({ length: 6 }, (_, i) => ({
+        deviceId: newDevice.id,
+        portNumber: i + 1,
+        portId: `${deviceIdStr}-P${i + 1}`,
+        portType: "BED" as const,
+        isActive: true,
+      }));
+      await prisma.devicePort.createMany({ data: portData });
+      console.log(`[MQTT] Auto-created device ${deviceIdStr} with 6 ports for event`);
+
+      // Re-fetch with ports
+      device = await prisma.device.findFirst({
+        where: { deviceId: deviceIdStr },
+        include: {
+          room: true,
+          ports: { where: { portNumber: unitNum } },
+        },
+      });
     }
 
+    if (!device) return;
+
     if (!device.room) {
-      console.warn(`[MQTT] Device ${deviceIdStr} has no room assigned - cannot save event`);
+      console.warn(`[MQTT] Device ${deviceIdStr} has no room assigned - cannot save event (assign room via admin panel)`);
       return;
     }
 

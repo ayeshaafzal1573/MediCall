@@ -147,16 +147,10 @@ const StaffManagementDashboard: React.FC = () => {
   const handleUpdateUser = async (): Promise<void> => {
     if (!selectedUser) return;
     try {
-      // Ensure role is a valid legacy enum value, otherwise fallback to SNI
-      const validLegacyRoles = ["ADMIN", "HON", "HN", "SNI"];
-      const legacyRole = validLegacyRoles.includes(formData.role)
-        ? formData.role
-        : "SNI";
-
       const updateData: any = {
         name: formData.name,
         email: formData.email,
-        role: legacyRole,
+        role: formData.role,
         roleId: formData.roleId || undefined,
         stationIds: formData.stationIds,
         shift: formData.shift,
@@ -197,12 +191,23 @@ const StaffManagementDashboard: React.FC = () => {
 
   const openEditModal = (userToEdit: User): void => {
     setSelectedUser(userToEdit);
+
+    // If no roleId set (legacy user), try to match by role code
+    let roleId = userToEdit.roleId || "";
+    let role = userToEdit.role;
+    if (!roleId && role) {
+      const matchedRole = roles.find((r) => r.code === role);
+      if (matchedRole) {
+        roleId = matchedRole.id;
+      }
+    }
+
     setFormData({
       email: userToEdit.email,
       password: "",
       name: userToEdit.name,
-      role: userToEdit.role,
-      roleId: userToEdit.roleId || "",
+      role: role,
+      roleId: roleId,
       stationIds: userToEdit.stationAssignments?.map((a) => a.stationId) || [],
       shift: (userToEdit as any).shift || "",
     });
@@ -752,28 +757,47 @@ const StaffManagementDashboard: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Assigned Wards
                 </label>
-                <select
-                  multiple
-                  value={formData.stationIds}
-                  onChange={(e) => {
-                    const selected = Array.from(
-                      e.target.selectedOptions,
-                      (option) => option.value,
-                    );
-                    setFormData({ ...formData, stationIds: selected });
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] min-h-[120px]"
-                >
-                  {stations.map((station) => (
-                    <option key={station.id} value={station.id}>
-                      {station.name} - Floor{" "}
-                      {station.floor?.floorNumber || "N/A"}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-gray-500 mt-1">
-                  Hold Ctrl/Cmd to select multiple wards
-                </p>
+                <div className="border border-gray-300 rounded-lg p-2 max-h-[180px] overflow-y-auto space-y-1">
+                  {stations.length === 0 ? (
+                    <p className="text-sm text-gray-400 text-center py-2">No wards available</p>
+                  ) : (
+                    stations.map((station) => {
+                      const isSelected = formData.stationIds.includes(station.id);
+                      return (
+                        <label
+                          key={station.id}
+                          className={`flex items-center gap-2 px-3 py-2 rounded-md cursor-pointer transition-colors ${
+                            isSelected
+                              ? "bg-blue-50 border border-blue-200"
+                              : "hover:bg-gray-50 border border-transparent"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => {
+                              setFormData({
+                                ...formData,
+                                stationIds: isSelected
+                                  ? formData.stationIds.filter((id) => id !== station.id)
+                                  : [...formData.stationIds, station.id],
+                              });
+                            }}
+                            className="w-4 h-4 text-[#0D5A96] border-gray-300 rounded focus:ring-[#0D5A96]"
+                          />
+                          <span className="text-sm text-gray-700">
+                            {station.name} - Floor {station.floor?.floorNumber || "N/A"}
+                          </span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+                {formData.stationIds.length > 0 && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    {formData.stationIds.length} ward(s) selected
+                  </p>
+                )}
               </div>
               <div className="flex justify-end gap-3 pt-4">
                 <button
@@ -924,28 +948,47 @@ const StaffManagementDashboard: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Assigned Wards
                 </label>
-                <select
-                  multiple
-                  value={formData.stationIds}
-                  onChange={(e) => {
-                    const selected = Array.from(
-                      e.target.selectedOptions,
-                      (option) => option.value,
-                    );
-                    setFormData({ ...formData, stationIds: selected });
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] min-h-[120px]"
-                >
-                  {stations.map((station) => (
-                    <option key={station.id} value={station.id}>
-                      {station.name} - Floor{" "}
-                      {station.floor?.floorNumber || "N/A"}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-gray-500 mt-1">
-                  Hold Ctrl/Cmd to select multiple wards
-                </p>
+                <div className="border border-gray-300 rounded-lg p-2 max-h-[180px] overflow-y-auto space-y-1">
+                  {stations.length === 0 ? (
+                    <p className="text-sm text-gray-400 text-center py-2">No wards available</p>
+                  ) : (
+                    stations.map((station) => {
+                      const isSelected = formData.stationIds.includes(station.id);
+                      return (
+                        <label
+                          key={station.id}
+                          className={`flex items-center gap-2 px-3 py-2 rounded-md cursor-pointer transition-colors ${
+                            isSelected
+                              ? "bg-blue-50 border border-blue-200"
+                              : "hover:bg-gray-50 border border-transparent"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => {
+                              setFormData({
+                                ...formData,
+                                stationIds: isSelected
+                                  ? formData.stationIds.filter((id) => id !== station.id)
+                                  : [...formData.stationIds, station.id],
+                              });
+                            }}
+                            className="w-4 h-4 text-[#0D5A96] border-gray-300 rounded focus:ring-[#0D5A96]"
+                          />
+                          <span className="text-sm text-gray-700">
+                            {station.name} - Floor {station.floor?.floorNumber || "N/A"}
+                          </span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+                {formData.stationIds.length > 0 && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    {formData.stationIds.length} ward(s) selected
+                  </p>
+                )}
               </div>
               <div className="flex justify-end gap-3 pt-4">
                 <button

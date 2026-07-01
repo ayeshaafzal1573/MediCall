@@ -10,8 +10,8 @@ interface DeviceHeartbeat {
 class HeartbeatMonitorService extends EventEmitter {
   private deviceHeartbeats: Map<string, DeviceHeartbeat> = new Map();
   private checkInterval: NodeJS.Timeout | null = null;
-  private readonly HEARTBEAT_TIMEOUT_MS = 10000; // 10 seconds
-  private readonly CHECK_INTERVAL_MS = 2000; // Check every 2 seconds
+  private readonly HEARTBEAT_TIMEOUT_MS = 30000; // 30 seconds (was 10s - increased for dev testing)
+  private readonly CHECK_INTERVAL_MS = 5000; // Check every 5 seconds
 
   async initialize() {
     this.startMonitoring();
@@ -97,7 +97,7 @@ class HeartbeatMonitorService extends EventEmitter {
         });
 
         console.log(
-          `⚠️  Device ${deviceId} marked as OFFLINE (no heartbeat for 10s)`
+          `⚠️  Device ${deviceId} marked as OFFLINE (no heartbeat for 30s)`
         );
       }
     } catch (error) {

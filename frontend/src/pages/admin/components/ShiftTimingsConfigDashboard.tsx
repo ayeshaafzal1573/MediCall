@@ -51,11 +51,16 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
   const [thresholdValue, setThresholdValue] = useState("600");
   const [thresholdSaving, setThresholdSaving] = useState(false);
 
+  // Response Time Threshold state
+  const [responseThresholdValue, setResponseThresholdValue] = useState("300");
+  const [responseThresholdSaving, setResponseThresholdSaving] = useState(false);
+
   useEffect(() => {
     fetchShiftTimings();
     fetchLEDConfigs();
     fetchNotifConfig();
     fetchThreshold();
+    fetchResponseThreshold();
   }, []);
 
   const fetchShiftTimings = async () => {
@@ -117,6 +122,31 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
       );
     } finally {
       setThresholdSaving(false);
+    }
+  };
+
+  const fetchResponseThreshold = async () => {
+    try {
+      const config = await apiService.getResponseTimeThreshold();
+      setResponseThresholdValue(config.value);
+    } catch (error) {
+      console.error("Error fetching response time threshold:", error);
+    }
+  };
+
+  const handleUpdateResponseThreshold = async () => {
+    try {
+      setResponseThresholdSaving(true);
+      await apiService.updateResponseTimeThreshold(responseThresholdValue);
+      showToastNotification("Response time threshold updated successfully", "success");
+    } catch (error: any) {
+      console.error("Error updating response time threshold:", error);
+      showToastNotification(
+        error.message || "Failed to update response time threshold",
+        "error",
+      );
+    } finally {
+      setResponseThresholdSaving(false);
     }
   };
 
@@ -859,6 +889,48 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
           />
           <p className="text-xs text-gray-500 mt-1">
             Current value: {thresholdValue} seconds ({Math.floor(parseInt(thresholdValue, 10) / 60)} min {parseInt(thresholdValue, 10) % 60} sec)
+          </p>
+        </div>
+      </div>
+
+      {/* Response Time Threshold Section */}
+      <div className="ncs-panel p-6">
+        <div className="flex justify-between items-center mb-6">
+          <div>
+            <h3 className="text-xl font-bold text-slate-900 mb-2 flex items-center gap-2">
+              <Clock className="w-6 h-6 text-blue-600" />
+              SNI Remarks Threshold
+            </h3>
+            <p className="text-sm text-slate-500">
+              Calls exceeding this threshold (in seconds) require SNI to add a remark before logout. Default: 300 (5 min)
+            </p>
+          </div>
+          {user?.role === "ADMIN" && (
+            <button
+              onClick={handleUpdateResponseThreshold}
+              disabled={responseThresholdSaving}
+              className="ncs-btn ncs-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Save className="w-4 h-4" />
+              {responseThresholdSaving ? "Saving..." : "Save"}
+            </button>
+          )}
+        </div>
+
+        <div className="max-w-xs">
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Threshold (seconds)
+          </label>
+          <input
+            type="number"
+            min="0"
+            value={responseThresholdValue}
+            onChange={(e) => setResponseThresholdValue(e.target.value)}
+            disabled={user?.role !== "ADMIN"}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+          />
+          <p className="text-xs text-gray-500 mt-1">
+            Current value: {responseThresholdValue} seconds ({Math.floor(parseInt(responseThresholdValue, 10) / 60)} min {parseInt(responseThresholdValue, 10) % 60} sec)
           </p>
         </div>
       </div>

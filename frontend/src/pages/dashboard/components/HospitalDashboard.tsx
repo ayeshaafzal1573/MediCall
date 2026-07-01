@@ -102,13 +102,22 @@ const HospitalDashboard: React.FC = () => {
   const [pendingRemarksCalls, setPendingRemarksCalls] = useState<Array<{
     id: string;
     portId: string;
+    portDisplayName: string | null;
+    portDeviceId: string | null;
+    deviceId: string | null;
     roomNumber: string | null;
     stationName: string | null;
     status: string;
     responseTimeSeconds: number | null;
     timestamp: string;
   }>>([]);
+  const [remarkInputs, setRemarkInputs] = useState<Record<string, string>>({});
+  const [commonRemark, setCommonRemark] = useState("");
+  const [savingRemarks, setSavingRemarks] = useState<Record<string, boolean>>({});
+  const [savingAll, setSavingAll] = useState(false);
+  const [savingCommon, setSavingCommon] = useState(false);
   const [checkingPending, setCheckingPending] = useState(false);
+  const totalPendingRemarks = useRef(0);
   const { user, logout } = useAuth();
   const sidebarRef = useRef<HTMLDivElement>(null);
 
@@ -212,6 +221,13 @@ const HospitalDashboard: React.FC = () => {
     };
   }, []);
 
+  // Auto-dismiss modal when all remarks are saved
+  useEffect(() => {
+    if (showPendingRemarksModal && pendingRemarksCalls.length === 0) {
+      setShowPendingRemarksModal(false);
+    }
+  }, [pendingRemarksCalls.length, showPendingRemarksModal]);
+
   const handleLogout = async (): Promise<void> => {
     if (user?.role === "SNI") {
       setCheckingPending(true);
@@ -219,6 +235,10 @@ const HospitalDashboard: React.FC = () => {
         const result = await apiService.checkPendingRemarks();
         if (result.pendingCount > 0) {
           setPendingRemarksCalls(result.pendingCalls);
+          totalPendingRemarks.current = result.pendingCalls.length;
+          setRemarkInputs({});
+          setCommonRemark("");
+          setSavingRemarks({});
           setShowPendingRemarksModal(true);
           setCheckingPending(false);
           return;
@@ -229,6 +249,24 @@ const HospitalDashboard: React.FC = () => {
       setCheckingPending(false);
     }
     logout();
+  };
+
+  const handleSaveAllRemarks = async () => {
+    const entries = Object.entries(remarkInputs).filter(
+      ([, val]) => val.trim(),
+    );
+    if (entries.length === 0) return;
+    setSavingAll(true);
+    for (const [callId, remark] of entries) {
+      try {
+        await apiService.updateRemarks(callId, remark.trim());
+        setPendingRemarksCalls((prev) => prev.filter((c) => c.id !== callId));
+      } catch (err) {
+        console.error("Failed to save remark for", callId, err);
+      }
+    }
+    setRemarkInputs({});
+    setSavingAll(false);
   };
 
   // Regular navigation items
@@ -547,11 +585,11 @@ const HospitalDashboard: React.FC = () => {
 
       {/* Pending Remarks Modal */}
       {showPendingRemarksModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden">
-            <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 overflow-hidden">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-rose-50 to-white">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-full bg-rose-100 text-rose-600">
+                <div className="p-2.5 rounded-full bg-rose-100 text-rose-600 shadow-sm">
                   <AlertTriangle className="w-5 h-5" />
                 </div>
                 <div>
@@ -563,53 +601,183 @@ const HospitalDashboard: React.FC = () => {
               </div>
               <button
                 onClick={() => setShowPendingRemarksModal(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-6 max-h-72 overflow-y-auto">
-              <p className="text-sm text-slate-600 mb-4">
-                The following calls have response times exceeding 5 minutes and require a remark explanation before you can log out:
+
+            {/* Progress bar */}
+            <div className="px-5 pt-4">
+              <div className="flex items-center justify-between text-xs text-slate-500 mb-1.5">
+                <span>Progress</span>
+                <span>{pendingRemarksCalls.length} remaining</span>
+              </div>
+              <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-rose-400 to-emerald-400 rounded-full transition-all duration-500"
+                  style={{ width: `${totalPendingRemarks.current > 0 ? ((totalPendingRemarks.current - pendingRemarksCalls.length) / totalPendingRemarks.current) * 100 : 0}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="p-5 max-h-[32rem] overflow-y-auto space-y-3">
+              <p className="text-sm text-slate-600 mb-1">
+                Calls with response time &gt; 5 minutes — add a remark explaining the delay for each:
               </p>
-              <ul className="space-y-3">
-                {pendingRemarksCalls.map((call) => (
-                  <li key={call.id} className="flex items-center justify-between p-3 bg-rose-50 rounded-lg border border-rose-100">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-800">
-                        {call.portId}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        {call.roomNumber && `Room ${call.roomNumber}`}{call.stationName && ` • ${call.stationName}`}
-                      </p>
+
+              {/* Common remark for all calls */}
+              <div className="p-3 bg-blue-50 rounded-xl border border-blue-200">
+                <label className="text-xs font-semibold text-blue-700 mb-1.5 block">
+                  Common Remark (apply to all)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Type a single remark for all calls..."
+                    value={commonRemark}
+                    onChange={(e) => setCommonRemark(e.target.value)}
+                    className="flex-1 px-3 py-2 text-sm border border-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  />
+                  <button
+                    onClick={async () => {
+                      const text = commonRemark.trim();
+                      if (!text || pendingRemarksCalls.length === 0) return;
+                      setSavingCommon(true);
+                      for (const call of pendingRemarksCalls) {
+                        try {
+                          await apiService.updateRemarks(call.id, text);
+                        } catch (err) {
+                          console.error("Failed to save remark for", call.id, err);
+                        }
+                      }
+                      setPendingRemarksCalls([]);
+                      setCommonRemark("");
+                      setSavingCommon(false);
+                    }}
+                    disabled={!commonRemark.trim() || savingCommon || pendingRemarksCalls.length === 0}
+                    className="px-3 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap transition-colors"
+                  >
+                    {savingCommon ? "Applying..." : `Apply to All (${pendingRemarksCalls.length})`}
+                  </button>
+                </div>
+              </div>
+
+              {pendingRemarksCalls.map((call) => (
+                <div key={call.id} className="p-4 bg-white rounded-xl border border-rose-200 shadow-sm hover:shadow-md transition-shadow">
+                  <div className="flex items-start justify-between gap-3 mb-3">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <div className="mt-0.5 p-1.5 rounded-lg bg-rose-50 text-rose-500 shrink-0">
+                        <Bell className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-800 truncate">
+                          {call.portDeviceId || call.deviceId || "N/A"}
+                        </p>
+                        <div className="flex flex-wrap gap-x-2 gap-y-0.5 mt-0.5 text-xs text-slate-500">
+                          {call.roomNumber && (
+                            <span className="inline-flex items-center gap-1">
+                              <DoorOpen className="w-3 h-3" />
+                              Room {call.roomNumber}
+                            </span>
+                          )}
+                          {call.stationName && (
+                            <span className="inline-flex items-center gap-1">
+                              <Building2 className="w-3 h-3" />
+                              {call.stationName}
+                            </span>
+                          )}
+                          {call.timestamp && (
+                            <span className="inline-flex items-center gap-1">
+                              <Clock className="w-3 h-3" />
+                              {new Date(call.timestamp).toLocaleTimeString()}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <span className="text-xs font-bold text-rose-700 bg-rose-100 px-2 py-1 rounded-full whitespace-nowrap">
+                    <span className="shrink-0 text-xs font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-full whitespace-nowrap border border-rose-200">
                       {call.responseTimeSeconds !== null
                         ? `${Math.floor(call.responseTimeSeconds / 60)}m ${call.responseTimeSeconds % 60}s`
                         : "N/A"}
                     </span>
-                  </li>
-                ))}
-              </ul>
+                  </div>
+                  <div className="flex gap-2">
+                    <textarea
+                      rows={2}
+                      placeholder="Type your remark here..."
+                      value={remarkInputs[call.id] || ""}
+                      onChange={(e) =>
+                        setRemarkInputs((prev) => ({ ...prev, [call.id]: e.target.value }))
+                      }
+                      className="flex-1 px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0D5A96]/20 focus:border-[#0D5A96] resize-none placeholder:text-slate-400"
+                    />
+                    <button
+                      onClick={async () => {
+                        const remark = remarkInputs[call.id]?.trim();
+                        if (!remark) return;
+                        setSavingRemarks((prev) => ({ ...prev, [call.id]: true }));
+                        try {
+                          await apiService.updateRemarks(call.id, remark);
+                          setPendingRemarksCalls((prev) => prev.filter((c) => c.id !== call.id));
+                          setRemarkInputs((prev) => {
+                            const next = { ...prev };
+                            delete next[call.id];
+                            return next;
+                          });
+                        } catch (err) {
+                          console.error("Failed to save remark:", err);
+                        } finally {
+                          setSavingRemarks((prev) => ({ ...prev, [call.id]: false }));
+                        }
+                      }}
+                      disabled={!remarkInputs[call.id]?.trim() || savingRemarks[call.id]}
+                      className="self-stretch px-4 py-2 text-sm font-semibold text-white bg-[#0D5A96] rounded-lg hover:bg-[#0A4A7A] active:bg-[#083A6A] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap transition-colors"
+                    >
+                      {savingRemarks[call.id] ? (
+                        <span className="flex items-center gap-1">
+                          <svg className="animate-spin h-3.5 w-3.5" viewBox="0 0 24 24" fill="none">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                          </svg>
+                          Saving
+                        </span>
+                      ) : (
+                        "Save"
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
-            <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex justify-end gap-3">
-              <button
-                onClick={() => setShowPendingRemarksModal(false)}
-                className="px-4 py-2 text-sm font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer"
-              >
-                Go Back
-              </button>
-              <button
-                onClick={() => {
-                  setShowPendingRemarksModal(false);
-                  // Navigate to overview tab where the Remarks column is visible
-                  navigate("/dashboard/overview");
-                  setActiveTab("overview");
-                }}
-                className="px-4 py-2 text-sm font-semibold text-white bg-[#0D5A96] rounded-lg hover:bg-[#0A4A7A] cursor-pointer"
-              >
-                Add Remarks in Overview
-              </button>
+            <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center gap-2">
+              {pendingRemarksCalls.length > 0 && (
+                <button
+                  onClick={handleSaveAllRemarks}
+                  disabled={savingAll || Object.values(remarkInputs).every((v) => !v.trim())}
+                  className="px-4 py-2 text-sm font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                >
+                  {savingAll ? "Saving All..." : `Save All (${Object.values(remarkInputs).filter((v) => v.trim()).length})`}
+                </button>
+              )}
+              <div className="ml-auto flex gap-2">
+                <button
+                  onClick={() => setShowPendingRemarksModal(false)}
+                  className="px-4 py-2 text-sm font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    setShowPendingRemarksModal(false);
+                    navigate("/dashboard/overview");
+                    setActiveTab("overview");
+                  }}
+                  className="px-4 py-2 text-sm font-semibold text-white bg-[#0D5A96] rounded-lg hover:bg-[#0A4A7A] active:bg-[#083A6A] cursor-pointer transition-colors"
+                >
+                  Add in Overview
+                </button>
+              </div>
             </div>
           </div>
         </div>

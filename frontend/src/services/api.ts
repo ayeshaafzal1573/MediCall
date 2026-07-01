@@ -347,6 +347,9 @@ class ApiService {
     pendingCalls: Array<{
       id: string;
       portId: string;
+      portDisplayName: string | null;
+      portDeviceId: string | null;
+      deviceId: string | null;
       roomNumber: string | null;
       stationName: string | null;
       status: string;
@@ -984,6 +987,41 @@ class ApiService {
       category: string;
       description: string;
     }>("/api/threshold/outlier", {
+      method: "PUT",
+      body: JSON.stringify({ value }),
+    });
+  }
+
+  // ============================
+  // RESPONSE TIME THRESHOLD API
+  // ============================
+
+  async getResponseTimeThreshold(): Promise<{
+    key: string;
+    value: string;
+    category: string;
+    description: string;
+  }> {
+    return this.request<{
+      key: string;
+      value: string;
+      category: string;
+      description: string;
+    }>("/api/threshold/response-time");
+  }
+
+  async updateResponseTimeThreshold(value: string): Promise<{
+    key: string;
+    value: string;
+    category: string;
+    description: string;
+  }> {
+    return this.request<{
+      key: string;
+      value: string;
+      category: string;
+      description: string;
+    }>("/api/threshold/response-time", {
       method: "PUT",
       body: JSON.stringify({ value }),
     });

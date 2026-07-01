@@ -46,6 +46,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
   const [dateRangePreset, setDateRangePreset] = useState<
     "24h" | "7d" | "30d" | "custom"
   >("7d");
+  const [globalSearch, setGlobalSearch] = useState("");
   const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
   const [selectedWards, setSelectedWards] = useState<string[]>([]);
   const [selectedShift, setSelectedShift] = useState<
@@ -240,9 +241,17 @@ const CallsResponseTimeDashboard: React.FC = () => {
     sortedData: sortedResponseTrends,
     handleSort: handleResponseSort,
     getSortIcon: getResponseSortIcon,
-    filters: rtFilters,
-    setFilter: setRtFilter,
   } = useTableSort<SortableResponseTrend>(sortableResponseTrends, undefined, "response_time");
+
+  const filteredResponseTrends = useMemo(() => {
+    if (!globalSearch.trim()) return sortedResponseTrends;
+    const q = globalSearch.toLowerCase();
+    return sortedResponseTrends.filter((t) =>
+      [t.date, String(t.morning), String(t.evening), String(t.night), String(t.total)].some((v) =>
+        v.toLowerCase().includes(q),
+      ),
+    );
+  }, [sortedResponseTrends, globalSearch]);
 
   const roomDropdownItems = useMemo(
     () =>
@@ -674,27 +683,22 @@ const CallsResponseTimeDashboard: React.FC = () => {
                       ))}
                     </tr>
                     <tr className="bg-gray-50/50">
-                      {[
-                        { key: "date", placeholder: "Filter date..." },
-                        { key: "morning", placeholder: "Filter morning..." },
-                        { key: "evening", placeholder: "Filter evening..." },
-                        { key: "night", placeholder: "Filter night..." },
-                        { key: "total", placeholder: "Filter avg..." },
-                      ].map((col) => (
-                        <th key={col.key} className="px-4 py-2">
+                      <th colSpan={5} className="px-4 py-2">
+                        <div className="relative">
+                          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
                           <input
                             type="text"
-                            placeholder={col.placeholder}
-                            value={rtFilters[col.key] ?? ""}
-                            onChange={(e) => setRtFilter(col.key, e.target.value)}
-                            className="w-full px-2 py-1 text-xs border border-gray-200 rounded bg-white focus:border-blue-400 focus:ring-1 focus:ring-blue-100 outline-none"
+                            placeholder="Search across all columns..."
+                            value={globalSearch}
+                            onChange={(e) => setGlobalSearch(e.target.value)}
+                            className="w-full pl-9 pr-3 py-1.5 text-xs border border-gray-200 rounded-lg bg-white focus:border-blue-400 focus:ring-1 focus:ring-blue-100 outline-none"
                           />
-                        </th>
-                      ))}
+                        </div>
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {sortedResponseTrends.map((trend, index) => (
+                    {filteredResponseTrends.map((trend, index) => (
                       <tr key={index} className="hover:bg-gray-50">
                         <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
                           {new Date(trend.date).toLocaleDateString("en-US", {

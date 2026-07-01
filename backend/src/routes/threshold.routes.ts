@@ -35,4 +35,37 @@ export default async function thresholdRoutes(fastify: FastifyInstance) {
     },
     ThresholdController.update
   );
+
+  fastify.get(
+    "/threshold/response-time",
+    {
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: "Unauthorized" });
+          }
+        },
+      ],
+    },
+    ThresholdController.getResponseThreshold
+  );
+
+  fastify.put(
+    "/threshold/response-time",
+    {
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: "Unauthorized" });
+          }
+        },
+        requireAdmin,
+      ],
+    },
+    ThresholdController.updateResponseThreshold
+  );
 }
