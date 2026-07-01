@@ -1,17 +1,22 @@
-import { UserRole } from "@prisma/client";
 import { prisma } from "../server";
-
-const ACCESS_LEVELS: Record<UserRole, number> = {
-  ADMIN: 100,
-  HON: 80,
-  HN: 60,
-  SNI: 40,
-};
+import { UserRole } from "@prisma/client";
 
 export async function getUserAccessibleStations(
   userId: string,
   userRole: UserRole,
+  roleId?: string,
 ): Promise<string[]> {
+  if (roleId) {
+    const role = await prisma.role.findUnique({ where: { id: roleId } });
+    if (role && role.canAccessAllStations) {
+      const allStations = await prisma.station.findMany({
+        where: { isActive: true },
+        select: { id: true },
+      });
+      return allStations.map((s) => s.id);
+    }
+  }
+
   if (userRole === "ADMIN" || userRole === "HON") {
     const allStations = await prisma.station.findMany({
       where: { isActive: true },
@@ -20,7 +25,7 @@ export async function getUserAccessibleStations(
     return allStations.map((s) => s.id);
   }
 
-  if (userRole === "HN" || userRole === "SNI") {
+  if (userRole === "HN" || userRole === "SNI" || roleId) {
     const assignments = await prisma.userStationAssignment.findMany({
       where: { userId, isActive: true },
       select: { stationId: true },
@@ -35,10 +40,20 @@ export async function hasStationAccess(
   userId: string,
   userRole: UserRole,
   stationId: string,
+  roleId?: string,
 ): Promise<boolean> {
-  if (userRole === "ADMIN" || userRole === "HON") return true;
+  if (roleId) {
+    const role = await prisma.role.findUnique({ where: { id: roleId } });
+    if (role && role.canAccessAllStations) {
+      return true;
+    }
+  }
 
-  if (userRole === "HN" || userRole === "SNI") {
+  if (userRole === "ADMIN" || userRole === "HON") {
+    return true;
+  }
+
+  if (userRole === "HN" || userRole === "SNI" || roleId) {
     const assignment = await prisma.userStationAssignment.findFirst({
       where: { userId, stationId, isActive: true },
     });
@@ -51,8 +66,31 @@ export async function hasStationAccess(
 export async function canPerformAction(
   userRole: UserRole,
   action: "create_user" | "manage_user" | "manage_station" | "export_excel" | "view_all",
+  roleId?: string,
 ): Promise<boolean> {
-  const accessLevel = ACCESS_LEVELS[userRole] || 0;
+  let accessLevel = 0;
+
+  if (roleId) {
+    const role = await prisma.role.findUnique({ where: { id: roleId } });
+    if (role) accessLevel = role.accessLevel;
+  }
+
+  if (accessLevel === 0) {
+    switch (userRole) {
+      case "ADMIN":
+        accessLevel = 100;
+        break;
+      case "HON":
+        accessLevel = 80;
+        break;
+      case "HN":
+        accessLevel = 60;
+        break;
+      case "SNI":
+        accessLevel = 40;
+        break;
+    }
+  }
 
   switch (action) {
     case "create_user":

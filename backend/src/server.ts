@@ -24,6 +24,7 @@ import mqttRoutes from "./routes/mqtt.routes";
 import stationRoutes from "./routes/station.routes";
 import shiftTimingsRoutes from "./routes/shiftTimings.routes";
 import thresholdRoutes from "./routes/threshold.routes";
+import rolesRoutes from "./routes/roles.routes";
 import notificationRoutes from "./routes/notification.routes";
 
 // Load environment variables
@@ -98,6 +99,7 @@ async function build() {
   await fastify.register(notificationRoutes, { prefix: "/api" });
   await fastify.register(shiftTimingsRoutes, { prefix: "/api" });
   await fastify.register(thresholdRoutes, { prefix: "/api" });
+  await fastify.register(rolesRoutes, { prefix: "/api" });
 
   // Import and register new routes
   const roomRoutes = await import("./routes/room.routes");

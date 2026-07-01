@@ -19,6 +19,7 @@ export class AuthController {
     const user = await prisma.user.findUnique({
       where: { email },
       include: {
+        roleRef: true,
         stationAssignments: {
           where: { isActive: true },
           include: {
@@ -49,6 +50,7 @@ export class AuthController {
       id: user.id,
       email: user.email,
       role: user.role,
+      roleId: user.roleId,
       name: user.name,
     });
 
@@ -124,6 +126,8 @@ export class AuthController {
         email: user.email,
         name: user.name,
         role: user.role,
+        roleId: user.roleId,
+        roleRef: user.roleRef,
         stationAssignments: user.stationAssignments,
       },
     };

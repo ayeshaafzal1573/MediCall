@@ -1,6 +1,6 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import { UserRole } from "@prisma/client";
-import { hasStationAccess } from "../utils/rbac";
+import { canPerformAction, hasStationAccess } from "../utils/rbac";
 
 export function requireRole(...allowedRoles: UserRole[]) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
@@ -24,6 +24,23 @@ export function requireRole(...allowedRoles: UserRole[]) {
   };
 }
 
+export function requireAction(action: Parameters<typeof canPerformAction>[1]) {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    const user = (request as any).user;
+
+    if (!user) {
+      return reply.code(401).send({ error: "Unauthorized" });
+    }
+
+    if (!(await canPerformAction(user.role, action, user.roleId))) {
+      return reply.code(403).send({
+        error: "Forbidden",
+        message: `You don't have permission to ${action}`,
+      });
+    }
+  };
+}
+
 export function requireStationAccess() {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     const user = (request as any).user;
@@ -39,7 +56,7 @@ export function requireStationAccess() {
       return reply.code(400).send({ error: "Station ID is required" });
     }
 
-    const hasAccess = await hasStationAccess(user.id, user.role, stationId);
+    const hasAccess = await hasStationAccess(user.id, user.role, stationId, user.roleId);
 
     if (!hasAccess) {
       return reply.code(403).send({
