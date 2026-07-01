@@ -1,59 +1,64 @@
-# User Guide — Device Simulator (Non-Dev)
-
-## Installation
-1. Download `device_simulator.exe`
-2. Double-click to run — Console window opens automatically
+# User Guide — Nurse Calling System (Non-Dev)
 
 ---
 
-## Menu Options
+## Service Manager Menu (NCS Service Manager)
 
-### 1 — CALL (Single Device Single Unit)
-Manual trigger — select device, unit, then CALL event.
+Jab aap NCS Service Manager chalayenge to ye menu dikhega:
 
-### 2 — RESET (Single Device Single Unit)
-Manual trigger — select device, unit, then RESET event (ends the call).
+### --- INSTALLATION ---
 
-### 3 — STATUS (Single Device)
-Shows real-time status for one device.
+| Option | Kya Hoga | Urdu |
+|--------|----------|------|
+| **1. Install Prerequisites** | Python, Node.js, PostgreSQL, Mosquitto install hoga | Pehli baar setup ke liye |
+| **2. Install NCS Services (Full Installation)** | Full setup — sab kuch install + configure | Poora system ek baar mein |
 
-### 4 — BEAT (Single Device)
-Sends heartbeat for one device (brings it ONLINE).
+### --- UPDATES ---
 
-### 5 — BEAT ALL
-Sends heartbeat for ALL devices at once. Use this first when starting — all devices go ONLINE.
+| Option | Kya Hoga | Urdu |
+|--------|----------|------|
+| **3. Update Frontend & Backend (Skip DB Migrations)** | Sirf Frontend + Backend update, DB nahi badlega | Code update, DB data safe |
+| **4. Update Frontend, Backend & Ingestion (Skip DB Migrations)** | Frontend + Backend + Ingestion update, DB nahi badlega | Sab code update |
+| **5. Update Backend Only (Skip DB Migrations)** | Sirf Backend update | Sirf backend change |
+| **6. Update Frontend Only (Skip DB Migrations)** | Sirf Frontend update | Sirf frontend change |
 
-### 6 — CALL ALL
-Sends CALL event on every port of every device simultaneously. Test the full system in one click.
+### --- SERVICE MANAGEMENT ---
 
-### 7 — SHOW DEVICES
-Displays list of all simulated devices (D-201..D-303) with their Ward and Room info.
+| Option | Kya Hoga | Urdu |
+|--------|----------|------|
+| **7. Start Services** | Backend, Frontend, Ingestion teeno start | Sab ON karo |
+| **8. Stop Services** | Teeno band | Sab OFF karo |
+| **9. Remove Services** | Services hata deta hai | Uninstall karo |
+| **10. Show Service Status** | Kaunsa service chal raha hai dikhata hai | Status check |
 
-### 8 — RESET ALL
-Resets (ends) all active calls on every port of every device. Use after CALL ALL to test resolution flow.
+### --- MAINTENANCE ---
 
-### 9 — REMARKS TEST (Full Flow)
-Automated test:
-1. CALL all devices
-2. Wait 10 seconds
-3. RESET all
-4. Login as SNI and logout — Remarks Required modal should appear
+| Option | Kya Hoga | Urdu |
+|--------|----------|------|
+| **11. Run Database Migrations & Seed** | DB table update + seed data dalta hai | Seed chalao |
+| **12. Open Dashboard** | Browser mein Frontend/Dashboard kholta hai | Dashboard kholo |
+| **13. Launch Device Simulator (Test Mode)** | Simulator test mode mein chalta hai — CALL bhej sakte ho | Test simulator |
+| **14. Run Migrations + Update All (No Seed)** | DB update + code update, seed nahi chalega | Quick update |
+| **15. Launch Device Simulator (Dummy Run)** | **Sirf ek baar status bhejta hai, CALL nahi** — ye check karta hai ke MQTT connection theek hai ya nahi | Dummy test |
+| **16. Exit** | Service Manager band | Bahar niklo |
 
 ---
 
-## What Each Option is For (Non-Dev Explanation)
+## Device Simulator Menu (Options 13/15 se launch)
+
+Jab simulator chalta hai to ye options milte hain:
 
 | Option | English | Urdu |
 |--------|---------|------|
-| 1 CALL | Test one bed call | Ek bed se CALL test |
-| 2 RESET | End one bed call | Ek bed ki CALL khatam |
-| 3 STATUS | Check one device | Ek device ka status |
-| 4 BEAT | Wake up one device | Ek device ko ONLINE karo |
-| 5 BEAT ALL | Wake up ALL devices | Sare devices ko ONLINE karo |
-| 6 CALL ALL | Trigger all bed calls | Sare beds se CALL karo |
-| 7 SHOW DEVICES | Show device list | Sare devices ki list |
-| 8 RESET ALL | End all calls | Sari calls khatam karo |
-| 9 REMARKS TEST | Full test with remarks | Remarks feature ka test |
+| **1 CALL** | CALL on one bed | Ek bed se CALL |
+| **2 RESET** | End one bed call | Ek bed ki CALL khatam |
+| **3 STATUS** | Check one device | Ek device ka status dekho |
+| **4 BEAT** | Wake up one device | Ek device ONLINE karo |
+| **5 BEAT ALL** | Wake up ALL devices | Sare devices ONLINE karo |
+| **6 CALL ALL** | Trigger ALL bed calls | Sare beds se CALL karo |
+| **7 SHOW DEVICES** | List of all devices | Sare devices ki list |
+| **8 RESET ALL** | End ALL calls | Sari calls khatam karo |
+| **9 REMARKS TEST** | Full test: CALL → wait → RESET → check remarks | Remarks ka poora test |
 
 ---
 
@@ -84,17 +89,17 @@ Automated test:
 ## Troubleshooting
 
 ### "No devices showing ONLINE"
-- Run Option 5 (BEAT ALL) first
+- Run BEAT ALL first
 - Check Mosquitto broker is running
-- Check backend is running on port 3000
+- Check backend is running
 
 ### "CALL not showing on LED Dashboard"
 - Device must have Room assigned in Admin Panel
-- Or run seed: `npx prisma db seed` from backend folder
+- Or run seed from Service Manager Option 11
 
 ### "Remarks modal not appearing"
 - Response time must be > 5 min (300 seconds default)
-- Or admin can change threshold in Settings → Shift Timings → SNI Remarks Threshold
+- Admin can change threshold in Settings → Shift Timings → SNI Remarks Threshold
 - Use Option 9 for automatic test
 
 ### "Simulator shows error connecting to broker"
@@ -102,7 +107,10 @@ Automated test:
 - Run as Administrator on Windows
 - Check Windows Firewall for port 1883
 
+### "Option 15 (Dummy Run) kya karta hai?"
+Sirf **ek baar** sab devices ka status publish karta hai, phir exit ho jata hai. CALL nahi bhejta. Ye sirf check karne ke liye hai ke MQTT broker aur backend ke beech connection sahi hai ya nahi.
+
 ---
 
 ## Note
-This simulator is for **testing and development only**. It does NOT connect to real hospital hardware. It mimics what real bedside devices send to the MQTT broker.
+This system is for **testing and development**. It does NOT connect to real hospital hardware. It mimics what real bedside devices send to the MQTT broker.
