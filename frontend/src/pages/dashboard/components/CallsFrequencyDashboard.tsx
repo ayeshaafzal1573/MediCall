@@ -18,6 +18,9 @@ type SortableTrend = {
   evening: number;
   night: number;
   total: number;
+  morningPercent: number;
+  eveningPercent: number;
+  nightPercent: number;
 };
 
 const CallsFrequencyDashboard: React.FC = () => {
@@ -63,7 +66,7 @@ const CallsFrequencyDashboard: React.FC = () => {
   const isAdmin = user?.role === "ADMIN";
 
   // Determine if user can see all filters or only ward filter
-  const canSeeAllFilters = isAdmin || isHouseOfNursing;
+  const canSeeAllFilters = isAdmin || isHouseOfNursing || isHeadNurse;
   const canSeeWardFilter = isAdmin || isHouseOfNursing || isHeadNurse;
 
   // Fetch rooms and stations for filters
@@ -183,13 +186,19 @@ const CallsFrequencyDashboard: React.FC = () => {
   // Create sortable data for tabular display
   const sortableTrends: SortableTrend[] = useMemo(() => {
     if (!data) return [];
-    return data.trends.map((t) => ({
-      date: t.date,
-      morning: t.morning,
-      evening: t.evening,
-      night: t.night,
-      total: t.morning + t.evening + t.night,
-    }));
+    return data.trends.map((t) => {
+      const total = t.morning + t.evening + t.night;
+      return {
+        date: t.date,
+        morning: t.morning,
+        evening: t.evening,
+        night: t.night,
+        total,
+        morningPercent: total > 0 ? Math.round((t.morning / total) * 100) : 0,
+        eveningPercent: total > 0 ? Math.round((t.evening / total) * 100) : 0,
+        nightPercent: total > 0 ? Math.round((t.night / total) * 100) : 0,
+      };
+    });
   }, [data]);
 
   const [globalSearch, setGlobalSearch] = React.useState("");
@@ -212,7 +221,10 @@ const CallsFrequencyDashboard: React.FC = () => {
         String(t.morning).includes(query) ||
         String(t.evening).includes(query) ||
         String(t.night).includes(query) ||
-        String(t.total).includes(query)
+        String(t.total).includes(query) ||
+        String(t.morningPercent).includes(query) ||
+        String(t.eveningPercent).includes(query) ||
+        String(t.nightPercent).includes(query)
       );
     });
   }, [sortedTrends, globalSearch]);
@@ -425,7 +437,7 @@ const CallsFrequencyDashboard: React.FC = () => {
                       })
                     }
                     multiple={true}
-                    disabled={isHeadNurse || isShiftIncharge}
+                    disabled={isShiftIncharge}
                   />
                 </div>
               )}
@@ -568,6 +580,9 @@ const CallsFrequencyDashboard: React.FC = () => {
                         { key: "evening", label: "Evening", align: "text-center" },
                         { key: "night", label: "Night", align: "text-center" },
                         { key: "total", label: "Total", align: "text-center" },
+                        { key: "morningPercent", label: "Morning %", align: "text-center" },
+                        { key: "eveningPercent", label: "Evening %", align: "text-center" },
+                        { key: "nightPercent", label: "Night %", align: "text-center" },
                       ].map((col) => (
                         <th
                           key={col.key}
@@ -606,6 +621,15 @@ const CallsFrequencyDashboard: React.FC = () => {
                         <td className="px-4 py-3 whitespace-nowrap text-sm text-center font-bold text-gray-900">
                           {trend.total}
                         </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-center font-bold text-blue-600">
+                          {trend.morningPercent}%
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-center font-bold text-orange-600">
+                          {trend.eveningPercent}%
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-center font-bold text-purple-600">
+                          {trend.nightPercent}%
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -628,6 +652,42 @@ const CallsFrequencyDashboard: React.FC = () => {
                           (sum, t) => sum + t.morning + t.evening + t.night,
                           0,
                         )}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-center font-bold text-blue-600">
+                        {(() => {
+                          const total = data.trends.reduce(
+                            (sum, t) => sum + t.morning + t.evening + t.night,
+                            0,
+                          );
+                          const morningTotal = data.trends.reduce(
+                            (sum, t) => sum + t.morning, 0,
+                          );
+                          return total > 0 ? Math.round((morningTotal / total) * 100) + "%" : "0%";
+                        })()}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-center font-bold text-orange-600">
+                        {(() => {
+                          const total = data.trends.reduce(
+                            (sum, t) => sum + t.morning + t.evening + t.night,
+                            0,
+                          );
+                          const eveningTotal = data.trends.reduce(
+                            (sum, t) => sum + t.evening, 0,
+                          );
+                          return total > 0 ? Math.round((eveningTotal / total) * 100) + "%" : "0%";
+                        })()}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-center font-bold text-purple-600">
+                        {(() => {
+                          const total = data.trends.reduce(
+                            (sum, t) => sum + t.morning + t.evening + t.night,
+                            0,
+                          );
+                          const nightTotal = data.trends.reduce(
+                            (sum, t) => sum + t.night, 0,
+                          );
+                          return total > 0 ? Math.round((nightTotal / total) * 100) + "%" : "0%";
+                        })()}
                       </td>
                     </tr>
                   </tfoot>

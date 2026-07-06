@@ -68,7 +68,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
   const isHeadNurse = user?.role === "HN";
   const isHouseOfNursing = user?.role === "HON";
   const isAdmin = user?.role === "ADMIN";
-  const canSeeAllFilters = isAdmin || isHouseOfNursing;
+  const canSeeAllFilters = isAdmin || isHouseOfNursing || isHeadNurse;
   const canSeeWardFilter = isAdmin || isHouseOfNursing || isHeadNurse;
   // Sync selected rooms and wards with filters
   useEffect(() => {
@@ -142,11 +142,14 @@ const CallsResponseTimeDashboard: React.FC = () => {
         stationId: [assignedStationId],
       }));
     } else if (user?.role === "HN" && assignedStationId) {
-      // HN: Only their assigned ward, all shifts
-      setSelectedWards([assignedStationId]);
+      // HN: Pre-select their assigned ward(s), but allow changing
+      const allAssignments = user.stationAssignments
+        ?.filter((a: any) => a.isActive)
+        .map((a: any) => a.stationId) || [assignedStationId];
+      setSelectedWards(allAssignments);
       setFilters((prev) => ({
         ...prev,
-        stationId: [assignedStationId],
+        stationId: allAssignments,
       }));
     }
     // HON and ADMIN: No automatic filtering (can see all)
@@ -203,22 +206,13 @@ const CallsResponseTimeDashboard: React.FC = () => {
     }));
   }, [data, selectedShift]);
 
-  // Calculate average response time for the selected shift
-  const avgResponseTime = useMemo(() => {
-    if (!data) return 0;
-
-    // Sum of shift averages for correct tile calculation
-    const { MORNING = 0, EVENING = 0, NIGHT = 0 } = data.responseTimeByShift;
-    return MORNING + EVENING + NIGHT;
-  }, [data, selectedShift]);
-
   // Calculate shift-specific averages from responseTimeByShift (period data)
   const shiftAverages = useMemo(() => {
     if (!data) return { all: 0, morning: 0, evening: 0, night: 0 };
 
     const { MORNING = 0, EVENING = 0, NIGHT = 0 } = data.responseTimeByShift;
     return {
-      all: MORNING + EVENING + NIGHT,
+      all: data.avgResponseTime,
       morning: MORNING,
       evening: EVENING,
       night: NIGHT,
@@ -505,7 +499,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
                     items={wardDropdownItems}
                     selected={selectedWards}
                     onChange={setSelectedWards}
-                    disabled={isHeadNurse || isShiftIncharge}
+                    disabled={isShiftIncharge}
                   />
                 </div>
               )}

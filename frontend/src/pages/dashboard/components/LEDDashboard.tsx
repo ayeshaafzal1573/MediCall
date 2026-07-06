@@ -18,6 +18,7 @@ const LEDDashboard: React.FC = () => {
   const [allCalls, setAllCalls] = useState<CallEvent[]>([]); // Track all calls across all wards
   const [resolvedToday, setResolvedToday] = useState<number>(0);
   const [completionRate, setCompletionRate] = useState<number>(0);
+  const [onTimePercent, setOnTimePercent] = useState<number>(0);
   const [isFullScreen, setIsFullScreen] = useState(true); // Always full screen by default
   const [currentTime, setCurrentTime] = useState(new Date());
   const [loading, setLoading] = useState(true);
@@ -43,9 +44,11 @@ const LEDDashboard: React.FC = () => {
     const totalCalls = Number(stats?.totalCallsToday ?? stats?.totalCalls ?? 0);
     const activeCount = Number(stats?.activeCalls ?? 0);
     const rate = Number(stats?.completionRate ?? 0);
+    const onTimeCount = Number(stats?.onTimeCallsCount ?? 0);
 
     setResolvedToday(Math.max(0, totalCalls - activeCount));
     setCompletionRate(Number.isFinite(rate) ? rate : 0);
+    setOnTimePercent(totalCalls > 0 ? Math.round((onTimeCount / totalCalls) * 100) : 0);
   }, []);
 
   // Update current time every second
@@ -584,7 +587,7 @@ const LEDDashboard: React.FC = () => {
 
       {/* KPI Cards - Increased size */}
       <div className="px-6 py-4">
-        <div className="grid grid-cols-3 gap-4 mb-4 max-w-2xl mx-auto">
+        <div className="grid grid-cols-4 gap-4 mb-4 max-w-3xl mx-auto">
           {/* Active Calls Card */}
           <div className="bg-gradient-to-br from-red-50 to-red-100 rounded-lg p-4 shadow-sm border border-red-200">
             <div className="flex items-center justify-center mb-2.5">
@@ -636,6 +639,24 @@ const LEDDashboard: React.FC = () => {
             </div>
             <div className="text-xs text-blue-700 font-medium text-center">
               This shift
+            </div>
+          </div>
+
+          {/* On-Time Calls % Card */}
+          <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 shadow-sm border border-indigo-200">
+            <div className="flex items-center justify-center mb-2.5">
+              <div className="flex items-center gap-2 text-indigo-600">
+                <Clock className="w-4 h-4" />
+                <span className="text-xs font-semibold uppercase tracking-wide">
+                  On-Time
+                </span>
+              </div>
+            </div>
+            <div className="text-3xl font-bold text-indigo-600 mb-1.5 text-center">
+              {onTimePercent}%
+            </div>
+            <div className="text-xs text-indigo-700 font-medium text-center">
+              Within 5 min
             </div>
           </div>
         </div>
@@ -750,16 +771,6 @@ const LEDDashboard: React.FC = () => {
                 const callDuration = getCallDuration(call);
                 const priorityColor = getPriorityColor(call, callDuration);
                 const totalSeconds = callDuration;
-                const leftTitle =
-                  display.portDisplayName &&
-                  display.portDisplayName !== call.deviceId
-                    ? display.portDisplayName
-                    : display.portId;
-                const rightTitle =
-                  display.roomDisplayName &&
-                  display.roomDisplayName !== call.deviceId
-                    ? display.roomDisplayName
-                    : display.roomTypeName;
 
                 // Calculate progress bar percentage based on configurable thresholds from database
                 const greenRangeSeconds = ledConfig.greenThreshold * 60;
@@ -794,12 +805,12 @@ const LEDDashboard: React.FC = () => {
                       className={`absolute top-4 right-4 w-3.5 h-3.5 rounded-full ${priorityColor} animate-pulse`}
                     ></div>
 
-                    {/* Port ID and Room Type on same line - blue color matching Ward button */}
+                    {/* Room-Bed format: B-252-1 or T-252-1 */}
                     <div
                       className="text-xl font-bold mb-2 whitespace-normal break-words leading-tight"
                       style={{ color: "#4F90C0" }}
                     >
-                      {leftTitle} {rightTitle}
+                      {display.portId || `${display.portType}-${display.roomNumber}`}
                     </div>
 
                     {/* Duration with progress bar */}

@@ -526,7 +526,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
     );
 
     const avgResponseTime = resolvedCalls.length > 0
-      ? (totalResponseTime / resolvedCalls.length) / 60
+      ? Math.round(((totalResponseTime / resolvedCalls.length) / 60) * 10) / 10
       : 0;
 
     const completionRate = totalCalls > 0

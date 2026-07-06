@@ -47,7 +47,7 @@ export const exportOverviewToPDF = (
     ["Metric", "Value"],
     ["Active Calls", stats.activeCalls.toString()],
     ["Total Calls", stats.totalCalls.toString()],
-    ["Avg Response Time", `${stats.avgResponseTime} min`],
+    ["Avg Response Time", `${stats.avgResponseTime.toFixed(1)} min`],
     ["Completion Rate", `${stats.completionRate.toFixed(1)}%`],
   ];
 
@@ -138,7 +138,9 @@ export const exportOverviewToPDF = (
   }
 
   // Save PDF
-  doc.save(`Overview_Dashboard_${new Date().toISOString().split("T")[0]}.pdf`);
+  const safeFilter = filterLabel.replace(/[^a-zA-Z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
+  const safeShift = currentShift.replace(/[^a-zA-Z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
+  doc.save(`Overview_${safeFilter}_${safeShift}_${new Date().toISOString().split("T")[0]}.pdf`);
 };
 
 /**
@@ -341,17 +343,23 @@ export const exportCallsFrequencyToPDF = async (
 
     data.trends.forEach((trend) => {
       const total = trend.morning + trend.evening + trend.night;
+      const morningPercent = total > 0 ? Math.round((trend.morning / total) * 100) : 0;
+      const eveningPercent = total > 0 ? Math.round((trend.evening / total) * 100) : 0;
+      const nightPercent = total > 0 ? Math.round((trend.night / total) * 100) : 0;
       trendsData.push([
         trend.date,
         trend.morning.toString(),
         trend.evening.toString(),
         trend.night.toString(),
         total.toString(),
+        `${morningPercent}%`,
+        `${eveningPercent}%`,
+        `${nightPercent}%`,
       ]);
     });
 
     autoTable(doc, {
-      head: [["Date", "Morning", "Evening", "Night", "Total"]],
+      head: [["Date", "Morning", "Evening", "Night", "Total", "Morning %", "Evening %", "Night %"]],
       body: trendsData,
       startY: finalY + 20,
       theme: "striped",

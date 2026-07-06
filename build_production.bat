@@ -8,8 +8,10 @@ set PATH=C:\Users\hc\AppData\Local\Programs\Python\Python314;C:\Users\hc\AppData
 REM Parse optional flags
 set "SKIP_MIGRATE=0"
 set "MODE_14=0"
+set "FRONTEND_ONLY=0"
 if "%1"=="skip-migrate" set "SKIP_MIGRATE=1"
 if "%1"=="14" set "MODE_14=1"
+if "%1"=="frontend-only" set "FRONTEND_ONLY=1"
 
 
 REM Set default local broker IP
@@ -69,6 +71,65 @@ echo   - PyInstaller: OK
 echo.
 echo [✓] All prerequisites satisfied
 echo.
+
+REM ============================================================
+REM FRONTEND-ONLY MODE: Build frontend and exit
+REM ============================================================
+if "%FRONTEND_ONLY%"=="1" (
+    echo.
+    echo ========================================
+    echo  Frontend-Only Build Mode
+    echo ========================================
+    echo.
+
+    cd frontend
+    if not exist "package.json" (
+        echo ERROR: frontend/package.json not found!
+        cd ..
+        pause
+        exit /b 1
+    )
+
+    REM Install dependencies if needed
+    if not exist "node_modules" (
+        echo   Installing frontend dependencies...
+        call npm install
+        if %ERRORLEVEL% NEQ 0 (
+            echo ERROR: Frontend npm install failed
+            cd ..
+            pause
+            exit /b 1
+        )
+    )
+
+    echo   Building Vite project...
+    call npm run build
+    if %ERRORLEVEL% NEQ 0 (
+        echo ERROR: Frontend build failed
+        cd ..
+        pause
+        exit /b 1
+    )
+
+    if not exist "dist" (
+        echo ERROR: frontend/dist not created!
+        cd ..
+        pause
+        exit /b 1
+    )
+
+    cd ..
+    echo.
+    echo ========================================
+    echo  Frontend Build Successful!
+    echo ========================================
+    echo.
+    echo   frontend/dist/ is ready.
+    echo   Run option 17 in NCS_Software.exe to deploy it.
+    echo.
+    pause
+    exit /b 0
+)
 
 REM Step 2: Build Backend
 echo [2/4] Building backend...

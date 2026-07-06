@@ -1105,10 +1105,12 @@ def show_menu():
     print("13. Launch Device Simulator (Test Mode)")
     print("14. Run Migrations + Update All (No Seed)")
     print("15. Launch Device Simulator (Dummy Run)")
-    print("16. Exit")
+    print("\n--- QUICK UPDATES ---")
+    print("17. Update Frontend Only (Copy dist + Restart Service)")
+    print("18. Exit")
     print("\n" + "="*60)
     
-    choice = input("Enter choice (1-16): ").strip()
+    choice = input("Enter choice (1-18): ").strip()
     return choice
 
 def main():
@@ -1313,7 +1315,19 @@ def main():
                 else:
                     print(f"❌ Device simulator not found at {device_simulator_path}")
             
-            elif choice == "16":
+            elif choice == "17":
+                print("\n🔄 Updating Frontend Only (Copy dist + Restart Service)...")
+                service_mgr = NCSServiceManager(install_path, skip_migration=True, update_mode="frontend_only")
+                if service_mgr.frontend_dist.exists():
+                    service_mgr.stop_service(service_mgr.frontend_service)
+                    time.sleep(2)
+                    service_mgr.install_frontend_service()
+                    service_mgr.start_service(service_mgr.frontend_service)
+                    print("✅ Frontend dist copied and service restarted successfully")
+                else:
+                    print("❌ Frontend dist not found — make sure frontend/dist exists")
+
+            elif choice == "18":
                 print("\n👋 Goodbye!")
                 break
             
