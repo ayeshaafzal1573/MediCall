@@ -526,7 +526,10 @@ model CallEvent {
   resetUserId   String?
   
   loggedByUser  User?  @relation("UserLoggedEvents", fields: [loggedByUserId], references: [id], onDelete: SetNull)
-  
+
+  // Remarks - SNI explanation for delayed responses
+  remarks String? @db.Text
+
   // Nurse tracking (nurses are just names, not stored in DB)
   assignedNurseName String? @db.VarChar(100) // Nurse name assigned by SNI (Shift Incharge)
 
@@ -586,4 +589,21 @@ model LEDIndicatorConfig {
   @@map("led_indicator_configs")
   @@index([isActive])
   @@index([name])
+}
+
+/// NotificationConfig stores audio notification settings for new calls
+model NotificationConfig {
+  id              String   @id @default(uuid())
+  name            String   @unique @db.VarChar(100) // e.g., "Default"
+  defaultTunePath String   @default("/assets/audio/default_chime.mp3")
+  customTunePath  String?  @db.VarChar(500)
+  useCustomTune   Boolean  @default(false)
+  playDuration    Int      @default(10) // in seconds (min 5s)
+  playMode        String   @default("LOOP") // "ONCE", "LOOP"
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("notification_configs")
+  @@index([isActive])
 }

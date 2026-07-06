@@ -617,4 +617,31 @@ export class DeviceController {
       timestamp: new Date().toISOString(),
     };
   }
+
+  /**
+   * Delete device
+   */
+  static async delete(request: FastifyRequest, reply: FastifyReply) {
+    const { deviceId } = request.params as any;
+
+    const device = await prisma.device.findUnique({
+      where: { deviceId },
+    });
+
+    if (!device) {
+      return reply.code(404).send({
+        error: "Device not found",
+        message: `Device ${deviceId} does not exist in the database`,
+      });
+    }
+
+    await prisma.device.delete({
+      where: { deviceId },
+    });
+
+    return {
+      success: true,
+      message: "Device deleted successfully",
+    };
+  }
 }

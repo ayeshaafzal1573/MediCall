@@ -8,6 +8,8 @@ import { exportCallsFrequencyToExcel } from "../../../utils/excelExport";
 import CallsFrequencyBarChart from "../../../components/charts/CallsFrequencyBarChart";
 import { useTableSort } from "../../../hooks/useTableSort";
 import { useShiftTimings } from "../../../hooks/useShiftTimings";
+import { UniversalDropdown } from "../../../components/UniversalDropdown";
+import { formatRoom } from "../../../utils/formatRoom";
 
 // Sortable trend type for table
 type SortableTrend = {
@@ -16,6 +18,9 @@ type SortableTrend = {
   evening: number;
   night: number;
   total: number;
+  morningPercent: number;
+  eveningPercent: number;
+  nightPercent: number;
 };
 
 const CallsFrequencyDashboard: React.FC = () => {
@@ -61,7 +66,7 @@ const CallsFrequencyDashboard: React.FC = () => {
   const isAdmin = user?.role === "ADMIN";
 
   // Determine if user can see all filters or only ward filter
-  const canSeeAllFilters = isAdmin || isHouseOfNursing;
+  const canSeeAllFilters = isAdmin || isHouseOfNursing || isHeadNurse;
   const canSeeWardFilter = isAdmin || isHouseOfNursing || isHeadNurse;
 
   // Fetch rooms and stations for filters
@@ -119,17 +124,18 @@ const CallsFrequencyDashboard: React.FC = () => {
 
   // Update filters when user changes (for RBAC-based filtering)
   useEffect(() => {
-    if (user?.role === "SNI" && user.stationAssignments?.[0]) {
+    const assignedStationId = user?.stationAssignments?.[0]?.stationId;
+    if (user?.role === "SNI" && assignedStationId) {
       // SI: Only their assigned ward & shift
       setFilters((prev) => ({
         ...prev,
-        stationId: user.stationAssignments[0].stationId,
+        stationId: [assignedStationId],
       }));
-    } else if (user?.role === "HN" && user.stationAssignments?.[0]) {
+    } else if (user?.role === "HN" && assignedStationId) {
       // HN: Only their assigned ward, all shifts
       setFilters((prev) => ({
         ...prev,
-        stationId: user.stationAssignments[0].stationId,
+        stationId: [assignedStationId],
       }));
     }
     // HON and ADMIN: No automatic filtering (can see all)
@@ -162,56 +168,66 @@ const CallsFrequencyDashboard: React.FC = () => {
     await exportCallsFrequencyToPDF(data, currentDate, "calls-frequency-chart");
   };
 
-  // Filter trends by selected shift
-  const filteredTrends = useMemo(() => {
-    if (!data) return [];
-
-    if (selectedShift === "total") {
-      return data.trends.map((t) => ({
-        ...t,
-        value: t.morning + t.evening + t.night,
-      }));
-    }
-
-    return data.trends.map((t) => ({
-      ...t,
-      value: t[selectedShift as "morning" | "evening" | "night"],
-    }));
-  }, [data, selectedShift]);
-
-  // Calculate shift-specific totals from currentShiftStats (today's data)
+  // Calculate shift-specific totals from callsByShift (selected date range)
   const shiftTotals = useMemo(() => {
     if (!data) return { total: 0, morning: 0, evening: 0, night: 0 };
 
     return {
       total:
-        (data.currentShiftStats?.MORNING || 0) +
-        (data.currentShiftStats?.EVENING || 0) +
-        (data.currentShiftStats?.NIGHT || 0),
-      morning: data.currentShiftStats?.MORNING || 0,
-      evening: data.currentShiftStats?.EVENING || 0,
-      night: data.currentShiftStats?.NIGHT || 0,
+        (data.callsByShift?.MORNING || 0) +
+        (data.callsByShift?.EVENING || 0) +
+        (data.callsByShift?.NIGHT || 0),
+      morning: data.callsByShift?.MORNING || 0,
+      evening: data.callsByShift?.EVENING || 0,
+      night: data.callsByShift?.NIGHT || 0,
     };
   }, [data]);
 
   // Create sortable data for tabular display
   const sortableTrends: SortableTrend[] = useMemo(() => {
     if (!data) return [];
-    return data.trends.map((t) => ({
-      date: t.date,
-      morning: t.morning,
-      evening: t.evening,
-      night: t.night,
-      total: t.morning + t.evening + t.night,
-    }));
+    return data.trends.map((t) => {
+      const total = t.morning + t.evening + t.night;
+      return {
+        date: t.date,
+        morning: t.morning,
+        evening: t.evening,
+        night: t.night,
+        total,
+        morningPercent: total > 0 ? Math.round((t.morning / total) * 100) : 0,
+        eveningPercent: total > 0 ? Math.round((t.evening / total) * 100) : 0,
+        nightPercent: total > 0 ? Math.round((t.night / total) * 100) : 0,
+      };
+    });
   }, [data]);
+
+  const [globalSearch, setGlobalSearch] = React.useState("");
 
   const {
     sortedData: sortedTrends,
     handleSort,
     getSortIcon,
-    getSortClass,
-  } = useTableSort<SortableTrend>(sortableTrends);
+  } = useTableSort<SortableTrend>(sortableTrends, undefined, "calls_frequency");
+
+  const filteredTrends = React.useMemo(() => {
+    if (!globalSearch.trim()) return sortedTrends;
+    const query = globalSearch.toLowerCase().trim();
+    return sortedTrends.filter((t) => {
+      const dateStr = new Date(t.date).toLocaleDateString("en-US", {
+        weekday: "short", month: "short", day: "numeric",
+      }).toLowerCase();
+      return (
+        dateStr.includes(query) ||
+        String(t.morning).includes(query) ||
+        String(t.evening).includes(query) ||
+        String(t.night).includes(query) ||
+        String(t.total).includes(query) ||
+        String(t.morningPercent).includes(query) ||
+        String(t.eveningPercent).includes(query) ||
+        String(t.nightPercent).includes(query)
+      );
+    });
+  }, [sortedTrends, globalSearch]);
 
   return (
     <div className="space-y-6 px-6 py-6">
@@ -251,9 +267,8 @@ const CallsFrequencyDashboard: React.FC = () => {
       {/* Summary Cards */}
       {data && (
         <div
-          className={`grid grid-cols-1 gap-6 ${
-            isShiftIncharge ? "md:grid-cols-1" : "md:grid-cols-4"
-          }`}
+          className={`grid grid-cols-4 gap-6 ${isShiftIncharge ? "md:grid-cols-1" : "md:grid-cols-4"
+            }`}
         >
           {/* Show only current shift card for SNI, all cards for HON/ADMIN */}
           {!isShiftIncharge && (
@@ -332,9 +347,18 @@ const CallsFrequencyDashboard: React.FC = () => {
               </p>
             </div>
 
-            {/* Filters Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-              <div>
+            {/* Filters */}
+            <div
+              className={`mb-6 grid grid-cols-1 gap-4 md:items-end ${dateRangePreset === "custom"
+                  ? "md:grid-cols-2 xl:grid-cols-5"
+                  : canSeeAllFilters
+                    ? "md:grid-cols-3"
+                    : canSeeWardFilter
+                      ? "md:grid-cols-2"
+                      : "md:grid-cols-1"
+                }`}
+            >
+              <div className="w-full">
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Date Range
                 </label>
@@ -351,7 +375,7 @@ const CallsFrequencyDashboard: React.FC = () => {
               </div>
               {dateRangePreset === "custom" ? (
                 <>
-                  <div>
+                  <div className="w-full">
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Start Date
                     </label>
@@ -370,10 +394,10 @@ const CallsFrequencyDashboard: React.FC = () => {
                           },
                         })
                       }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      className="h-[42px] w-full px-3 py-2 border border-gray-300 rounded-lg"
                     />
                   </div>
-                  <div>
+                  <div className="w-full">
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       End Date
                     </label>
@@ -390,66 +414,51 @@ const CallsFrequencyDashboard: React.FC = () => {
                           },
                         })
                       }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      className="h-[42px] w-full px-3 py-2 border border-gray-300 rounded-lg"
                     />
                   </div>
                 </>
-              ) : (
-                <>
-                  <div className="hidden md:block"></div>
-                  <div className="hidden md:block"></div>
-                </>
-              )}
+              ) : null}
+              {/* Ward Filter (Universal Dropdown) */}
               {canSeeWardFilter && (
-                <div>
+                <div className="w-full">
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Ward
                   </label>
-                  <select
-                    value={filters.stationId || ""}
-                    onChange={(e) =>
+                  <UniversalDropdown
+                    label="Ward"
+                    items={stations}
+                    selected={filters.stationId || []}
+                    onChange={(ids) =>
                       setFilters({
                         ...filters,
-                        stationId: e.target.value || undefined,
+                        stationId: ids.length ? ids : undefined,
                       })
                     }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-                    disabled={isHeadNurse || isShiftIncharge} // HN and SNI have fixed ward
-                  >
-                    <option value="">All Wards</option>
-                    {stations.map((station) => (
-                      <option key={station.id} value={station.id}>
-                        {station.name}
-                      </option>
-                    ))}
-                  </select>
+                    multiple={true}
+                    disabled={isShiftIncharge}
+                  />
                 </div>
               )}
+              {/* Room Filter (Universal Dropdown) */}
               {canSeeAllFilters && (
-                <div>
+                <div className="w-full">
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Room
                   </label>
-                  <select
-                    value={filters.roomId || ""}
-                    onChange={(e) =>
+                  <UniversalDropdown
+                    label="Room"
+                    items={rooms}
+                    selected={filters.roomId || []}
+                    onChange={(ids) =>
                       setFilters({
                         ...filters,
-                        roomId: e.target.value || undefined,
+                        roomId: ids.length ? ids : undefined,
                       })
                     }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-                  >
-                    <option value="">All Rooms</option>
-                    {rooms.map((room) => (
-                      <option key={room.id} value={room.id}>
-                        {room.roomNumber} -{" "}
-                        {typeof room.roomType === "object"
-                          ? room.roomType?.name || room.roomType?.code
-                          : room.roomType}
-                      </option>
-                    ))}
-                  </select>
+                    multiple={true}
+                    formatItemLabel={(room) => formatRoom(room.roomNumber || room.id)}
+                  />
                 </div>
               )}
             </div>
@@ -478,11 +487,10 @@ const CallsFrequencyDashboard: React.FC = () => {
                         ? { backgroundColor: "#4F90C0" }
                         : {}
                     }
-                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
-                      selectedShift === "total"
-                        ? "text-white"
-                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                    }`}
+                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "total"
+                      ? "text-white"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                      }`}
                   >
                     All Shifts
                   </button>
@@ -493,11 +501,10 @@ const CallsFrequencyDashboard: React.FC = () => {
                         ? { backgroundColor: "#4F90C0" }
                         : {}
                     }
-                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
-                      selectedShift === "morning"
-                        ? "text-white"
-                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                    }`}
+                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "morning"
+                      ? "text-white"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                      }`}
                   >
                     Morning
                   </button>
@@ -508,11 +515,10 @@ const CallsFrequencyDashboard: React.FC = () => {
                         ? { backgroundColor: "#4F90C0" }
                         : {}
                     }
-                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
-                      selectedShift === "evening"
-                        ? "text-white"
-                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                    }`}
+                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "evening"
+                      ? "text-white"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                      }`}
                   >
                     Evening
                   </button>
@@ -523,11 +529,10 @@ const CallsFrequencyDashboard: React.FC = () => {
                         ? { backgroundColor: "#4F90C0" }
                         : {}
                     }
-                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
-                      selectedShift === "night"
-                        ? "text-white"
-                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                    }`}
+                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "night"
+                      ? "text-white"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                      }`}
                   >
                     Night
                   </button>
@@ -547,95 +552,54 @@ const CallsFrequencyDashboard: React.FC = () => {
 
             {/* Tabular Data */}
             <div className="border-t border-gray-200 pt-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                Daily Call Frequency Data
-              </h3>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-gray-900">
+                  Daily Call Frequency Data
+                </h3>
+                <div className="relative w-72">
+                  <input
+                    type="text"
+                    placeholder="Search across all columns..."
+                    value={globalSearch}
+                    onChange={(e) => setGlobalSearch(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:border-blue-400 focus:ring-1 focus:ring-blue-100 outline-none"
+                  />
+                  <svg className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </div>
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead className="bg-gray-50">
                     <tr>
-                      <th
-                        onClick={() => handleSort("date")}
-                        className={`px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                          "date",
-                        )}`}
-                      >
-                        <div className="flex items-center gap-1">
-                          Date
-                          {getSortIcon("date") && (
-                            <span className="text-gray-400">
-                              {getSortIcon("date")}
-                            </span>
-                          )}
-                        </div>
-                      </th>
-                      <th
-                        onClick={() => handleSort("morning")}
-                        className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                          "morning",
-                        )}`}
-                      >
-                        <div className="flex items-center justify-center gap-1">
-                          <span className="w-2 h-2 bg-green-500 rounded-full"></span>
-                          Morning
-                          {getSortIcon("morning") && (
-                            <span className="text-gray-400">
-                              {getSortIcon("morning")}
-                            </span>
-                          )}
-                        </div>
-                      </th>
-                      <th
-                        onClick={() => handleSort("evening")}
-                        className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                          "evening",
-                        )}`}
-                      >
-                        <div className="flex items-center justify-center gap-1">
-                          <span className="w-2 h-2 bg-orange-500 rounded-full"></span>
-                          Evening
-                          {getSortIcon("evening") && (
-                            <span className="text-gray-400">
-                              {getSortIcon("evening")}
-                            </span>
-                          )}
-                        </div>
-                      </th>
-                      <th
-                        onClick={() => handleSort("night")}
-                        className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                          "night",
-                        )}`}
-                      >
-                        <div className="flex items-center justify-center gap-1">
-                          <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
-                          Night
-                          {getSortIcon("night") && (
-                            <span className="text-gray-400">
-                              {getSortIcon("night")}
-                            </span>
-                          )}
-                        </div>
-                      </th>
-                      <th
-                        onClick={() => handleSort("total")}
-                        className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getSortClass(
-                          "total",
-                        )}`}
-                      >
-                        <div className="flex items-center justify-center gap-1">
-                          Total
-                          {getSortIcon("total") && (
-                            <span className="text-gray-400">
-                              {getSortIcon("total")}
-                            </span>
-                          )}
-                        </div>
-                      </th>
+                      {[
+                        { key: "date", label: "Date", align: "text-left" },
+                        { key: "morning", label: "Morning", align: "text-center" },
+                        { key: "evening", label: "Evening", align: "text-center" },
+                        { key: "night", label: "Night", align: "text-center" },
+                        { key: "total", label: "Total", align: "text-center" },
+                        { key: "morningPercent", label: "Morning %", align: "text-center" },
+                        { key: "eveningPercent", label: "Evening %", align: "text-center" },
+                        { key: "nightPercent", label: "Night %", align: "text-center" },
+                      ].map((col) => (
+                        <th
+                          key={col.key}
+                          onClick={() => handleSort(col.key)}
+                          className={`px-4 py-3 ${col.align} text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer select-none hover:text-gray-700 transition-colors`}
+                        >
+                          <div className={`flex items-center gap-1 ${col.align === "text-center" ? "justify-center" : ""}`}>
+                            {col.label}
+                            {getSortIcon(col.key) || (
+                              <svg className="w-3 h-3 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" /></svg>
+                            )}
+                          </div>
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {sortedTrends.map((trend, index) => (
+                    {filteredTrends.map((trend, index) => (
                       <tr key={index} className="hover:bg-gray-50">
                         <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
                           {new Date(trend.date).toLocaleDateString("en-US", {
@@ -655,6 +619,15 @@ const CallsFrequencyDashboard: React.FC = () => {
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-sm text-center font-bold text-gray-900">
                           {trend.total}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-center font-bold text-blue-600">
+                          {trend.morningPercent}%
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-center font-bold text-orange-600">
+                          {trend.eveningPercent}%
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-center font-bold text-purple-600">
+                          {trend.nightPercent}%
                         </td>
                       </tr>
                     ))}
@@ -678,6 +651,42 @@ const CallsFrequencyDashboard: React.FC = () => {
                           (sum, t) => sum + t.morning + t.evening + t.night,
                           0,
                         )}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-center font-bold text-blue-600">
+                        {(() => {
+                          const total = data.trends.reduce(
+                            (sum, t) => sum + t.morning + t.evening + t.night,
+                            0,
+                          );
+                          const morningTotal = data.trends.reduce(
+                            (sum, t) => sum + t.morning, 0,
+                          );
+                          return total > 0 ? Math.round((morningTotal / total) * 100) + "%" : "0%";
+                        })()}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-center font-bold text-orange-600">
+                        {(() => {
+                          const total = data.trends.reduce(
+                            (sum, t) => sum + t.morning + t.evening + t.night,
+                            0,
+                          );
+                          const eveningTotal = data.trends.reduce(
+                            (sum, t) => sum + t.evening, 0,
+                          );
+                          return total > 0 ? Math.round((eveningTotal / total) * 100) + "%" : "0%";
+                        })()}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-center font-bold text-purple-600">
+                        {(() => {
+                          const total = data.trends.reduce(
+                            (sum, t) => sum + t.morning + t.evening + t.night,
+                            0,
+                          );
+                          const nightTotal = data.trends.reduce(
+                            (sum, t) => sum + t.night, 0,
+                          );
+                          return total > 0 ? Math.round((nightTotal / total) * 100) + "%" : "0%";
+                        })()}
                       </td>
                     </tr>
                   </tfoot>

@@ -16,6 +16,7 @@ datas = []
 # 1. Installer executables
 installer_files = [
     'nssm.exe',  # Windows Service Manager - REQUIRED!
+    'python-3.12.10-amd64.exe',
     'node-v22.18.0-x64.msi',
     'postgresql-18.1-2-windows-x64.exe',
     'mosquitto-2.0.18-install-windows-x64.exe',
@@ -25,9 +26,9 @@ for file_name in installer_files:
     file_path = project_root / file_name
     if file_path.exists():
         datas.append((str(file_path), '.'))
-        print(f"✓ Added: {file_name}")
+        print(f"OK Added: {file_name}")
     else:
-        print(f"⚠️  Missing: {file_name}")
+        print(f"WARN  Missing: {file_name}")
 
 # 2. Backend - only dist, prisma, and configs
 backend_items = {
@@ -47,34 +48,50 @@ for item, dest in backend_items.items():
                     rel_path = file.relative_to(project_root / 'backend')
                     dest_dir = str(Path('backend') / rel_path.parent)
                     datas.append((str(file), dest_dir))
-            print(f"✓ Added: backend/{item}/ ({len([f for f in src_path.rglob('*') if f.is_file()])} files)")
+            print(f"OK Added: backend/{item}/ ({len([f for f in src_path.rglob('*') if f.is_file()])} files)")
         else:
             datas.append((str(src_path), dest))
-            print(f"✓ Added: backend/{item}")
+            print(f"OK Added: backend/{item}")
     else:
-        print(f"⚠️  Missing: backend/{item}")
+        print(f"WARN  Missing: backend/{item}")
 
-# 3. Frontend - only dist directory
-frontend_dist = project_root / 'frontend' / 'dist'
+# 3. Frontend - run build if needed
+frontend_dir = project_root / 'frontend'
+frontend_dist = frontend_dir / 'dist'
+
+print("RUNNING Ensuring Frontend is built...")
+import subprocess
+try:
+    if not (frontend_dir / 'node_modules').exists():
+        subprocess.run(['npm', 'install'], cwd=str(frontend_dir), shell=True, check=True)
+    subprocess.run(['npm', 'run', 'build'], cwd=str(frontend_dir), shell=True, check=True)
+except Exception as e:
+    print(f"WARN  Frontend build failed: {e}")
+
 if frontend_dist.exists() and frontend_dist.is_dir():
     for file in frontend_dist.rglob('*'):
         if file.is_file():
             rel_path = file.relative_to(project_root / 'frontend')
             dest_dir = str(Path('frontend') / rel_path.parent)
             datas.append((str(file), dest_dir))
-    print(f"✓ Added: frontend/dist/ ({len([f for f in frontend_dist.rglob('*') if f.is_file()])} files)")
+    print(f"OK Added: frontend/dist/ ({len([f for f in frontend_dist.rglob('*') if f.is_file()])} files)")
 else:
-    print(f"⚠️  Missing: frontend/dist/ - Run 'npm run build' in frontend first!")
+    print(f"WARN  Missing: frontend/dist/ - Run 'npm run build' in frontend first!")
 
-# 4. Ingestion script
-ingestion_items = ['ingestion.py', 'requirements.txt']
+# 4. Ingestion script - CRITICAL: Include .env for environment variables
+ingestion_items = ['ingestion.py', 'requirements.txt', '.env']
 for item in ingestion_items:
     src_path = project_root / 'ingestion-script' / item
     if src_path.exists():
         datas.append((str(src_path), 'ingestion-script'))
-        print(f"✓ Added: ingestion-script/{item}")
+        print(f"OK Added: ingestion-script/{item}")
 
-print(f"\n📦 Total files to bundle: {len(datas)}")
+# Include device simulator script
+if (project_root / 'device_simulator.py').exists():
+    datas.append((str(project_root / 'device_simulator.py'), '.'))
+    print("OK Added: device_simulator.py")
+
+print(f"\nPKG Total files to bundle: {len(datas)}")
 
 a = Analysis(
     ['ncs_launcher.py'],  # Main script
@@ -129,8 +146,8 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=None,  # Add 'icon.ico' if you have one
+# icon omitted – no icon will be embedded
 )
 
-print("\n✅ Spec file configuration complete!")
+print("\nDONE Spec file configuration complete!")
 print(f"   Output: dist/NCS_Software.exe")

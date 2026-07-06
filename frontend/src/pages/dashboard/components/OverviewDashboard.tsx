@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { Bell, Clock, Download, Activity, CheckCircle } from "lucide-react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { Bell, Clock, Download, Activity, CheckCircle, Search } from "lucide-react";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
 import { websocketService } from "../../../services/websocket";
@@ -8,84 +8,151 @@ import type {
   DashboardFilters,
   WebSocketMessage,
 } from "../../../types";
-import { Shift } from "../../../types";
 import { exportOverviewToPDF } from "../../../utils/pdfExport";
 import { exportOverviewToExcel } from "../../../utils/excelExport";
 import { useShiftTimings } from "../../../hooks/useShiftTimings";
+import { formatRoom } from "../../../utils/formatRoom";
+import { UniversalDropdown } from "../../../components/UniversalDropdown";
 
 interface OverviewDashboardProps {
   realTimeData?: CallEvent[];
 }
 
-const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
-  realTimeData = [],
-}) => {
+const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
   const { user } = useAuth();
   const { getCurrentShift, getShiftTimingDisplay: getShiftTiming } =
     useShiftTimings();
 
   const [filteredData, setFilteredData] = useState<CallEvent[]>([]);
-  const [responseTimeFilter, setResponseTimeFilter] = useState<
-    "all" | "less3" | "3to5" | "5to10" | "more10"
-  >("all");
+  const [filters, setFilters] = useState<DashboardFilters>({
+    responseTimeFilter: "all",
+  });
+  const [dateRangePreset, setDateRangePreset] = useState<
+    "current" | "24h" | "7d" | "30d" | "custom"
+  >("current");
   const [stats, setStats] = useState({
     activeCalls: 0,
-    totalCallsToday: 0,
+    totalCalls: 0,
     avgResponseTime: 0,
     completionRate: 0,
+    onTimeCallsCount: 0,
   });
   const [loading, setLoading] = useState(true);
   const [filterLoading, setFilterLoading] = useState(false);
+  const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
+  const [allRooms, setAllRooms] = useState<string[]>([]);
   const [now, setNow] = useState<Date>(new Date());
   const [callMap, setCallMap] = useState<Map<string, CallEvent>>(new Map());
+  const [searchQuery, setSearchQuery] = useState("");
+  const [editingRemarks, setEditingRemarks] = useState<Record<string, string>>({});
+  const [savingRemarks, setSavingRemarks] = useState<Record<string, boolean>>({});
+
+  const activeFilter = filters.responseTimeFilter || "all";
+  const handleFilterChange = (value: string) => {
+    setFilters((prev) => ({ ...prev, responseTimeFilter: value as typeof activeFilter }));
+  };
 
   // Track previous filter to detect changes
-  const prevFilterRef = React.useRef<string>(responseTimeFilter);
+  const prevFilterRef = useRef<string>(activeFilter);
+
+  // Update date range based on preset
+  useEffect(() => {
+    if (dateRangePreset === "current") {
+      setFilters((prev) => {
+        const { dateRange: _, ...rest } = prev;
+        return rest;
+      });
+      return;
+    }
+
+    const now = new Date();
+    let start: Date;
+
+    switch (dateRangePreset) {
+      case "24h":
+        start = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+        break;
+      case "7d":
+        start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        break;
+      case "30d":
+        start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        break;
+      default:
+        return;
+    }
+
+    setFilters((prev) => ({
+      ...prev,
+      dateRange: {
+        start: start.toISOString().split("T")[0],
+        end: now.toISOString().split("T")[0],
+      },
+    }));
+  }, [dateRangePreset]);
+
+  // Fetch all rooms on mount to populate the custom multi-select
+  useEffect(() => {
+    const fetchRooms = async (): Promise<void> => {
+      try {
+        const response = await apiService.getRooms();
+        if (response && response.rooms) {
+          const roomNumbers = response.rooms
+            .map((r: any) => r.roomNumber)
+            .filter(Boolean);
+          setAllRooms(Array.from(new Set(roomNumbers)).sort() as string[]);
+        }
+      } catch (err) {
+        console.error("Error fetching rooms:", err);
+      }
+    };
+    fetchRooms();
+  }, []);
 
   // Fetch dashboard data
   useEffect(() => {
     const fetchData = async (): Promise<void> => {
       try {
+        const currentFilter = filters.responseTimeFilter || "all";
         // Show loading state when switching filters
         const isFilterChange =
-          prevFilterRef.current !== responseTimeFilter && !loading;
+          prevFilterRef.current !== currentFilter && !loading;
         if (loading) {
           setLoading(true);
         } else if (isFilterChange) {
-          // When switching filters, show loading in the table
           setFilterLoading(true);
         }
-        prevFilterRef.current = responseTimeFilter;
+        prevFilterRef.current = currentFilter;
 
-        const filters: DashboardFilters = {
-          responseTimeFilter,
+        const queryFilters: DashboardFilters = {
+          ...filters,
+          // We filter rooms client-side to allow multi-choice selection and avoid backend Zod validation failures
         };
 
         // Add station filter for SNI
         if (user?.role === "SNI" && user.stationAssignments?.[0]) {
-          filters.stationId = user.stationAssignments[0].stationId;
+          queryFilters.stationId = [user.stationAssignments[0].stationId];
         }
 
-        const response = await apiService.getOverview(filters);
-        setStats(response.stats);
+        const response = await apiService.getOverview(queryFilters);
+        setStats((prev) => ({
+          ...prev,
+          ...response.stats,
+          onTimeCallsCount:
+            (response.stats as any).onTimeCallsCount ?? prev.onTimeCallsCount,
+        }));
 
-        // Always update filteredData with the response
         setFilteredData(response.activeCalls);
 
-        // Update call map with fresh data (only for active calls when filter is 'all')
-        if (responseTimeFilter === "all") {
-          // When showing active calls, update the map with fresh data
-          // This ensures real-time updates work correctly
+        if (currentFilter === "all") {
           const newMap = new Map<string, CallEvent>();
           response.activeCalls.forEach((call) => {
-            // Only add active calls to the map
             if (call.status === "PENDING" || call.status === "IN_PROGRESS") {
               newMap.set(call.id, call);
             }
           });
           setCallMap(newMap);
         } else {
-          // When showing resolved calls, clear the map (no real-time updates needed)
           setCallMap(new Map());
         }
       } catch (error) {
@@ -97,18 +164,15 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
     };
 
     fetchData();
-    // Refresh stats every 30 seconds (but calls update via WebSocket) - only if filter is 'all'
-    if (responseTimeFilter === "all") {
-      const interval = setInterval(() => {
-        fetchData();
-      }, 30000);
+    if ((filters.responseTimeFilter || "all") === "all") {
+      const interval = setInterval(fetchData, 30000);
       return () => clearInterval(interval);
     }
-  }, [responseTimeFilter, user]);
+  }, [filters, user]);
 
   // WebSocket real-time updates for call events - ONLY for "All Responses" filter
   useEffect(() => {
-    if (responseTimeFilter !== "all") {
+    if ((filters.responseTimeFilter || "all") !== "all") {
       setCallMap(new Map());
       return;
     }
@@ -131,9 +195,12 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
         `[Overview] MQTT Event: device=${deviceId}, unit=${unitNum}, status=${status}, isActive=${isActive}`,
       );
 
-      const filters: DashboardFilters = { responseTimeFilter: "all" };
+      const wsFilters: DashboardFilters = {
+        responseTimeFilter: "all",
+        dateRange: filters.dateRange,
+      };
       if (user?.role === "SNI" && user.stationAssignments?.[0]) {
-        filters.stationId = user.stationAssignments[0].stationId;
+        wsFilters.stationId = [user.stationAssignments[0].stationId];
       }
 
       if (!isActive) {
@@ -156,7 +223,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
 
       // Fetch fresh data - NO DELAY (Node.js already delayed the broadcast)
       apiService
-        .getOverview(filters)
+        .getOverview(wsFilters)
         .then((response) => {
           if (!isMounted) return;
 
@@ -164,7 +231,12 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
             `[Overview] API response: ${response.activeCalls.length} active calls, stats.activeCalls=${response.stats.activeCalls}`,
           );
 
-          setStats(response.stats);
+          setStats((prev) => ({
+            ...prev,
+            ...response.stats,
+            onTimeCallsCount:
+              (response.stats as any).onTimeCallsCount ?? prev.onTimeCallsCount,
+          }));
           setFilteredData(response.activeCalls);
 
           const newMap = new Map<string, CallEvent>();
@@ -197,7 +269,29 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
         )}`,
       );
     };
-  }, [responseTimeFilter, user]);
+  }, [filters.responseTimeFilter, filters.dateRange, user]);
+
+  // Derive unique room options from data
+  const roomOptions = useMemo(() => {
+    const set = new Set<string>();
+    filteredData.forEach((call) => {
+      if (call.room?.roomNumber) set.add(call.room.roomNumber);
+    });
+    return Array.from(set).sort();
+  }, [filteredData]);
+
+  const roomList = useMemo(() => {
+    return allRooms.length > 0 ? allRooms : roomOptions;
+  }, [allRooms, roomOptions]);
+
+  const roomDropdownItems = useMemo(
+    () =>
+      roomList.map((room) => ({
+        id: room,
+        displayName: `Room ${formatRoom(room)}`,
+      })),
+    [roomList],
+  );
 
   // Tick "now" every second so wait times update smoothly without refetch
   useEffect(() => {
@@ -208,18 +302,12 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
   }, []);
 
   // Format timestamp to local time (fix timezone issue)
-  // Database stores timestamps as UTC (from hardware), we need to display in local time
   const formatTimestamp = useCallback((timestamp: string): string => {
-    // JavaScript Date automatically handles timezone conversion
-    // If timestamp is stored as UTC in DB, new Date() will convert to local time
     const date = new Date(timestamp);
-
-    // Get local time components (Date methods automatically convert from UTC to local)
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = String(date.getDate()).padStart(2, "0");
 
-    // Format: MM/DD/YYYY, HH:MM:SS AM/PM
     const hour12 = date.getHours() % 12 || 12;
     const minutes = String(date.getMinutes()).padStart(2, "0");
     const seconds = String(date.getSeconds()).padStart(2, "0");
@@ -246,19 +334,78 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
     (timestamp: string): string => {
       const callTime = new Date(timestamp);
       if (Number.isNaN(callTime.getTime())) {
-        return "bg-gray-100 text-gray-500";
+        return "bg-slate-50 text-slate-400 border-slate-200/50";
       }
       const diffMins = Math.max(
         0,
         Math.floor((now.getTime() - callTime.getTime()) / 60000),
       );
 
-      if (diffMins < 3) return "bg-yellow-100 text-yellow-800";
-      if (diffMins < 5) return "bg-orange-100 text-orange-800";
-      return "bg-red-100 text-red-800";
+      if (diffMins < 3) return "bg-amber-50 text-amber-800 border-amber-100";
+      if (diffMins < 5) return "bg-orange-50 text-orange-800 border-orange-100";
+      return "bg-rose-50 text-rose-800 border-rose-100 animate-pulse";
     },
     [now],
   );
+
+  const getLocationLabel = useCallback((call: CallEvent): string => {
+    const portNumber =
+      call.port?.portNumber ||
+      (call as any).portNumber ||
+      (typeof call.port?.portId === "string"
+        ? call.port.portId.match(/(?:^|-)U(\d+)(?:-|$)/)?.[1]
+        : undefined);
+
+    if (call.room?.roomNumber && portNumber) {
+      return `${formatRoom(call.room.roomNumber)} - U${portNumber}`;
+    }
+
+    if (call.deviceId && portNumber) {
+      return `${call.deviceId} - U${portNumber}`;
+    }
+
+    return call.port?.portId || (call as any).portId || call.deviceId || "N/A";
+  }, []);
+
+  const handleSaveRemark = useCallback(async (eventId: string) => {
+    const remark = editingRemarks[eventId]?.trim();
+    if (!remark) return;
+    setSavingRemarks((prev) => ({ ...prev, [eventId]: true }));
+    try {
+      await apiService.updateRemarks(eventId, remark);
+      setFilteredData((prev) =>
+        prev.map((call) =>
+          call.id === eventId ? { ...call, remarks: remark } : call,
+        ),
+      );
+      setCallMap((prevMap) => {
+        const newMap = new Map(prevMap);
+        const call = newMap.get(eventId);
+        if (call) {
+          newMap.set(eventId, { ...call, remarks: remark });
+        }
+        return newMap;
+      });
+      setEditingRemarks((prev) => {
+        const next = { ...prev };
+        delete next[eventId];
+        return next;
+      });
+    } catch (err) {
+      console.error("Failed to save remark:", err);
+    } finally {
+      setSavingRemarks((prev) => ({ ...prev, [eventId]: false }));
+    }
+  }, [editingRemarks]);
+
+  const needsRemark = useCallback((call: CallEvent): boolean => {
+    if (user?.role !== "SNI") return false;
+    if (call.remarks) return false;
+    if (call.responseTimeSeconds !== null && call.responseTimeSeconds !== undefined) {
+      return call.responseTimeSeconds > 300;
+    }
+    return false;
+  }, [user]);
 
   const currentShift = getCurrentShift();
   const currentTime = new Date().toLocaleTimeString("en-US", {
@@ -280,53 +427,30 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
   }, [callMap]);
 
   // Sort data based on filter
-  // CRITICAL: Table count MUST match card count when filter is 'all'
-  // Card uses stats.activeCalls from COUNT query, table uses filteredData (same query result)
-  // When filter is 'all', both should show the exact same count
   const sortedData = useMemo(() => {
-    if (responseTimeFilter === "all") {
-      // For "All Responses", use filteredData (from API) to ensure sync with card
-      // filteredData comes from the same query that generates stats.activeCalls
-      // Filter to ensure only active calls are shown
-      const activeCallsFromAPI = [...filteredData].filter((call) => {
-        return call.status === "PENDING" || call.status === "IN_PROGRESS";
-      });
-
-      // Use real-time data (activeCallsList) only if:
-      // 1. It exists and has the same count as stats.activeCalls
-      // 2. All calls in the list are active (PENDING/IN_PROGRESS)
-      // 3. The count matches filteredData count
+    if (activeFilter === "all") {
+      // Show ALL calls (active + resolved) sorted by timestamp
       if (
         activeCallsList.length > 0 &&
-        activeCallsList.length === stats.activeCalls &&
-        activeCallsList.length === activeCallsFromAPI.length
+        activeCallsList.every((c) => c.status === "PENDING" || c.status === "IN_PROGRESS")
       ) {
-        const allActiveInList = activeCallsList.every(
-          (call) => call.status === "PENDING" || call.status === "IN_PROGRESS",
+        const merged = [...activeCallsList];
+        const activeIds = new Set(activeCallsList.map((c) => c.id));
+        filteredData
+          .filter((c) => !activeIds.has(c.id))
+          .forEach((c) => merged.push(c));
+        return merged.sort(
+          (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
         );
-        if (allActiveInList) {
-          // Use real-time data (all counts match and data is valid)
-          return [...activeCallsList].sort((a, b) => {
-            return (
-              new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-            );
-          });
-        }
       }
 
-      // Default to API data (filteredData) to ensure sync with card
-      // This ensures table count always matches card count
-      return activeCallsFromAPI.sort((a, b) => {
-        return (
-          new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-        );
-      });
+      return [...filteredData].sort(
+        (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
+      );
     } else {
-      // For resolved calls filters, use filteredData directly (backend already filtered by response time and current shift)
-      // Backend query filters by: status='RESOLVED', responseTimeSeconds range, and current shift timestamp
+      // For resolved calls filters, use filteredData directly
       return [...filteredData]
         .filter((call) => {
-          // Backend already filtered by responseTimeSeconds range and current shift, just verify status
           return (
             call.status === "RESOLVED" &&
             call.responseTimeSeconds !== null &&
@@ -339,13 +463,88 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
           );
         });
     }
-  }, [activeCallsList, filteredData, responseTimeFilter, stats.activeCalls]);
+  }, [activeCallsList, filteredData, activeFilter, stats.activeCalls]);
 
-  // Active calls count should always come from stats (not from sortedData)
-  // sortedData can be filtered resolved calls, but stats.activeCalls is always accurate
+  // Locally filtered displayed data
+  const displayedData = useMemo(() => {
+    let data = sortedData;
+    if (selectedRooms.length > 0) {
+      data = data.filter((call) =>
+        call.room?.roomNumber && selectedRooms.includes(call.room.roomNumber)
+      );
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      data = data.filter((call) =>
+        getLocationLabel(call).toLowerCase().includes(q) ||
+        (call.room?.roomNumber || "").toLowerCase().includes(q) ||
+        (call.station?.name || "").toLowerCase().includes(q) ||
+        (call.deviceId || "").toLowerCase().includes(q) ||
+        (typeof (call.room?.roomType as any) === "object"
+          ? ((call.room?.roomType as any)?.name || (call.room?.roomType as any)?.code || "")
+          : call.room?.roomType || ""
+        ).toLowerCase().includes(q) ||
+        (call.remarks || "").toLowerCase().includes(q)
+      );
+    }
+    return data;
+  }, [sortedData, selectedRooms, searchQuery]);
+
+  // Dynamically calculated stats based on selected room filter
+  const displayedStats = useMemo(() => {
+    if (selectedRooms.length === 0) {
+      return {
+        activeCalls: Number(stats.activeCalls || 0),
+        totalCalls: Number(stats.totalCalls || 0),
+        avgResponseTime: Number(stats.avgResponseTime || 0),
+        completionRate: Number(stats.completionRate || 0),
+        onTimeCallsCount: Number(stats.onTimeCallsCount || 0),
+      };
+    }
+
+    const roomCalls = filteredData.filter(
+      (call) => call.room?.roomNumber && selectedRooms.includes(call.room.roomNumber)
+    );
+
+    const activeCallsCountVal = roomCalls.filter(
+      (call) => call.status === "PENDING" || call.status === "IN_PROGRESS"
+    ).length;
+
+    const totalCalls = roomCalls.length;
+
+    const resolvedCalls = roomCalls.filter(
+      (call) => call.status === "RESOLVED"
+    );
+
+    const onTimeCalls = resolvedCalls.filter(
+      (call) => call.responseTimeSeconds !== null && call.responseTimeSeconds !== undefined && call.responseTimeSeconds < 300
+    ).length;
+
+    const totalResponseTime = resolvedCalls.reduce(
+      (acc, call) => acc + (call.responseTimeSeconds || 0),
+      0
+    );
+
+    const avgResponseTime = resolvedCalls.length > 0
+      ? Math.round(((totalResponseTime / resolvedCalls.length) / 60) * 10) / 10
+      : 0;
+
+    const completionRate = totalCalls > 0
+      ? (resolvedCalls.length / totalCalls) * 100
+      : 0;
+
+    return {
+      activeCalls: activeCallsCountVal,
+      totalCalls,
+      avgResponseTime,
+      completionRate,
+      onTimeCallsCount: onTimeCalls,
+    };
+  }, [filteredData, selectedRooms, stats]);
+
   const activeCallsCount = useMemo(() => {
-    return stats.activeCalls;
-  }, [stats.activeCalls]);
+    return displayedStats.activeCalls;
+  }, [displayedStats.activeCalls]);
 
   const responseTimeFilters = [
     { label: "All Responses", value: "all" as const },
@@ -356,197 +555,294 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
   ];
 
   return (
-    <div className="space-y-6 px-6 py-6">
+    <div className="ncs-page space-y-5">
       {/* Header */}
-      <div className="flex justify-between items-start mb-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             Overview Dashboard
           </h1>
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-slate-500 mt-0.5">
             Real-time monitoring of hospital call activities
           </p>
         </div>
 
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-3 self-stretch sm:self-auto justify-between sm:justify-start">
           {/* Shift Card */}
-          <div className="bg-blue-50 border border-blue-200 px-5 py-3 rounded-2xl text-center">
-            <div className="text-xs font-semibold tracking-wide text-[#4F90C0]">
-              CURRENT SHIFT
+          <div className="ncs-card px-5 py-2.5 text-center">
+            <div className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+              Current Shift
             </div>
-            <div className="text-sm font-semibold mt-1 text-[#4F90C0]">
+            <div className="text-sm font-bold mt-0.5 text-slate-900">
               {getShiftTiming(currentShift)}
             </div>
           </div>
 
           {/* Time */}
           <div className="text-right">
-            <div className="text-lg font-semibold text-gray-900">
+            <div className="text-lg font-bold text-slate-900 tabular-nums">
               {currentTime}
             </div>
-            <div className="text-sm text-gray-500">{currentDate}</div>
+            <div className="text-xs font-medium text-slate-400 mt-0.5">{currentDate}</div>
           </div>
         </div>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+      {/* Summary Cards - aligned with overall UI */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
         {/* Active Calls Card */}
-        <div className="bg-white rounded-lg shadow p-6">
+        <div className="ncs-card p-5 flex flex-col justify-between relative overflow-hidden group min-h-[140px]">
+
           <div className="flex items-start justify-between">
-            <div className="flex-1">
-              <p className="text-sm text-gray-600 mb-2">Active Calls</p>
-              <p className="text-3xl font-bold text-red-600 mb-2">
+            <div>
+              <p className="text-sm font-semibold text-slate-500">Active Calls</p>
+              <p className="text-3xl font-bold text-red-600 mb-1 ">
                 {activeCallsCount}
               </p>
-              <p className="text-xs text-gray-500">
-                Require immediate attention
-              </p>
             </div>
-            <Bell className="w-12 h-12 text-red-500 flex-shrink-0" />
+            <div className="p-3 text-red-500  ">
+              <Bell className="w-6 h-6" />
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-slate-50 flex items-center justify-between text-xs text-slate-500">
+            <span>Immediate attention</span>
+            <span className="font-semibold text-red-600 bg-red-50 px-2 py-0.5 rounded-full">Urgent</span>
           </div>
         </div>
 
         {/* Total Calls Card */}
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-start justify-between">
-            <div className="flex-1">
-              <p className="text-sm text-gray-600 mb-2">Total Calls</p>
-              <p className="text-3xl font-bold text-blue-600 mb-2">
-                {stats.totalCallsToday}
-              </p>
-              <p className="text-xs text-gray-500">
-                {currentShift} shift ({getShiftTiming(currentShift)})
-              </p>
-            </div>
-            <Activity className="w-12 h-12 text-blue-500 flex-shrink-0" />
-          </div>
-        </div>
+        <div className="ncs-card p-5 flex flex-col justify-between relative overflow-hidden group min-h-[140px]">
 
-        {/* Avg Response Time Card */}
-        <div className="bg-white rounded-lg shadow p-6">
           <div className="flex items-start justify-between">
-            <div className="flex-1">
-              <p className="text-sm text-gray-600 mb-2">Avg Response Time</p>
-              <p className="text-3xl font-bold text-green-600 mb-2">
-                {stats.avgResponseTime.toFixed(1)} min
+            <div>
+              <p className="text-sm font-semibold text-slate-500">Total Calls</p>
+              <p className="text-3xl font-bold text-blue-600 ">
+                {displayedStats.totalCalls}
               </p>
-              <p className="text-xs text-gray-500">Average response time</p>
             </div>
-            <Clock className="w-12 h-12 text-green-500 flex-shrink-0" />
+            <div className="p-3 text-blue-500">
+              <Activity className="w-6 h-6" />
+            </div>
+          </div>
+          <div className="mt-4 pt-2 border-t border-slate-100 flex items-center gap-3">
+
+            <span className="text-xs text-gray-600">
+              {currentShift} Shift
+            </span>
+
+            <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-1 py-1 rounded-full text-center">
+              {getShiftTiming(currentShift)}
+            </span>
+
+          </div>
+        </div>{/* Avg Response Time Card */}
+        <div className="ncs-card p-5 flex flex-col justify-between relative overflow-hidden group min-h-[140px]">
+
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-sm font-semibold text-slate-500">Avg Response</p>
+              <p className="text-3xl font-bold text-emerald-600">
+                {displayedStats.avgResponseTime.toFixed(1)}
+                <span className="text-sm ml-1">min</span>
+              </p>
+            </div>
+
+            <div className="p-3 text-emerald-500">
+              <Clock className="w-6 h-6" />
+            </div>
+          </div>
+
+          <div className="mt-2 pt-3 border-t border-slate-50 flex items-center justify-between text-xs text-slate-500">
+            <span>Average timing</span>
+            <span className="font-semibold text-emerald-600 bg-emerald-50 px-1 py-0.5 rounded-full text-center">
+              Target &lt; 5m
+            </span>
           </div>
         </div>
 
         {/* Completion Rate Card */}
-        <div className="bg-white rounded-lg shadow p-6">
+        <div className="ncs-card p-5 flex flex-col justify-between relative overflow-hidden group min-h-[140px]">
+
           <div className="flex items-start justify-between">
-            <div className="flex-1">
-              <p className="text-sm text-gray-600 mb-2">Completion Rate</p>
-              <p className="text-3xl font-bold text-purple-600 mb-2">
-                {stats.completionRate.toFixed(0)}%
-              </p>
-              <p className="text-xs text-gray-500">
-                {stats.totalCallsToday > 0
-                  ? `${Math.round(
-                      (stats.completionRate / 100) * stats.totalCallsToday,
-                    )} of ${stats.totalCallsToday} calls resolved`
-                  : "No calls today"}
+            <div>
+              <p className="text-sm font-semibold text-slate-500">Completion Rate</p>
+              <p className="text-3xl font-bold text-purple-600">
+                {displayedStats.completionRate.toFixed(0)}%
               </p>
             </div>
-            <CheckCircle className="w-12 h-12 text-purple-500 flex-shrink-0" />
+
+            <div className="p-3 text-purple-500">
+              <CheckCircle className="w-6 h-6" />
+            </div>
+          </div>
+
+          <div className="mt-4 pt-3 border-t border-slate-50 flex items-center justify-between text-xs text-slate-500">
+            <span>
+              {displayedStats.totalCalls > 0
+                ? `${Math.round(
+                  (displayedStats.completionRate / 100) *
+                  displayedStats.totalCalls
+                )} / ${displayedStats.totalCalls} resolved`
+                : "No calls today"}
+            </span>
           </div>
         </div>
-      </div>
 
-      {/* Active Calls Section */}
-      <div className="bg-white rounded-lg shadow">
-        <div className="p-6 border-b border-gray-200">
-          <div className="flex justify-between items-center">
+        {/* On-Time Calls Card */}
+        <div className="ncs-card p-5 flex flex-col justify-between relative overflow-hidden group min-h-[140px]">
+
+          <div className="flex items-start justify-between">
             <div>
-              <h2 className="text-xl font-semibold text-gray-900">
-                {responseTimeFilter === "all"
+              <p className="text-sm font-semibold text-slate-500">On-Time Calls %</p>
+              <p className="text-3xl font-bold text-indigo-600">
+                {displayedStats.totalCalls > 0
+                  ? (
+                    (displayedStats.onTimeCallsCount /
+                      displayedStats.totalCalls) *
+                    100
+                  ).toFixed(1)
+                  : "0.0"}
+                %
+              </p>
+            </div>
+
+            <div className="p-3 text-indigo-500">
+              <Activity className="w-6 h-6" />
+            </div>
+          </div>
+
+          <div className="mt-4 pt-3 border-t border-slate-50 flex items-center justify-between text-xs text-slate-500">
+            <span>Within 5 minutes</span>
+
+            <span className="font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
+              {displayedStats.onTimeCallsCount} calls
+            </span>
+          </div>
+        </div>
+
+
+
+
+
+      </div>
+      {/* Search Bar */}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+        <input
+          type="text"
+          placeholder="Search location, room, ward..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="h-[42px] w-full rounded-xl border border-slate-200 pl-9 pr-4 py-2 text-sm text-slate-700 outline-none focus:border-[#4F90C0] focus:ring-2 focus:ring-[#4F90C0]/25"
+        />
+      </div>
+      {/* Active Calls Section */}
+      <div className="ncs-panel">
+        <div className="ncs-panel-header">
+          <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold text-slate-900">
+                {activeFilter === "all"
                   ? "Active Calls"
                   : "Resolved Calls"}
               </h2>
-              <p className="text-sm text-gray-600 mt-1">
-                {responseTimeFilter === "all"
-                  ? "Showing all pending calls • Sorted by latest"
-                  : `Showing resolved calls ${
-                      responseTimeFilters
-                        .find((f) => f.value === responseTimeFilter)
-                        ?.label.toLowerCase() || ""
-                    } • Sorted by timestamp`}
+              <p className="text-xs text-slate-500 mt-1">
+                {activeFilter === "all"
+                  ? "Showing all active/pending nurse calls - sorted by latest"
+                  : `Showing resolved calls ${responseTimeFilters
+                    .find((f) => f.value === activeFilter)
+                    ?.label.toLowerCase() || ""
+                  } - sorted by timestamp`}
               </p>
             </div>
-            <div className="flex gap-3">
-              <select
-                value={responseTimeFilter}
-                onChange={(e) =>
-                  setResponseTimeFilter(
-                    e.target.value as typeof responseTimeFilter,
-                  )
-                }
-                className="px-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 cursor-pointer"
-              >
-                {responseTimeFilters.map((filter) => (
-                  <option key={filter.value} value={filter.value}>
-                    {filter.label}
-                  </option>
-                ))}
-              </select>
-              {user?.role === "ADMIN" && (
-                <>
-                  <button
-                    onClick={() => {
-                      const filterLabel =
-                        responseTimeFilters.find(
-                          (f) => f.value === responseTimeFilter,
-                        )?.label || "All Responses";
-                      exportOverviewToExcel(sortedData, filterLabel);
-                    }}
-                    style={{ backgroundColor: "#4F90C0" }}
-                    className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
+
+            <div className="flex w-full flex-col gap-3 2xl:w-auto 2xl:flex-row 2xl:items-center 2xl:justify-end">
+              <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap 2xl:w-auto 2xl:flex-nowrap 2xl:items-center 2xl:justify-end">
+                {/* Date Range Preset */}
+                <div className="w-full sm:w-44">
+                  <select
+                    value={dateRangePreset}
+                    onChange={(e) =>
+                      setDateRangePreset(
+                        e.target.value as typeof dateRangePreset,
+                      )
+                    }
+                    className="w-full"
                   >
-                    <Download className="w-4 h-4" />
-                    Export Excel
-                  </button>
-                  <button
-                    onClick={() => {
-                      const filterLabel =
-                        responseTimeFilters.find(
-                          (f) => f.value === responseTimeFilter,
-                        )?.label || "All Responses";
-                      const currentShift = getShiftTiming(getCurrentShift());
-                      const currentDate = new Date().toLocaleString("en-US", {
-                        weekday: "long",
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      });
-                      exportOverviewToPDF(
-                        stats,
-                        sortedData,
-                        filterLabel,
-                        currentShift,
-                        currentDate,
-                      );
-                    }}
-                    style={{ backgroundColor: "#4F90C0" }}
-                    className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
+                    <option value="current">Current Shift</option>
+                    <option value="24h">Last 24 Hours</option>
+                    <option value="7d">Last 7 Days</option>
+                    <option value="30d">Last 30 Days</option>
+                    <option value="custom">Custom Range</option>
+                  </select>
+                </div>
+
+                {/* Custom Date Range when custom is selected */}
+                {dateRangePreset === "custom" && (
+                  <>
+                    <input
+                      type="date"
+                      value={filters.dateRange?.start || ""}
+                      onChange={(e) =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          dateRange: {
+                            start: e.target.value,
+                            end: prev.dateRange?.end || new Date().toISOString().split("T")[0],
+                          },
+                        }))
+                      }
+                      className="h-[42px] w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-[#4F90C0] focus:ring-2 focus:ring-[#4F90C0]/25 sm:w-40"
+                    />
+                    <input
+                      type="date"
+                      value={filters.dateRange?.end || ""}
+                      onChange={(e) =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          dateRange: {
+                            start: prev.dateRange?.start || "",
+                            end: e.target.value,
+                          },
+                        }))
+                      }
+                      className="h-[42px] w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-[#4F90C0] focus:ring-2 focus:ring-[#4F90C0]/25 sm:w-40"
+                    />
+                  </>
+                )}
+
+                <UniversalDropdown
+                  label="Room"
+                  items={roomDropdownItems}
+                  selected={selectedRooms}
+                  onChange={setSelectedRooms}
+                  className="w-full sm:w-52"
+                />
+
+
+
+                {/* Response-time Filter */}
+                <div className="w-full sm:w-56">
+                  <select
+                    value={activeFilter}
+                    onChange={(e) => handleFilterChange(e.target.value)}
+                    className="w-full"
                   >
-                    <Download className="w-4 h-4" />
-                    Export PDF
-                  </button>
-                </>
-              )}
-              {(user?.role === "SNI" || user?.role === "HON") && (
+                    {responseTimeFilters.map((filter) => (
+                      <option key={filter.value} value={filter.value}>
+                        {filter.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {user?.role === "SNI" ? (
                 <button
                   onClick={() => {
                     const filterLabel =
                       responseTimeFilters.find(
-                        (f) => f.value === responseTimeFilter,
+                        (f) => f.value === activeFilter,
                       )?.label || "All Responses";
                     const currentShift = getShiftTiming(getCurrentShift());
                     const currentDate = new Date().toLocaleString("en-US", {
@@ -558,121 +854,172 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                       minute: "2-digit",
                     });
                     exportOverviewToPDF(
-                      stats,
-                      sortedData,
+                      displayedStats,
+                      displayedData,
                       filterLabel,
                       currentShift,
                       currentDate,
                     );
                   }}
-                  style={{ backgroundColor: "#4F90C0" }}
-                  className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
+                  className="ncs-btn ncs-btn-primary w-full shrink-0 sm:w-auto"
                 >
                   <Download className="w-4 h-4" />
                   Export PDF
                 </button>
-              )}
+              ) : user?.role === "ADMIN" || user?.role === "HON" || user?.role === "HN" ? (
+                <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 2xl:w-auto">
+                  <button
+                    onClick={() => {
+                      const filterLabel =
+                        responseTimeFilters.find(
+                          (f) => f.value === activeFilter,
+                        )?.label || "All Responses";
+                      exportOverviewToExcel(displayedData, filterLabel);
+                    }}
+                    className="ncs-btn ncs-btn-primary w-full shrink-0"
+                  >
+                    <Download className="w-4 h-4" />
+                    Export Excel
+                  </button>
+                  <button
+                    onClick={() => {
+                      const filterLabel =
+                        responseTimeFilters.find(
+                          (f) => f.value === activeFilter,
+                        )?.label || "All Responses";
+                      const currentShift = getShiftTiming(getCurrentShift());
+                      const currentDate = new Date().toLocaleString("en-US", {
+                        weekday: "long",
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      });
+                      exportOverviewToPDF(
+                        displayedStats,
+                        displayedData,
+                        filterLabel,
+                        currentShift,
+                        currentDate,
+                      );
+                    }}
+                    className="ncs-btn ncs-btn-primary w-full shrink-0"
+                  >
+                    <Download className="w-4 h-4" />
+                    Export PDF
+                  </button>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
 
         {loading || filterLoading ? (
-          <div className="p-12 text-center">
+          <div className="py-24 text-center">
             <div
               className="w-12 h-12 border-4 rounded-full animate-spin mx-auto mb-4"
               style={{ borderColor: "#4F90C0", borderTopColor: "transparent" }}
             ></div>
-            <p className="text-gray-600">
-              Loading {responseTimeFilter === "all" ? "active" : "resolved"}{" "}
-              calls...
+            <p className="text-sm text-slate-500 font-medium">
+              Loading {activeFilter === "all" ? "active" : "resolved"} calls...
             </p>
           </div>
-        ) : sortedData.length === 0 ? (
-          <div className="p-12 text-center">
-            <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
-            <p className="text-gray-600">
-              {responseTimeFilter === "all"
-                ? "No active calls at the moment"
-                : "No resolved calls found for this filter"}
+        ) : displayedData.length === 0 ? (
+          <div className="py-20 text-center max-w-md mx-auto">
+            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-emerald-50 text-emerald-500 mb-4 shadow-2xs border border-emerald-100/50">
+              <CheckCircle className="w-8 h-8 stroke-[1.5]" />
+            </div>
+            <h3 className="text-base font-bold text-slate-950 mb-1">
+              {activeFilter === "all"
+                ? "All Quiet • Excellent!"
+                : "No Records Found"}
+            </h3>
+            <p className="text-sm text-slate-400">
+              {activeFilter === "all"
+                ? "There are currently no active/pending nurse calls. All requests have been resolved."
+                : "We couldn't find any resolved calls fitting the selected criteria for this shift."}
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Location
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Room
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Type
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Station
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Time Logged
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    {responseTimeFilter === "all"
-                      ? "Wait Time"
-                      : "Response Time"}
-                  </th>
+            <table className="min-w-[1100px] w-full border-collapse">
+              <thead>
+                <tr className="bg-slate-50/75 border-b border-slate-100">
+                  {[
+                    { key: "location", label: "Location" },
+                    { key: "room.roomNumber", label: "Room" },
+                    { key: "room.roomType", label: "Type" },
+                    { key: "station.name", label: "Station" },
+                    { key: "timestamp", label: "Time Logged" },
+                    { key: "status", label: "Status" },
+                    { key: activeFilter === "all" ? "timestamp" : "responseTimeSeconds", label: activeFilter === "all" ? "Wait Time" : "Response Time" },
+                    ...(user?.role === "SNI" || user?.role === "ADMIN" || user?.role === "HON" || user?.role === "HN" ? [{ key: "remarks", label: "Remarks" }] : []),
+                  ].map((col) => (
+                    <th
+                      key={col.key}
+                      className="px-4 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider"
+                    >
+                      <div className="flex items-center gap-1.5 whitespace-nowrap">
+                        {col.label}
+                      </div>
+                    </th>
+                  ))}
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {sortedData.map((call) => {
+              <tbody className="bg-white divide-y divide-slate-100">
+                {displayedData.map((call) => {
                   return (
-                    <tr key={call.id}>
+                    <tr key={call.id} className="hover:bg-slate-50/40 transition-colors duration-150">
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center">
-                          <div
-                            className={`w-2 h-2 rounded-full mr-2 ${
-                              call.priority === "HIGH" ||
-                              call.priority === "CRITICAL"
+                        <div className="flex items-center gap-2.5">
+                          <div className="relative flex h-2.5 w-2.5">
+                            {(call.priority === "HIGH" || call.priority === "CRITICAL") && (
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                            )}
+                            <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${call.priority === "HIGH" || call.priority === "CRITICAL"
                                 ? "bg-red-500"
-                                : "bg-gray-400"
-                            }`}
-                          ></div>
-                          <span className="text-sm font-medium text-gray-900">
-                            {call.port?.portId || call.portId}
+                                : "bg-slate-400"
+                              }`}></span>
+                          </div>
+                          <span className="text-sm font-semibold text-slate-800 font-mono tracking-tight">
+                            {getLocationLabel(call)}
                           </span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {call.room?.roomNumber || "N/A"}
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-slate-700">
+                        {call.room?.roomNumber ? formatRoom(call.room.roomNumber) : "N/A"}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-500">
                         {typeof (call.room?.roomType as any) === "object"
                           ? (call.room?.roomType as any)?.name ||
-                            (call.room?.roomType as any)?.code ||
-                            "N/A"
+                          (call.room?.roomType as any)?.code ||
+                          "N/A"
                           : call.room?.roomType || "N/A"}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded-full">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-50 text-slate-600 border border-slate-200/50 shadow-3xs">
                           {call.station?.name || "N/A"}
                         </span>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-400">
                         {formatTimestamp(call.timestamp)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span
-                          className={`px-2 py-1 text-xs font-medium rounded-full ${
-                            call.status === "PENDING"
-                              ? "bg-yellow-100 text-yellow-800"
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${call.status === "PENDING"
+                              ? "bg-amber-50 text-amber-800 border-amber-100"
                               : call.status === "IN_PROGRESS"
-                                ? "bg-blue-100 text-blue-800"
-                                : "bg-green-100 text-green-800"
-                          }`}
+                                ? "bg-blue-50 text-blue-800 border-blue-100"
+                                : "bg-emerald-50 text-emerald-800 border-emerald-100"
+                            }`}
                         >
+                          <span className={`w-1.5 h-1.5 rounded-full ${call.status === "PENDING"
+                              ? "bg-amber-500 animate-pulse"
+                              : call.status === "IN_PROGRESS"
+                                ? "bg-blue-500 animate-pulse"
+                                : "bg-emerald-500"
+                            }`} />
                           {call.status === "PENDING"
                             ? "In Progress"
                             : call.status === "IN_PROGRESS"
@@ -681,27 +1028,70 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        {responseTimeFilter === "all" ? (
+                        {call.status === "PENDING" || call.status === "IN_PROGRESS" ? (
                           <div
-                            className={`px-3 py-1 rounded-lg text-sm font-medium flex items-center gap-1 ${getWaitTimeColor(
-                              call.timestamp,
-                            )}`}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-3xs border ${getWaitTimeColor(call.timestamp)
+                              }`}
                           >
-                            <Clock className="w-3 h-3" />
+                            <Clock className="w-3.5 h-3.5" />
                             {formatWaitTime(call.timestamp)}
                           </div>
                         ) : (
-                          <div className="px-3 py-1 rounded-lg text-sm font-medium flex items-center gap-1 bg-green-100 text-green-800">
-                            <Clock className="w-3 h-3" />
+                          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-100 shadow-3xs">
+                            <Clock className="w-3.5 h-3.5" />
                             {call.responseTimeSeconds !== null &&
-                            call.responseTimeSeconds !== undefined
+                              call.responseTimeSeconds !== undefined
                               ? `${Math.floor(
-                                  call.responseTimeSeconds / 60,
-                                )} min ${call.responseTimeSeconds % 60} sec`
+                                call.responseTimeSeconds / 60,
+                              )}m ${call.responseTimeSeconds % 60}s`
                               : "N/A"}
                           </div>
                         )}
                       </td>
+                      {(user?.role === "SNI" || user?.role === "ADMIN" || user?.role === "HON" || user?.role === "HN") && (
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          {call.remarks ? (
+                            <div className="relative group">
+                              <span className="text-sm text-slate-600 max-w-[200px] truncate block cursor-default">
+                                {call.remarks}
+                              </span>
+                              <div className="absolute bottom-full left-0 mb-1 hidden group-hover:block z-50">
+                                <div className="bg-gray-900 text-white text-xs rounded-lg px-3 py-2 max-w-xs shadow-lg whitespace-normal break-words">
+                                  {call.remarks}
+                                  <div className="absolute top-full left-3 -mt-px border-4 border-transparent border-t-gray-900" />
+                                </div>
+                              </div>
+                            </div>
+                          ) : user?.role === "SNI" && needsRemark(call) ? (
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                placeholder="Add remark..."
+                                value={editingRemarks[call.id] ?? ""}
+                                onChange={(e) =>
+                                  setEditingRemarks((prev) => ({
+                                    ...prev,
+                                    [call.id]: e.target.value,
+                                  }))
+                                }
+                                className="w-36 px-2 py-1 text-xs border border-rose-300 rounded bg-rose-50 focus:bg-white focus:border-rose-500 outline-none"
+                              />
+                              <button
+                                onClick={() => handleSaveRemark(call.id)}
+                                disabled={
+                                  savingRemarks[call.id] ||
+                                  !editingRemarks[call.id]?.trim()
+                                }
+                                className="px-2 py-1 text-xs font-semibold text-white bg-rose-600 rounded hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                              >
+                                {savingRemarks[call.id] ? "..." : "Save"}
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -710,20 +1100,20 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
           </div>
         )}
 
-        <div className="p-4 border-t border-gray-200 flex justify-between items-center text-sm text-gray-600">
+        <div className="p-4 border-t border-slate-100 flex justify-between items-center text-xs font-semibold text-slate-500 bg-slate-50/10">
           <span>
-            Showing {sortedData.length}{" "}
-            {responseTimeFilter === "all" ? "active" : "resolved"} call
-            {sortedData.length !== 1 ? "s" : ""}
+            Showing {displayedData.length}{" "}
+            {activeFilter === "all" ? "active" : "resolved"} call
+            {displayedData.length !== 1 ? "s" : ""}
           </span>
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-red-500"></div>
-              <span>Urgent</span>
+            <div className="flex items-center gap-1.5">
+              <div className="w-2 h-2 rounded-full bg-red-500 shadow-xs shadow-red-200"></div>
+              <span>Urgent Priority</span>
             </div>
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-gray-400"></div>
-              <span>Normal</span>
+            <div className="flex items-center gap-1.5">
+              <div className="w-2 h-2 rounded-full bg-slate-400"></div>
+              <span>Normal Priority</span>
             </div>
           </div>
         </div>

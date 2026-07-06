@@ -12,34 +12,41 @@
     "start": "node dist/src/server.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
     "seed": "tsx prisma/seed.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
-  "keywords": ["fastify", "mqtt", "websocket", "nurse-calling-system"],
+  "keywords": [
+    "fastify",
+    "mqtt",
+    "websocket",
+    "nurse-calling-system"
+  ],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "@fastify/cors": "^9.0.1",
     "@fastify/jwt": "^7.2.4",
+    "@fastify/multipart": "^8.3.1",
+    "@fastify/static": "^7.0.4",
     "@fastify/websocket": "^8.3.0",
     "@prisma/client": "^5.19.0",
     "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.5",
     "fastify": "^4.28.1",
     "mqtt": "^5.10.1",
-    "dotenv": "^16.4.5",
     "zod": "^3.23.8"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20.14.10",
     "@types/ws": "^8.5.10",
-    "prisma": "^5.19.0",
     "pino-pretty": "^10.3.1",
+    "prisma": "^5.19.0",
     "tsx": "^4.16.2",
     "typescript": "^5.5.3"
   }
 }
-

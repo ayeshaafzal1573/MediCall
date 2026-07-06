@@ -1,15 +1,28 @@
 #!/usr/bin/env python3
+import sys
+import io
+
+# Force UTF-8 encoding for stdout/stderr to handle emoji logging on Windows
+if sys.stdout and hasattr(sys.stdout, 'buffer'):
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+if sys.stderr and hasattr(sys.stderr, 'buffer'):
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+
 """
 Nurse Calling System - Independent MQTT Ingestion Script
 Connects to local MQTT broker, subscribes to device topics, and inserts data into PostgreSQL database.
 Includes HTTP fallback mechanism when MQTT connection is lost.
 """
 
+import sys
 import os
+import signal
+import ctypes  # Added for Windows QuickEdit fix
 import json
 import time
 import threading
 import logging
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional, Tuple
 from dataclasses import dataclass
@@ -26,10 +39,10 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Configure logging with UTF-8 encoding for Windows compatibility
-import sys
 
-# Create handlers with UTF-8 encoding
-file_handler = logging.FileHandler('ingestion.log', encoding='utf-8')
+# Create handlers with UTF-8 encoding and rotation
+from logging.handlers import RotatingFileHandler
+file_handler = RotatingFileHandler('ingestion.log', maxBytes=5*1024*1024, backupCount=5, encoding='utf-8')
 console_handler = logging.StreamHandler(sys.stdout)
 
 # Set UTF-8 encoding for console on Windows
@@ -48,11 +61,37 @@ logger = logging.getLogger(__name__)
 # Configuration
 MQTT_TOPIC_PREFIX = os.getenv('MQTT_TOPIC_PREFIX', 'ah/2/NCS')
 DATABASE_URL = os.getenv('DATABASE_URL')
-LOCAL_BROKER_URL = os.getenv('Local_Broker_URL', 'localhost')
+
+def get_local_ip():
+    """Detect local IP address of this machine"""
+    import socket
+    try:
+        # Create a temporary socket to determine the local IP
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        # Doesn't actually connect, but picks the right interface
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+# Detect if we should use localhost or auto-detect the local IP
+# If Mosquitto is running on the same machine, 127.0.0.1 is always safer
+LOCAL_BROKER_URL = os.getenv('Local_Broker_URL')
+if not LOCAL_BROKER_URL or LOCAL_BROKER_URL == 'localhost':
+    LOCAL_BROKER_URL = '127.0.0.1' 
+    print(f"[CONFIG] Using localhost (127.0.0.1) for broker")
+else:
+    # If a specific IP was provided but doesn't exist, we could auto-detect
+    # For now, we'll favor the .env but provide the option
+    pass
+
 LOCAL_BROKER_PORT = int(os.getenv('Local_Broker_PORT', '1883'))
 HEARTBEAT_TIMEOUT_SECONDS = 10
 HTTP_FALLBACK_INTERVAL_SECONDS = 10
 HTTP_REQUEST_TIMEOUT_SECONDS = 5
+ENABLE_AUTO_DEVICE_CREATION = os.getenv('ENABLE_AUTO_DEVICE_CREATION', 'true').lower() == 'true'
 
 # Topic patterns
 STATUS_TOPIC_PATTERN = f"{MQTT_TOPIC_PREFIX}/+/s"
@@ -859,12 +898,16 @@ class MQTTIngestionService:
         # Find device
         device = self.db.find_device_by_device_id(device_id)
         if not device:
-            # Auto-create device for testing (dummy devices)
-            logger.info(f"[STATUS] Device {device_id} not found in database, attempting auto-creation...")
-            ip_address = data.get('ip', None)
-            device = self.db.auto_create_device(device_id, ip_address)
-            if not device:
-                logger.warning(f"[STATUS] Failed to auto-create device {device_id}, skipping status processing")
+            # Auto-create device for testing (if enabled)
+            if ENABLE_AUTO_DEVICE_CREATION:
+                logger.info(f"[STATUS] Device {device_id} not found in database, attempting auto-creation...")
+                ip_address = data.get('ip', None)
+                device = self.db.auto_create_device(device_id, ip_address)
+                if not device:
+                    logger.warning(f"[STATUS] Failed to auto-create device {device_id}, skipping status processing")
+                    return
+            else:
+                logger.warning(f"[STATUS] Received message from unknown device {device_id} and auto-creation is DISABLED. Skipping.")
                 return
         
         # Parse payload: {ip, rs, ab, at, ntp, m}
@@ -952,11 +995,15 @@ class MQTTIngestionService:
         # Find device
         device = self.db.find_device_by_device_id(device_id)
         if not device:
-            # Auto-create device for testing (dummy devices)
-            logger.info(f"[EVENT] Device {device_id} not found in database, attempting auto-creation...")
-            device = self.db.auto_create_device(device_id)
-            if not device:
-                logger.warning(f"[EVENT] Failed to auto-create device {device_id}, skipping event processing")
+            # Auto-create device for testing (if enabled)
+            if ENABLE_AUTO_DEVICE_CREATION:
+                logger.info(f"[EVENT] Device {device_id} not found in database, attempting auto-creation...")
+                device = self.db.auto_create_device(device_id)
+                if not device:
+                    logger.warning(f"[EVENT] Failed to auto-create device {device_id}, skipping event processing")
+                    return
+            else:
+                logger.warning(f"[EVENT] Received event from unknown device {device_id} and auto-creation is DISABLED. Skipping.")
                 return
         
         # Check if device is in Test Mode - skip all event processing and database operations
@@ -967,7 +1014,35 @@ class MQTTIngestionService:
         # Find port
         port = self.db.find_port_by_device_and_unit(device['id'], unit_num)
         if not port:
-            logger.warning(f"[EVENT] Port not found for device {device_id}, unit {unit_num}")
+            logger.warning(f"[EVENT] Port not found for device {device_id}, unit {unit_num}. Attempting AUTO-CREATION...")
+            # Auto-create missing port and link to the same room as the device
+            port_id = f"{device_id}-U{unit_num}-{int(time.time())}"
+            port_type = 'TOILET' if unit_num == 6 else 'BED'
+            
+            # Use device's room if available
+            room_id = device.get('roomId')
+            
+            # Insert missing port into DB
+            conn = self.db.get_connection()
+            try:
+                with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                    cur.execute(
+                        "INSERT INTO device_ports (id, \"deviceId\", \"roomId\", \"portNumber\", \"portId\", \"portType\", \"displayName\", \"isActive\", \"createdAt\", \"updatedAt\") "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW()) RETURNING *",
+                        (str(uuid.uuid4()), device['id'], room_id, unit_num, port_id, port_type, f"Auto Unit {unit_num}", True)
+                    )
+                    port = cur.fetchone()
+                    conn.commit()
+                    logger.info(f"[EVENT] Successfully auto-created missing port {unit_num} for device {device_id}")
+            except Exception as e:
+                conn.rollback()
+                logger.error(f"[EVENT] Failed to auto-create port: {e}")
+                return
+            finally:
+                self.db.return_connection(conn)
+
+        if not port:
+            logger.warning(f"[EVENT] Port could not be found or created for device {device_id}, unit {unit_num}")
             return
         
         logger.debug(f"[EVENT] Found port {port.get('portId')} for device {device_id}, unit {unit_num}")
@@ -1055,6 +1130,7 @@ class MQTTIngestionService:
         logger.info(f"[CONFIG] MQTT Broker: {LOCAL_BROKER_URL}:{LOCAL_BROKER_PORT}")
         logger.info(f"[CONFIG] Topic Prefix: {MQTT_TOPIC_PREFIX}")
         logger.info(f"[CONFIG] Heartbeat Timeout: {HEARTBEAT_TIMEOUT_SECONDS}s")
+        logger.info(f"[CONFIG] Auto Device Creation: {'ENABLED' if ENABLE_AUTO_DEVICE_CREATION else 'DISABLED'}")
         logger.info("=" * 60)
         
         # Start heartbeat monitor
@@ -1082,9 +1158,61 @@ class MQTTIngestionService:
         logger.info("[SYSTEM] MQTT Ingestion Service stopped")
 
 
+def disable_quick_edit():
+    """
+    Disables QuickEdit mode in Windows CMD to prevent the script from 
+    getting stuck when the user clicks on the terminal window.
+    """
+    if os.name == 'nt':
+        try:
+            kernel32 = ctypes.windll.kernel32
+            # STD_INPUT_HANDLE = -10
+            h_stdin = kernel32.GetStdHandle(-10)
+            mode = ctypes.c_uint()
+            kernel32.GetConsoleMode(h_stdin, ctypes.byref(mode))
+            # ENABLE_QUICK_EDIT_MODE = 0x0040
+            # Clear the QuickEdit bit
+            mode.value &= ~0x0040
+            # ENABLE_EXTENDED_FLAGS = 0x0080 (necessary to make QuickEdit change stick)
+            mode.value |= 0x0080
+            kernel32.SetConsoleMode(h_stdin, mode)
+            print("[INFO] Windows QuickEdit mode disabled to prevent terminal freezing.")
+        except Exception as e:
+            print(f"[WARN] Failed to disable QuickEdit mode: {e}")
+
+
 def main():
     """Main entry point"""
     try:
+        logger.info("="*80)
+        logger.info("INGESTION SCRIPT STARTUP")
+        logger.info("="*80)
+        
+        # Validate environment variables
+        logger.info("[STARTUP] Checking environment variables...")
+        if not DATABASE_URL:
+            raise ValueError("❌ DATABASE_URL environment variable is required!")
+        logger.info(f"[STARTUP] ✅ DATABASE_URL configured")
+        logger.info(f"[STARTUP] ✅ MQTT Broker: {LOCAL_BROKER_URL}:{LOCAL_BROKER_PORT}")
+        logger.info(f"[STARTUP] ✅ MQTT Topic Prefix: {MQTT_TOPIC_PREFIX}")
+        
+        # Validate dependencies
+        logger.info("[STARTUP] Checking dependencies...")
+        try:
+            import paho.mqtt.client
+            logger.info(f"[STARTUP] ✅ paho-mqtt available")
+        except ImportError as e:
+            raise ImportError(f"❌ paho-mqtt not installed: {e}")
+        
+        try:
+            import psycopg2
+            logger.info(f"[STARTUP] ✅ psycopg2 available")
+        except ImportError as e:
+            raise ImportError(f"❌ psycopg2 not installed: {e}")
+        
+        logger.info("[STARTUP] All checks passed - starting service...")
+        logger.info("="*80)
+        
         service = MQTTIngestionService()
         service.start()
         
@@ -1098,10 +1226,15 @@ def main():
             service.stop()
     
     except Exception as e:
-        logger.error(f"[ERROR] Fatal error: {e}")
+        logger.error(f"[ERROR] Fatal error during startup: {e}")
+        logger.error(f"[ERROR] Traceback:", exc_info=True)
+        # Write error to stderr for Windows service debugging
+        import traceback
+        traceback.print_exc(file=sys.stderr)
         raise
 
 
 if __name__ == '__main__':
+    # Disable QuickEdit on Windows to prevent freezing
+    disable_quick_edit()
     main()
-

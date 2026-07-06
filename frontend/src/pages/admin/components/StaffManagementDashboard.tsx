@@ -7,9 +7,6 @@ import {
   X,
   Download,
   Upload,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
   Eye,
   EyeOff,
 } from "lucide-react";
@@ -33,7 +30,7 @@ const StaffManagementDashboard: React.FC = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [errorMessage] = useState("");
 
   // Auto-dismissing toast notification
   const [showToast, setShowToast] = useState(false);
@@ -93,11 +90,6 @@ const StaffManagementDashboard: React.FC = () => {
     }
   };
 
-  const showError = (message: string) => {
-    setErrorMessage(message);
-    setShowErrorModal(true);
-  };
-
   const showToastNotification = (
     message: string,
     type: "success" | "error" = "success",
@@ -155,16 +147,10 @@ const StaffManagementDashboard: React.FC = () => {
   const handleUpdateUser = async (): Promise<void> => {
     if (!selectedUser) return;
     try {
-      // Ensure role is a valid legacy enum value, otherwise fallback to SNI
-      const validLegacyRoles = ["ADMIN", "HON", "HN", "SNI"];
-      const legacyRole = validLegacyRoles.includes(formData.role)
-        ? formData.role
-        : "SNI";
-
       const updateData: any = {
         name: formData.name,
         email: formData.email,
-        role: legacyRole,
+        role: formData.role,
         roleId: formData.roleId || undefined,
         stationIds: formData.stationIds,
         shift: formData.shift,
@@ -205,12 +191,23 @@ const StaffManagementDashboard: React.FC = () => {
 
   const openEditModal = (userToEdit: User): void => {
     setSelectedUser(userToEdit);
+
+    // If no roleId set (legacy user), try to match by role code
+    let roleId = userToEdit.roleId || "";
+    let role = userToEdit.role;
+    if (!roleId && role) {
+      const matchedRole = roles.find((r) => r.code === role);
+      if (matchedRole) {
+        roleId = matchedRole.id;
+      }
+    }
+
     setFormData({
       email: userToEdit.email,
       password: "",
       name: userToEdit.name,
-      role: userToEdit.role,
-      roleId: userToEdit.roleId || "",
+      role: role,
+      roleId: roleId,
       stationIds: userToEdit.stationAssignments?.map((a) => a.stationId) || [],
       shift: (userToEdit as any).shift || "",
     });
@@ -330,7 +327,7 @@ const StaffManagementDashboard: React.FC = () => {
         console.error("Error importing Excel:", error);
         showToastNotification(
           error.message ||
-            "Failed to import Excel file. Please check the format.",
+          "Failed to import Excel file. Please check the format.",
           "error",
         );
       }
@@ -407,24 +404,23 @@ const StaffManagementDashboard: React.FC = () => {
     });
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-lg shadow">
-        <div className="p-6 border-b border-gray-200">
-          <div className="flex justify-between items-start mb-6">
+    <div className="ncs-page space-y-5">
+      <div className="ncs-panel">
+        <div className="ncs-panel-header">
+          <div className="flex flex-col xl:flex-row justify-between items-start gap-4 mb-5">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">
+              <h2 className="text-2xl font-bold text-slate-900 mb-1">
                 Staff Management
               </h2>
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-slate-500">
                 Manage hospital staff members and their role assignments
               </p>
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-2">
               {user?.role === "ADMIN" && (
                 <button
                   onClick={() => setShowCreateModal(true)}
-                  style={{ backgroundColor: "#4F90C0" }}
-                  className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
+                  className="ncs-btn ncs-btn-primary"
                 >
                   <UserPlus className="w-4 h-4" />
                   Add New Staff
@@ -432,24 +428,21 @@ const StaffManagementDashboard: React.FC = () => {
               )}
               <button
                 onClick={handleExportExcel}
-                style={{ backgroundColor: "#4F90C0" }}
-                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer flex items-center gap-2"
+                className="ncs-btn ncs-btn-primary"
               >
                 <Download className="w-4 h-4" />
                 Export Excel
               </button>
               <button
                 onClick={handleExportPDF}
-                style={{ backgroundColor: "#4F90C0" }}
-                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer flex items-center gap-2"
+                className="ncs-btn ncs-btn-primary"
               >
                 <Download className="w-4 h-4" />
                 Export PDF
               </button>
               <button
                 onClick={handleImportExcel}
-                style={{ backgroundColor: "#4F90C0" }}
-                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
+                className="ncs-btn ncs-btn-primary"
               >
                 <Upload className="w-4 h-4" />
                 Import Excel
@@ -459,21 +452,38 @@ const StaffManagementDashboard: React.FC = () => {
           <div className="flex justify-end mb-4">
             <button
               onClick={downloadStaffTemplate}
-              className="text-sm text-[#0D5A96] hover:underline cursor-pointer"
+              className="text-sm font-semibold text-[#4F90C0] hover:underline cursor-pointer"
             >
               Download Import Template
             </button>
           </div>
 
           {/* Search Bar */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+          <div className="relative group">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-blue-500 transition-colors duration-200 pointer-events-none" />
+
             <input
               type="text"
               placeholder="Search by name, email, or role..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent"
+              className="
+      w-full h-12
+      rounded-2xl
+      border border-slate-200
+      bg-white/90
+      pl-12 pr-4
+      text-sm text-slate-700
+      placeholder:text-slate-400
+      shadow-sm
+      transition-all duration-200
+      outline-none
+
+      hover:border-slate-300
+      focus:border-blue-500
+      focus:ring-4 focus:ring-blue-100
+      focus:shadow-md
+    "
             />
           </div>
         </div>
@@ -485,8 +495,8 @@ const StaffManagementDashboard: React.FC = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50">
+            <table className="ncs-table">
+              <thead>
                 <tr>
                   <th
                     onClick={() => handleSort("name")}
@@ -569,16 +579,15 @@ const StaffManagementDashboard: React.FC = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span
-                        className={`px-2 py-1 text-xs font-medium rounded-full ${
-                          u.role === "ADMIN" || u.roleRef?.code === "ADMIN"
-                            ? "bg-red-100 text-red-800"
-                            : u.role === "HON" ||
-                                u.role === "HN" ||
-                                u.roleRef?.code === "HON" ||
-                                u.roleRef?.code === "HN"
-                              ? "bg-blue-100 text-blue-800"
-                              : "bg-green-100 text-green-800"
-                        }`}
+                        className={`px-2 py-1 text-xs font-medium rounded-full ${u.role === "ADMIN" || u.roleRef?.code === "ADMIN"
+                          ? "bg-red-100 text-red-800"
+                          : u.role === "HON" ||
+                            u.role === "HN" ||
+                            u.roleRef?.code === "HON" ||
+                            u.roleRef?.code === "HN"
+                            ? "bg-blue-100 text-blue-800"
+                            : "bg-green-100 text-green-800"
+                          }`}
                       >
                         {u.roleRef?.name || u.role.replace(/_/g, " ")}
                       </span>
@@ -589,10 +598,10 @@ const StaffManagementDashboard: React.FC = () => {
                     <td className="px-6 py-4 text-sm text-gray-500">
                       {u.stationAssignments && u.stationAssignments.length > 0
                         ? u.stationAssignments
-                            .map(
-                              (assignment) => assignment.station?.name || "N/A",
-                            )
-                            .join(", ")
+                          .map(
+                            (assignment) => assignment.station?.name || "N/A",
+                          )
+                          .join(", ")
                         : "-"}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
@@ -748,28 +757,46 @@ const StaffManagementDashboard: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Assigned Wards
                 </label>
-                <select
-                  multiple
-                  value={formData.stationIds}
-                  onChange={(e) => {
-                    const selected = Array.from(
-                      e.target.selectedOptions,
-                      (option) => option.value,
-                    );
-                    setFormData({ ...formData, stationIds: selected });
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] min-h-[120px]"
-                >
-                  {stations.map((station) => (
-                    <option key={station.id} value={station.id}>
-                      {station.name} - Floor{" "}
-                      {station.floor?.floorNumber || "N/A"}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-gray-500 mt-1">
-                  Hold Ctrl/Cmd to select multiple wards
-                </p>
+                <div className="border border-gray-300 rounded-lg p-2 max-h-[180px] overflow-y-auto space-y-1">
+                  {stations.length === 0 ? (
+                    <p className="text-sm text-gray-400 text-center py-2">No wards available</p>
+                  ) : (
+                    stations.map((station) => {
+                      const isSelected = formData.stationIds.includes(station.id);
+                      return (
+                        <label
+                          key={station.id}
+                          className={`flex items-center gap-2 px-3 py-2 rounded-md cursor-pointer transition-colors ${isSelected
+                              ? "bg-blue-50 border border-blue-200"
+                              : "hover:bg-gray-50 border border-transparent"
+                            }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => {
+                              setFormData({
+                                ...formData,
+                                stationIds: isSelected
+                                  ? formData.stationIds.filter((id) => id !== station.id)
+                                  : [...formData.stationIds, station.id],
+                              });
+                            }}
+                            className="w-4 h-4 text-[#0D5A96] border-gray-300 rounded focus:ring-[#0D5A96]"
+                          />
+                          <span className="text-sm text-gray-700">
+                            {station.name} - Floor {station.floor?.floorNumber || "N/A"}
+                          </span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+                {formData.stationIds.length > 0 && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    {formData.stationIds.length} ward(s) selected
+                  </p>
+                )}
               </div>
               <div className="flex justify-end gap-3 pt-4">
                 <button
@@ -920,28 +947,46 @@ const StaffManagementDashboard: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Assigned Wards
                 </label>
-                <select
-                  multiple
-                  value={formData.stationIds}
-                  onChange={(e) => {
-                    const selected = Array.from(
-                      e.target.selectedOptions,
-                      (option) => option.value,
-                    );
-                    setFormData({ ...formData, stationIds: selected });
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] min-h-[120px]"
-                >
-                  {stations.map((station) => (
-                    <option key={station.id} value={station.id}>
-                      {station.name} - Floor{" "}
-                      {station.floor?.floorNumber || "N/A"}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-gray-500 mt-1">
-                  Hold Ctrl/Cmd to select multiple wards
-                </p>
+                <div className="border border-gray-300 rounded-lg p-2 max-h-[180px] overflow-y-auto space-y-1">
+                  {stations.length === 0 ? (
+                    <p className="text-sm text-gray-400 text-center py-2">No wards available</p>
+                  ) : (
+                    stations.map((station) => {
+                      const isSelected = formData.stationIds.includes(station.id);
+                      return (
+                        <label
+                          key={station.id}
+                          className={`flex items-center gap-2 px-3 py-2 rounded-md cursor-pointer transition-colors ${isSelected
+                              ? "bg-blue-50 border border-blue-200"
+                              : "hover:bg-gray-50 border border-transparent"
+                            }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => {
+                              setFormData({
+                                ...formData,
+                                stationIds: isSelected
+                                  ? formData.stationIds.filter((id) => id !== station.id)
+                                  : [...formData.stationIds, station.id],
+                              });
+                            }}
+                            className="w-4 h-4 text-[#0D5A96] border-gray-300 rounded focus:ring-[#0D5A96]"
+                          />
+                          <span className="text-sm text-gray-700">
+                            {station.name} - Floor {station.floor?.floorNumber || "N/A"}
+                          </span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+                {formData.stationIds.length > 0 && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    {formData.stationIds.length} ward(s) selected
+                  </p>
+                )}
               </div>
               <div className="flex justify-end gap-3 pt-4">
                 <button

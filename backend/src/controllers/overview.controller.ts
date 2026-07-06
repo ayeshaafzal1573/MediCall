@@ -1,6 +1,8 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import { prisma } from "../server";
 import { getUserAccessibleStations } from "../utils/rbac";
+import { getOutlierThreshold } from "../utils/config";
+import { getShiftTimingsFromDB } from "../utils/shift";
 
 export class OverviewController {
   /**
@@ -14,126 +16,108 @@ export class OverviewController {
 
     // Get accessible stations
     const stationIds = await getUserAccessibleStations(user.id, user.role);
+    const outlierThreshold = await getOutlierThreshold();
 
     // Build where clause
     const where: any = {
       eventType: "CALL",
-      stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
     };
 
-    if (startDate) {
-      where.timestamp = { ...where.timestamp, gte: new Date(startDate) };
+    if (stationIds.length > 0) {
+      where.stationId = { in: stationIds };
     }
-    if (endDate) {
-      where.timestamp = { ...where.timestamp, lte: new Date(endDate) };
-    }
+
     if (roomId) {
-      where.roomId = roomId;
+      const roomIds = typeof roomId === "string" ? roomId.split(",") : [roomId];
+      where.roomId = { in: roomIds };
     }
-    if (stationId && stationIds.includes(stationId)) {
-      where.stationId = stationId;
+    if (stationId) {
+      const requestedStations = typeof stationId === "string" ? stationId.split(",") : [stationId];
+      const allowedStations = stationIds.length > 0
+        ? requestedStations.filter((id) => stationIds.includes(id))
+        : requestedStations;
+      if (allowedStations.length > 0) {
+        where.stationId = { in: allowedStations };
+      }
     }
 
-    // Helper to get current shift time range (local server time)
-    const now = new Date();
-    const hour = now.getHours();
-    const minute = now.getMinutes();
-    const currentMinutes = hour * 60 + minute;
+    // Determine time window: use provided date range or fall back to current shift
+    const timings = await getShiftTimingsFromDB();
+    const timeToMinutes = (t: string) => {
+      const [h, m] = t.split(":").map(Number);
+      return h * 60 + m;
+    };
 
-    const morningStart = 8 * 60 + 30; // 08:30
-    const eveningStart = 14 * 60 + 30; // 14:30
-    const nightStart = 20 * 60 + 30; // 20:30
+    let timeWindowStart: Date;
+    let timeWindowEnd: Date;
 
-    let shiftStart: Date;
-    let shiftEnd: Date;
-
-    if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
-      // Morning shift today
-      shiftStart = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-        8,
-        30,
-        0,
-        0
-      );
-      shiftEnd = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-        14,
-        30,
-        0,
-        0
-      );
-    } else if (currentMinutes >= eveningStart && currentMinutes < nightStart) {
-      // Evening shift today
-      shiftStart = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-        14,
-        30,
-        0,
-        0
-      );
-      shiftEnd = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-        20,
-        30,
-        0,
-        0
-      );
+    if (startDate && endDate) {
+      timeWindowStart = new Date(startDate);
+      timeWindowEnd = new Date(endDate);
+      timeWindowEnd.setHours(23, 59, 59, 999);
     } else {
-      // Night shift: 20:30 - 08:30 next day
-      if (currentMinutes >= nightStart) {
-        // Same-day night start, next-day end
-        shiftStart = new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          now.getDate(),
-          20,
-          30,
-          0,
-          0
+      const now = new Date();
+      const hour = now.getHours();
+      const minute = now.getMinutes();
+      const currentMinutes = hour * 60 + minute;
+
+      const morningStart = timeToMinutes(timings.morningStart);
+      const eveningStart = timeToMinutes(timings.eveningStart);
+      const nightStart = timeToMinutes(timings.nightStart);
+
+      if (currentMinutes >= morningStart && currentMinutes < eveningStart) {
+        timeWindowStart = new Date(
+          now.getFullYear(), now.getMonth(), now.getDate(),
+          ...timings.morningStart.split(":").map(Number), 0, 0
         );
-        shiftEnd = new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          now.getDate() + 1,
-          8,
-          30,
-          0,
-          0
+        timeWindowEnd = new Date(
+          now.getFullYear(), now.getMonth(), now.getDate(),
+          ...timings.morningEnd.split(":").map(Number), 0, 0
+        );
+      } else if (currentMinutes >= eveningStart && currentMinutes < nightStart) {
+        timeWindowStart = new Date(
+          now.getFullYear(), now.getMonth(), now.getDate(),
+          ...timings.eveningStart.split(":").map(Number), 0, 0
+        );
+        timeWindowEnd = new Date(
+          now.getFullYear(), now.getMonth(), now.getDate(),
+          ...timings.eveningEnd.split(":").map(Number), 0, 0
+        );
+      } else if (currentMinutes >= nightStart) {
+        timeWindowStart = new Date(
+          now.getFullYear(), now.getMonth(), now.getDate(),
+          ...timings.nightStart.split(":").map(Number), 0, 0
+        );
+        const nextDay = new Date(now);
+        nextDay.setDate(nextDay.getDate() + 1);
+        timeWindowEnd = new Date(
+          nextDay.getFullYear(), nextDay.getMonth(), nextDay.getDate(),
+          ...timings.nightEnd.split(":").map(Number), 0, 0
         );
       } else {
-        // After midnight but before 08:30 → previous day's night shift
-        shiftStart = new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          now.getDate() - 1,
-          20,
-          30,
-          0,
-          0
+        timeWindowStart = new Date(
+          now.getFullYear(), now.getMonth(), now.getDate() - 1,
+          ...timings.nightStart.split(":").map(Number), 0, 0
         );
-        shiftEnd = new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          now.getDate(),
-          8,
-          30,
-          0,
-          0
+        timeWindowEnd = new Date(
+          now.getFullYear(), now.getMonth(), now.getDate(),
+          ...timings.nightEnd.split(":").map(Number), 0, 0
         );
       }
     }
 
+    // Add on-time calls count: resolved calls with responseTimeSeconds < 300 seconds (5 mins)
+    const onTimeCallsCount = await prisma.callEvent.count({
+      where: {
+        ...where,
+        status: "RESOLVED",
+        responseTimeSeconds: { gte: 0, lt: 300 },
+        timestamp: { gte: timeWindowStart, lt: timeWindowEnd },
+      },
+    });
+
     // Determine what to fetch based on responseTimeFilter
-    // "all" = Active calls (PENDING/IN_PROGRESS)
+    // "all" = All active and resolved calls of the shift
     // Other values = Resolved calls filtered by response time
     let callsQuery: any;
 
@@ -150,35 +134,19 @@ export class OverviewController {
       };
 
       const rangeFilter = responseTimeRanges[responseTimeFilter];
-      if (!rangeFilter) {
-        // Invalid filter, fall back to active calls - will be handled by !callsQuery check below
-      } else {
+      if (rangeFilter) {
         // Build the resolved calls where clause
         // For resolved calls with response time filter, always use shift timestamp (not startDate/endDate)
         // Prisma comparison operators (lt, gt, gte, lte) automatically exclude null values
         const resolvedWhere: any = {
-          eventType: "CALL", // Only CALL events, not RESET events
+          ...where,
           status: "RESOLVED",
           responseTimeSeconds: rangeFilter, // This automatically excludes null
           timestamp: {
-            gte: shiftStart,
-            lt: shiftEnd,
+            gte: timeWindowStart,
+            lt: timeWindowEnd,
           },
         };
-
-        // Set stationId filter
-        if (stationId && stationIds.includes(stationId)) {
-          // If specific stationId is provided and user has access, use it
-          resolvedWhere.stationId = stationId;
-        } else if (stationIds.length > 0) {
-          // Otherwise, use all accessible stations
-          resolvedWhere.stationId = { in: stationIds };
-        }
-
-        // Add roomId filter if provided
-        if (roomId) {
-          resolvedWhere.roomId = roomId;
-        }
 
         callsQuery = {
           where: resolvedWhere,
@@ -213,17 +181,13 @@ export class OverviewController {
     }
 
     if (!callsQuery) {
-      // Fallback to active calls if filter was invalid or 'all'
-      // Fetch active calls (PENDING or IN_PROGRESS status) for CURRENT SHIFT ONLY
-      // PENDING = Call is active and waiting to be resolved
-      // IN_PROGRESS = Call is being handled by a nurse
+      // Fetch all calls (active and resolved) of current shift when 'all' is selected
       callsQuery = {
         where: {
           ...where,
-          status: { in: ["PENDING", "IN_PROGRESS"] },
           timestamp: {
-            gte: shiftStart,
-            lt: shiftEnd,
+            gte: timeWindowStart,
+            lt: timeWindowEnd,
           },
         },
         include: {
@@ -270,14 +234,12 @@ export class OverviewController {
     });
 
     // ALWAYS calculate active calls count for stats (regardless of filter)
-    // Use the EXACT same query structure as when filter is 'all' to ensure sync
-    // This ensures card count matches table count when filter is 'all'
     const activeCallsStatsWhere = {
       ...where,
       status: { in: ["PENDING", "IN_PROGRESS"] },
       timestamp: {
-        gte: shiftStart,
-        lt: shiftEnd,
+        gte: timeWindowStart,
+        lt: timeWindowEnd,
       },
     };
 
@@ -285,26 +247,14 @@ export class OverviewController {
       where: activeCallsStatsWhere,
     });
 
-    // When filter is 'all', verify counts match (for debugging)
-    if (
-      (responseTimeFilter === "all" || !responseTimeFilter) &&
-      activeCalls.length !== activeCallsCountForStats
-    ) {
-      // If counts don't match, log a warning - they should match since queries are identical
-      // This helps debug sync issues
-      console.warn(
-        `[Dashboard] Active calls count mismatch: findMany returned ${activeCalls.length}, COUNT returned ${activeCallsCountForStats}. Using COUNT for card.`
-      );
-    }
-
     // Get total stats for the current shift window only
     // Total Calls = All CALL events in current shift (both resolved and in-progress)
     const shiftWhere = {
       ...where,
       eventType: "CALL", // Only count CALL events, not RESET events
       timestamp: {
-        gte: shiftStart,
-        lt: shiftEnd,
+        gte: timeWindowStart,
+        lt: timeWindowEnd,
       },
     };
 
@@ -312,8 +262,7 @@ export class OverviewController {
       where: shiftWhere,
     });
 
-    // Resolved calls = CALL events that have been resolved (have a corresponding RESET or status=RESOLVED)
-    // We check for CALL events that are RESOLVED, or we can check for RESET events in the same shift
+    // Resolved calls = CALL events that have been resolved
     const resolvedCalls = await prisma.callEvent.count({
       where: {
         ...shiftWhere,
@@ -321,17 +270,16 @@ export class OverviewController {
       },
     });
 
-    // Avg Response Time = Average of responseTimeSeconds from RESOLVED calls only
-    // We need to get RESOLVED CALL events that have responseTimeSeconds
+    // Avg Response Time = Average of responseTimeSeconds from RESOLVED calls only (outlier removal: lte 600)
     const avgResponseTimeResult = await prisma.callEvent.aggregate({
       where: {
+        ...where,
         eventType: "CALL",
         status: "RESOLVED",
-        responseTimeSeconds: { not: null },
-        stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
+        responseTimeSeconds: { not: null, lte: outlierThreshold },
         timestamp: {
-          gte: shiftStart,
-          lt: shiftEnd,
+          gte: timeWindowStart,
+          lt: timeWindowEnd,
         },
       },
       _avg: {
@@ -344,15 +292,16 @@ export class OverviewController {
 
     return {
       stats: {
-        activeCalls: activeCallsCountForStats, // Always use the separate active calls count (current shift only)
-        totalCallsToday: totalCalls,
+        activeCalls: activeCallsCountForStats, // Always use the separate active calls count
+        totalCalls: totalCalls,
+        onTimeCallsCount: onTimeCallsCount,
         avgResponseTime:
           avgResponseTimeSeconds > 0
             ? Math.round((avgResponseTimeSeconds / 60) * 10) / 10
             : 0, // Convert to minutes, round to 1 decimal
         completionRate: totalCalls > 0 ? (resolvedCalls / totalCalls) * 100 : 0,
       },
-      activeCalls: activeCalls, // This contains either active calls or resolved calls based on filter
+      activeCalls: activeCalls, // This contains active and resolved calls of the shift when 'all' is selected
       recentCalls: activeCalls.slice(0, 50),
     };
   }

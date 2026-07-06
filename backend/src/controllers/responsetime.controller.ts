@@ -2,6 +2,7 @@ import { FastifyRequest, FastifyReply } from "fastify";
 import { prisma } from "../server";
 import { getUserAccessibleStations } from "../utils/rbac";
 import { getCurrentShiftAsync } from "../utils/shift";
+import { getOutlierThreshold } from "../utils/config";
 
 export class ResponseTimeController {
   /**
@@ -16,11 +17,12 @@ export class ResponseTimeController {
     const stationIds = await getUserAccessibleStations(user.id, user.role);
     const currentShift = await getCurrentShiftAsync();
     const isShiftIncharge = user.role === "SNI";
+    const outlierThreshold = await getOutlierThreshold();
 
     // Base where clause for historical data
     const historicalWhere: any = {
       status: "RESOLVED",
-      responseTimeSeconds: { not: null },
+      responseTimeSeconds: { not: null, gte: 0 },
       stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
     };
 
@@ -40,10 +42,17 @@ export class ResponseTimeController {
       historicalWhere.timestamp = { ...historicalWhere.timestamp, lte: end };
     }
     if (roomId) {
-      historicalWhere.roomId = roomId;
+      const roomIds = typeof roomId === "string" ? roomId.split(",") : [roomId];
+      historicalWhere.roomId = { in: roomIds };
     }
-    if (stationId && stationIds.includes(stationId)) {
-      historicalWhere.stationId = stationId;
+    if (stationId) {
+      const requestedStations = typeof stationId === "string" ? stationId.split(",") : [stationId];
+      const allowedStations = stationIds.length > 0
+        ? requestedStations.filter((id) => stationIds.includes(id))
+        : requestedStations;
+      if (allowedStations.length > 0) {
+        historicalWhere.stationId = { in: allowedStations };
+      }
     }
 
     // Filter by response time range
@@ -79,58 +88,9 @@ export class ResponseTimeController {
       orderBy: { timestamp: "asc" },
     });
 
-    // Get today's resets for KPI cards (current shift stats)
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayEnd = new Date(today);
-    todayEnd.setHours(23, 59, 59, 999);
-
-    const currentStatsWhere: any = {
-      status: "RESOLVED",
-      responseTimeSeconds: { not: null },
-      stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
-      timestamp: {
-        gte: today,
-        lte: todayEnd,
-      },
-    };
-
-    if (roomId) {
-      currentStatsWhere.roomId = roomId;
-    }
-    if (stationId && stationIds.includes(stationId)) {
-      currentStatsWhere.stationId = stationId;
-    }
-
-    const todayResets = await prisma.callEvent.findMany({
-      where: currentStatsWhere,
-    });
-
-    // Calculate current shift stats (for KPI cards - today's data)
-    const currentShiftStats: Record<string, { avg: number; count: number }> = {
-      MORNING: { avg: 0, count: 0 },
-      EVENING: { avg: 0, count: 0 },
-      NIGHT: { avg: 0, count: 0 },
-    };
-
-    todayResets.forEach((reset) => {
-      if (reset.shift && reset.responseTimeSeconds !== null) {
-        currentShiftStats[reset.shift].avg += reset.responseTimeSeconds;
-        currentShiftStats[reset.shift].count += 1;
-      }
-    });
-
-    // Calculate averages for current shift stats
-    Object.keys(currentShiftStats).forEach((shift) => {
-      if (currentShiftStats[shift].count > 0) {
-        currentShiftStats[shift].avg =
-          currentShiftStats[shift].avg / currentShiftStats[shift].count;
-      }
-    });
-
     const responseTimes = resets
       .map((r) => r.responseTimeSeconds)
-      .filter((rt): rt is number => rt !== null);
+      .filter((rt): rt is number => rt !== null && rt >= 0 && rt <= outlierThreshold);
 
     // Group historical data by date and shift for trends
     // We need to track both sum and count to calculate averages
@@ -152,7 +112,11 @@ export class ResponseTimeController {
 
     resets.forEach((reset) => {
       const date = new Date(reset.timestamp).toISOString().split("T")[0];
-      const responseTime = reset.responseTimeSeconds || 0;
+      const responseTime = reset.responseTimeSeconds ?? 0;
+      // Skip negative values
+      if (responseTime < 0) {
+        return;
+      }
 
       if (responseTimeByShift[reset.shift] === undefined) {
         responseTimeByShift[reset.shift] = 0;
@@ -215,7 +179,6 @@ export class ResponseTimeController {
           ? responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length
           : 0,
       responseTimeByShift, // Historical averages
-      currentShiftStats, // Today's data for KPI cards
       trends,
       min: responseTimes.length > 0 ? Math.min(...responseTimes) : 0,
       max: responseTimes.length > 0 ? Math.max(...responseTimes) : 0,

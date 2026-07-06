@@ -64,4 +64,21 @@ export default async function authRoutes(fastify: FastifyInstance) {
     },
     AuthController.logout
   );
+
+  // Check pending remarks (for SNI)
+  fastify.get(
+    '/pending-remarks',
+    {
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+      ],
+    },
+    AuthController.checkPendingRemarks
+  );
 }

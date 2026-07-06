@@ -2,9 +2,6 @@ import { FastifyRequest, FastifyReply } from "fastify";
 import { prisma } from "../server";
 
 export class RolesController {
-  /**
-   * Get all roles
-   */
   static async getAll(request: FastifyRequest, reply: FastifyReply) {
     try {
       const roles = await prisma.role.findMany({
@@ -24,9 +21,6 @@ export class RolesController {
     }
   }
 
-  /**
-   * Get a single role by ID
-   */
   static async getById(request: FastifyRequest, reply: FastifyReply) {
     try {
       const { id } = request.params as { id: string };
@@ -51,9 +45,6 @@ export class RolesController {
     }
   }
 
-  /**
-   * Create a new role
-   */
   static async create(request: FastifyRequest, reply: FastifyReply) {
     try {
       const body = request.body as {
@@ -65,14 +56,12 @@ export class RolesController {
         canAccessAllShifts?: boolean;
       };
 
-      // Validate required fields
       if (!body.code || !body.name) {
         return reply
           .code(400)
           .send({ error: "Role identifier and name are required" });
       }
 
-      // Check if role code already exists
       const existingRole = await prisma.role.findUnique({
         where: { code: body.code.toUpperCase() },
       });
@@ -104,9 +93,6 @@ export class RolesController {
     }
   }
 
-  /**
-   * Update a role
-   */
   static async update(request: FastifyRequest, reply: FastifyReply) {
     try {
       const { id } = request.params as { id: string };
@@ -120,7 +106,6 @@ export class RolesController {
         isActive?: boolean;
       };
 
-      // Check if role exists
       const existingRole = await prisma.role.findUnique({
         where: { id },
       });
@@ -129,7 +114,6 @@ export class RolesController {
         return reply.code(404).send({ error: "Role not found" });
       }
 
-      // Prevent modifying system role code
       if (
         existingRole.isSystemRole &&
         body.code &&
@@ -140,7 +124,6 @@ export class RolesController {
           .send({ error: "Cannot modify identifier of system roles" });
       }
 
-      // Check for code conflicts if changing
       if (body.code && body.code.toUpperCase() !== existingRole.code) {
         const codeConflict = await prisma.role.findUnique({
           where: { code: body.code.toUpperCase() },
@@ -172,14 +155,10 @@ export class RolesController {
     }
   }
 
-  /**
-   * Delete a role
-   */
   static async delete(request: FastifyRequest, reply: FastifyReply) {
     try {
       const { id } = request.params as { id: string };
 
-      // Check if role exists
       const role = await prisma.role.findUnique({
         where: { id },
         include: {
@@ -193,12 +172,10 @@ export class RolesController {
         return reply.code(404).send({ error: "Role not found" });
       }
 
-      // Prevent deleting system roles
       if (role.isSystemRole) {
         return reply.code(400).send({ error: "Cannot delete system roles" });
       }
 
-      // Prevent deleting roles with assigned users
       if (role._count.users > 0) {
         return reply.code(400).send({
           error: `Cannot delete role. ${role._count.users} user(s) are assigned to this role.`,

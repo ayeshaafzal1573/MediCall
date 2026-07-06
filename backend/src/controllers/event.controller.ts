@@ -162,10 +162,11 @@ export class EventController {
       return reply.code(403).send({ error: 'Access denied' });
     }
 
-    // Calculate response time
+    // Calculate response time (ensure non‑negative)
     const resetTime = new Date();
     const callTime = event.timestamp;
-    const responseTimeSeconds = Math.floor((resetTime.getTime() - callTime.getTime()) / 1000);
+    const rawResponseTime = Math.floor((resetTime.getTime() - callTime.getTime()) / 1000);
+    const responseTimeSeconds = Math.max(0, rawResponseTime);
 
     // Update event
     const updatedEvent = await prisma.callEvent.update({
@@ -205,6 +206,30 @@ export class EventController {
         loggedBy: loggedBy || user.name,
         loggedByUserId: user.id,
       },
+    });
+
+    return { event: updatedEvent };
+  }
+
+  /**
+   * Update remarks for a call event (SNI only)
+   */
+  static async updateRemarks(request: FastifyRequest, reply: FastifyReply) {
+    const { eventId } = (request.params as any);
+    const { remarks } = (request.body as any);
+    const user = (request as any).user;
+
+    const event = await prisma.callEvent.findUnique({
+      where: { id: eventId },
+    });
+
+    if (!event) {
+      return reply.code(404).send({ error: 'Event not found' });
+    }
+
+    const updatedEvent = await prisma.callEvent.update({
+      where: { id: eventId },
+      data: { remarks },
     });
 
     return { event: updatedEvent };

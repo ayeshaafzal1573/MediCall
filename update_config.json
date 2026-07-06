@@ -1,0 +1,73 @@
+{
+    "update_scenarios": {
+        "full_install": {
+            "name": "Full Installation (Fresh Start)",
+            "description": "Complete fresh installation with database migrations and seeding",
+            "skip_migration": false,
+            "skip_seed": false,
+            "update_frontend": true,
+            "update_backend": true,
+            "update_ingestion": true,
+            "run_install_script": true
+        },
+        "frontend_backend_update": {
+            "name": "Frontend & Backend Update Only",
+            "description": "Update frontend and backend code without database changes",
+            "skip_migration": true,
+            "skip_seed": true,
+            "update_frontend": true,
+            "update_backend": true,
+            "update_ingestion": false,
+            "run_install_script": false
+        },
+        "full_update_no_migration": {
+            "name": "Full Update (No Migration)",
+            "description": "Update Frontend, Backend, and Ingestion services skipping database migrations",
+            "skip_migration": true,
+            "skip_seed": true,
+            "update_frontend": true,
+            "update_backend": true,
+            "update_ingestion": true,
+            "run_install_script": false
+        },
+        "backend_only_update": {
+            "name": "Backend Update Only",
+            "description": "Update only backend API code",
+            "skip_migration": true,
+            "skip_seed": true,
+            "update_frontend": false,
+            "update_backend": true,
+            "update_ingestion": false,
+            "run_install_script": false
+        },
+        "frontend_only_update": {
+            "name": "Frontend Update Only",
+            "description": "Update only frontend UI code",
+            "skip_migration": true,
+            "skip_seed": true,
+            "update_frontend": true,
+            "update_backend": false,
+            "update_ingestion": false,
+            "run_install_script": false
+        },
+        "database_migration": {
+            "name": "Database Migration Only",
+            "description": "Run database migrations and seeding without code update",
+            "skip_migration": false,
+            "skip_seed": true,
+            "update_frontend": false,
+            "update_backend": false,
+            "update_ingestion": false,
+            "run_install_script": false
+        }
+    },
+    "device_simulator": {
+        "enabled": true,
+        "test_mode": true,
+        "description": "Device simulator enabled for team testing in test mode",
+        "default_ip": "192.168.17.14",
+        "default_broker_host": "127.0.0.1",
+        "default_broker_port": 1883
+    },
+    "version": "1.0.0"
+}

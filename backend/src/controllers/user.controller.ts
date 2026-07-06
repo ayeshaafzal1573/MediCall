@@ -22,9 +22,6 @@ export class UserController {
         email: true,
         name: true,
         role: true,
-        shift: true,
-        isActive: true,
-        createdAt: true,
         roleId: true,
         roleRef: {
           select: {
@@ -36,6 +33,9 @@ export class UserController {
             canAccessAllShifts: true,
           },
         },
+        shift: true,
+        isActive: true,
+        createdAt: true,
         stationAssignments: {
           where: { isActive: true },
           include: {
@@ -93,7 +93,7 @@ export class UserController {
     const { email, password, name, role, roleId, stationIds, shift } =
       (request.body as any) || {};
 
-    // For dynamic roles, we'll check the role being assigned
+    // For dynamic roles, look up the role code
     let targetRoleCode = role;
     if (roleId) {
       const targetRole = await prisma.role.findUnique({
@@ -210,7 +210,7 @@ export class UserController {
             email,
             password: hashedPassword,
             name,
-            role: targetRoleCode as any,
+            role: role as any || "SNI",
             roleId,
             shift: shift || null,
           },

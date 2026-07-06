@@ -2,6 +2,21 @@
 REM NCS Production Build Script
 REM Builds frontend, backend, and creates single .exe
 
+REM Add Python to PATH
+set PATH=C:\Users\hc\AppData\Local\Programs\Python\Python314;C:\Users\hc\AppData\Local\Programs\Python\Python314\Scripts;%PATH%
+
+REM Parse optional flags
+set "SKIP_MIGRATE=0"
+set "MODE_14=0"
+set "FRONTEND_ONLY=0"
+if "%1"=="skip-migrate" set "SKIP_MIGRATE=1"
+if "%1"=="14" set "MODE_14=1"
+if "%1"=="frontend-only" set "FRONTEND_ONLY=1"
+
+
+REM Set default local broker IP
+set "LOCAL_BROKER_URL=192.168.17.14"
+
 echo ========================================
 echo NCS Production Builder
 echo ========================================
@@ -42,10 +57,10 @@ echo   - npm: OK
 
 REM Check PyInstaller
 python -m pip show pyinstaller >nul 2>&1
-if %ERRORLEVEL% NEQ 0 (
+if errorlevel 1 (
     echo   - PyInstaller: Not installed, installing...
     python -m pip install pyinstaller
-    if %ERRORLEVEL% NEQ 0 (
+    if errorlevel 1 (
         echo ERROR: Failed to install PyInstaller
         pause
         exit /b 1
@@ -56,6 +71,65 @@ echo   - PyInstaller: OK
 echo.
 echo [✓] All prerequisites satisfied
 echo.
+
+REM ============================================================
+REM FRONTEND-ONLY MODE: Build frontend and exit
+REM ============================================================
+if "%FRONTEND_ONLY%"=="1" (
+    echo.
+    echo ========================================
+    echo  Frontend-Only Build Mode
+    echo ========================================
+    echo.
+
+    cd frontend
+    if not exist "package.json" (
+        echo ERROR: frontend/package.json not found!
+        cd ..
+        pause
+        exit /b 1
+    )
+
+    REM Install dependencies if needed
+    if not exist "node_modules" (
+        echo   Installing frontend dependencies...
+        call npm install
+        if %ERRORLEVEL% NEQ 0 (
+            echo ERROR: Frontend npm install failed
+            cd ..
+            pause
+            exit /b 1
+        )
+    )
+
+    echo   Building Vite project...
+    call npm run build
+    if %ERRORLEVEL% NEQ 0 (
+        echo ERROR: Frontend build failed
+        cd ..
+        pause
+        exit /b 1
+    )
+
+    if not exist "dist" (
+        echo ERROR: frontend/dist not created!
+        cd ..
+        pause
+        exit /b 1
+    )
+
+    cd ..
+    echo.
+    echo ========================================
+    echo  Frontend Build Successful!
+    echo ========================================
+    echo.
+    echo   frontend/dist/ is ready.
+    echo   Run option 17 in NCS_Software.exe to deploy it.
+    echo.
+    pause
+    exit /b 0
+)
 
 REM Step 2: Build Backend
 echo [2/4] Building backend...
@@ -79,6 +153,41 @@ if not exist "node_modules" (
         pause
         exit /b 1
     )
+)
+
+REM Conditional Prisma migration
+set "PRISMA_DONE=0"
+if "%MODE_14%"=="1" (
+    echo   [14 Mode] Running prisma generate + migrate deploy...
+    call npm run prisma:generate
+    if %ERRORLEVEL% NEQ 0 (
+        echo ERROR: Prisma generate failed
+        cd ..
+        pause
+        exit /b 1
+    )
+    call npm run prisma:migrate:deploy
+    if %ERRORLEVEL% NEQ 0 (
+        echo ERROR: Prisma migrate deploy failed
+        cd ..
+        pause
+        exit /b 1
+    )
+    echo   [OK] 14 Mode done
+    set "PRISMA_DONE=1"
+)
+if "%PRISMA_DONE%"=="0" if "%SKIP_MIGRATE%"=="0" (
+    echo   Running Prisma migration...
+    call npm run prisma:migrate
+    if %ERRORLEVEL% NEQ 0 (
+        echo ERROR: Prisma migration failed
+        cd ..
+        pause
+        exit /b 1
+    )
+)
+if "%PRISMA_DONE%"=="0" if "%SKIP_MIGRATE%"=="1" (
+    echo   Skipping Prisma migration as per flag
 )
 
 REM Build TypeScript
@@ -226,7 +335,7 @@ echo.
 echo This may take 5-10 minutes...
 echo.
 
-pyinstaller --clean --noconfirm NCS_Software.spec
+python -m PyInstaller --clean --noconfirm NCS_Software.spec
 
 if %ERRORLEVEL% NEQ 0 (
     echo.

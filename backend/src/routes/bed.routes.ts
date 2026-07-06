@@ -5,6 +5,11 @@ import { z } from "zod";
 const prisma = new PrismaClient();
 
 // Helper functions for auto-generation
+const defaultPortDisplayName = (portType: "BED" | "TOILET", roomNumber: string): string => {
+  const label = portType === "BED" ? "Bed" : "Toilet";
+  return `${label} - Room ${roomNumber}`;
+};
+
 const generatePortId = async (
   roomNumber: string,
   portType: "BED" | "TOILET"
@@ -78,6 +83,7 @@ const updateBedSchema = z.object({
   deviceId: z.string().uuid().optional().nullable(), // Can be null or undefined
   roomId: z.string().uuid().optional(), // Room ID can be updated
   portNumber: z.number().int().min(1).max(20).optional(),
+  portId: z.string().optional(), // Preserve custom portId if supplied
   portType: z.enum(["BED", "TOILET"]).optional(),
   displayName: z.string().optional(),
   mqttTopic: z.string().optional(),
@@ -202,7 +208,7 @@ const bedRoutes: FastifyPluginAsync = async (fastify) => {
         portNumber = 1;
       }
 
-      // Auto-generate portId based on SELECTED room (not device's room)
+      // Auto-generate portId only if not provided (custom IDs are preserved)
       const portId =
         inputData.portId ??
         (await generatePortId(room.roomNumber, inputData.portType));
@@ -224,7 +230,9 @@ const bedRoutes: FastifyPluginAsync = async (fastify) => {
           portId: portId, // Guaranteed to be string
           portType: inputData.portType,
           mqttTopic: mqttTopic, // Can be empty string for unassigned
-          displayName: inputData.displayName,
+          displayName:
+            inputData.displayName?.trim() ||
+            defaultPortDisplayName(inputData.portType, room.roomNumber),
           isActive: inputData.isActive,
           notes: inputData.notes,
         },
@@ -319,17 +327,19 @@ const bedRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      // Only regenerate portId if roomId or portType actually changed
+      // Only regenerate portId if roomId or portType changed AND no custom portId supplied
       const roomChanged = data.roomId && data.roomId !== existingBed.roomId;
-      const portTypeChanged =
-        data.portType && data.portType !== existingBed.portType;
+      const portTypeChanged = data.portType && data.portType !== existingBed.portType;
 
-      if (roomChanged || portTypeChanged) {
+      if ((roomChanged || portTypeChanged) && !data.portId) {
         const newPortId = await generatePortId(
           targetRoom.roomNumber,
           targetPortType
         );
         updateData.portId = newPortId;
+      } else if (data.portId) {
+        // Preserve the custom portId provided in the request
+        updateData.portId = data.portId;
       }
 
       // Regenerate MQTT topic if device or port number changed
@@ -395,36 +405,50 @@ const bedRoutes: FastifyPluginAsync = async (fastify) => {
       for (const bedData of beds) {
         const inputData = createBedSchema.parse(bedData);
 
-        // Get device for auto-generation
-        const device = await prisma.device.findUnique({
-          where: { id: inputData.deviceId },
-          include: { room: true },
+        // Get room for portId/displayName generation
+        const room = await prisma.room.findUnique({
+          where: { id: inputData.roomId },
         });
 
-        if (!device) {
-          throw new Error(`Device not found: ${inputData.deviceId}`);
+        if (!room) {
+          throw new Error(`Room not found: ${inputData.roomId}`);
+        }
+
+        // Get device for auto-generation (optional)
+        let device = null;
+        if (inputData.deviceId) {
+          device = await prisma.device.findUnique({
+            where: { id: inputData.deviceId },
+          });
+
+          if (!device) {
+            throw new Error(`Device not found: ${inputData.deviceId}`);
+          }
         }
 
         const portNumber =
           inputData.portNumber ??
-          (await autoAssignPortNumber(inputData.deviceId!, inputData.portType));
+          (inputData.deviceId
+            ? await autoAssignPortNumber(inputData.deviceId, inputData.portType)
+            : 1);
         const portId =
           inputData.portId ??
-          (await generatePortId(
-            device.room?.roomNumber || "",
-            inputData.portType
-          ));
+          (await generatePortId(room.roomNumber, inputData.portType));
         const mqttTopic =
-          inputData.mqttTopic ?? generateMqttTopic(device.deviceId, portNumber);
+          inputData.mqttTopic ??
+          (device ? generateMqttTopic(device.deviceId, portNumber) : "");
 
         const bed = await prisma.devicePort.create({
           data: {
-            deviceId: inputData.deviceId,
+            deviceId: inputData.deviceId || null,
+            roomId: inputData.roomId,
             portNumber: portNumber,
             portId: portId,
             portType: inputData.portType,
             mqttTopic: mqttTopic,
-            displayName: inputData.displayName,
+            displayName:
+              inputData.displayName?.trim() ||
+              defaultPortDisplayName(inputData.portType, room.roomNumber),
             isActive: inputData.isActive,
             notes: inputData.notes,
           },

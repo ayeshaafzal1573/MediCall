@@ -151,13 +151,19 @@ export const exportCallsFrequencyToExcel = (data: {
   ];
 
   // Trends sheet
-  const trendsData = data.trends.map((trend) => ({
-    Date: trend.date,
-    Morning: trend.morning,
-    Evening: trend.evening,
-    Night: trend.night,
-    Total: trend.morning + trend.evening + trend.night,
-  }));
+  const trendsData = data.trends.map((trend) => {
+    const total = trend.morning + trend.evening + trend.night;
+    return {
+      Date: trend.date,
+      Morning: trend.morning,
+      Evening: trend.evening,
+      Night: trend.night,
+      Total: total,
+      "Morning %": total > 0 ? Math.round((trend.morning / total) * 100) : 0,
+      "Evening %": total > 0 ? Math.round((trend.evening / total) * 100) : 0,
+      "Night %": total > 0 ? Math.round((trend.night / total) * 100) : 0,
+    };
+  });
 
   const workbook = XLSX.utils.book_new();
 

@@ -3,7 +3,6 @@ import { RolesController } from "../controllers/roles.controller";
 import { requireManager, requireAdmin } from "../middleware/rbac.middleware";
 
 export default async function rolesRoutes(fastify: FastifyInstance) {
-  // Get all roles (protected, managers and above can view)
   fastify.get(
     "/roles",
     {
@@ -20,7 +19,6 @@ export default async function rolesRoutes(fastify: FastifyInstance) {
     RolesController.getAll,
   );
 
-  // Get single role by ID (protected)
   fastify.get(
     "/roles/:id",
     {
@@ -37,7 +35,6 @@ export default async function rolesRoutes(fastify: FastifyInstance) {
     RolesController.getById,
   );
 
-  // Create a new role (Admin only)
   fastify.post(
     "/roles",
     {
@@ -55,7 +52,6 @@ export default async function rolesRoutes(fastify: FastifyInstance) {
     RolesController.create,
   );
 
-  // Update a role (Admin only)
   fastify.put(
     "/roles/:id",
     {
@@ -73,7 +69,6 @@ export default async function rolesRoutes(fastify: FastifyInstance) {
     RolesController.update,
   );
 
-  // Delete a role (Admin only)
   fastify.delete(
     "/roles/:id",
     {

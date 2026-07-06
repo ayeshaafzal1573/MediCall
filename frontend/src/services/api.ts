@@ -9,9 +9,18 @@ import type {
   BrokerStatus,
 } from "../types";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+declare global {
+  interface Window {
+    NCS_CONFIG?: {
+      VITE_API_URL?: string;
+    };
+  }
+}
+
+const API_URL = window.NCS_CONFIG?.VITE_API_URL || import.meta.env.VITE_API_URL || "http://localhost:3000";
 
 class ApiService {
+  public baseUrl = API_URL;
   private getToken(): string | null {
     return localStorage.getItem("token");
   }
@@ -117,10 +126,18 @@ class ApiService {
       queryParams.append("endDate", filters.dateRange.end);
     }
     if (filters?.roomId) {
-      queryParams.append("roomId", filters.roomId);
+      if (Array.isArray(filters.roomId)) {
+        filters.roomId.forEach((id) => queryParams.append("roomId", id));
+      } else {
+        queryParams.append("roomId", filters.roomId);
+      }
     }
     if (filters?.stationId) {
-      queryParams.append("stationId", filters.stationId);
+      if (Array.isArray(filters.stationId)) {
+        filters.stationId.forEach((id) => queryParams.append("stationId", id));
+      } else {
+        queryParams.append("stationId", filters.stationId);
+      }
     }
 
     const query = queryParams.toString();
@@ -132,7 +149,6 @@ class ApiService {
   async getResponseTime(filters?: DashboardFilters): Promise<{
     avgResponseTime: number;
     responseTimeByShift: Record<string, number>;
-    currentShiftStats: Record<string, { avg: number; count: number }>;
     trends: Array<{
       date: string;
       morning: number;
@@ -150,10 +166,18 @@ class ApiService {
       queryParams.append("endDate", filters.dateRange.end);
     }
     if (filters?.roomId) {
-      queryParams.append("roomId", filters.roomId);
+      if (Array.isArray(filters.roomId)) {
+        filters.roomId.forEach(id => queryParams.append('roomId', id));
+      } else {
+        queryParams.append('roomId', filters.roomId);
+      }
     }
     if (filters?.stationId) {
-      queryParams.append("stationId", filters.stationId);
+      if (Array.isArray(filters.stationId)) {
+        filters.stationId.forEach(id => queryParams.append('stationId', id));
+      } else {
+        queryParams.append('stationId', filters.stationId);
+      }
     }
     if (filters?.responseTimeFilter && filters.responseTimeFilter !== "all") {
       queryParams.append("responseTimeFilter", filters.responseTimeFilter);
@@ -208,6 +232,17 @@ class ApiService {
       {
         method: "PUT",
         body: JSON.stringify(deviceData),
+      },
+    );
+  }
+
+  async deleteDevice(
+    deviceId: string,
+  ): Promise<{ success: boolean; message: string }> {
+    return this.request<{ success: boolean; message: string }>(
+      `/api/devices/${deviceId}`,
+      {
+        method: "DELETE",
       },
     );
   }
@@ -294,6 +329,37 @@ class ApiService {
     });
   }
 
+  async updateRemarks(
+    eventId: string,
+    remarks: string,
+  ): Promise<{ event: CallEvent }> {
+    return this.request<{ event: CallEvent }>(
+      `/api/events/${eventId}/remarks`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ remarks }),
+      },
+    );
+  }
+
+  async checkPendingRemarks(): Promise<{
+    pendingCount: number;
+    pendingCalls: Array<{
+      id: string;
+      portId: string;
+      portDisplayName: string | null;
+      portDeviceId: string | null;
+      deviceId: string | null;
+      roomNumber: string | null;
+      stationName: string | null;
+      status: string;
+      responseTimeSeconds: number | null;
+      timestamp: string;
+    }>;
+  }> {
+    return this.request("/api/auth/pending-remarks");
+  }
+
   async logEvent(
     eventId: string,
     loggedBy: string,
@@ -316,6 +382,42 @@ class ApiService {
   }> {
     return this.request(`/api/mqtt/broker/switch/${brokerType}`, {
       method: "POST",
+    });
+  }
+
+  async getBrokerConfig(): Promise<{
+    nodeEnv: string;
+    host: string;
+    port: number;
+    logLevel: string;
+    jwtSecret: string;
+    localBrokerUrl: string;
+    localBrokerPort: number;
+    cloudBrokerUrl: string;
+    cloudBrokerPort: number;
+    databaseUrl: string;
+  }> {
+    return this.request("/api/mqtt/config");
+  }
+
+  async updateBrokerConfig(config: {
+    nodeEnv?: string;
+    host?: string;
+    port?: number;
+    logLevel?: string;
+    jwtSecret?: string;
+    localBrokerUrl?: string;
+    localBrokerPort?: number;
+    cloudBrokerUrl?: string | null;
+    cloudBrokerPort?: number | null;
+    databaseUrl?: string | null;
+  }): Promise<{
+    success: boolean;
+    message: string;
+  }> {
+    return this.request("/api/mqtt/config", {
+      method: "PUT",
+      body: JSON.stringify(config),
     });
   }
 
@@ -722,8 +824,41 @@ class ApiService {
     return this.request<{ configs: any[] }>("/api/led-indicators");
   }
 
-  async getActiveLEDIndicatorConfig(): Promise<{ config: any }> {
-    return this.request<{ config: any }>("/api/led-indicators/active");
+  async getActiveLEDIndicatorConfig(): Promise<{ config: LEDIndicatorConfig }> {
+    const response = await this.api.get<{ config: LEDIndicatorConfig }>('/led-indicator-config');
+    return response.data;
+  }
+
+  // Notification Config
+  async getNotificationConfig(): Promise<any> {
+    return this.request<any>("/api/notification-config");
+  }
+
+  async updateNotificationConfig(id: string, data: any): Promise<any> {
+    return this.request<any>(`/api/notification-config/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async uploadAudio(file: File): Promise<{ success: boolean; path: string }> {
+    const formData = new FormData();
+    formData.append('audio', file);
+    
+    const response = await fetch(`${this.baseUrl}/api/upload-audio`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to upload audio');
+    }
+
+    return response.json();
   }
 
   async getLEDIndicatorConfig(id: string): Promise<{ config: any }> {
@@ -819,6 +954,76 @@ class ApiService {
     }>("/api/shift-timings", {
       method: "PUT",
       body: JSON.stringify(timings),
+    });
+  }
+
+  // ============================
+  // OUTLIER THRESHOLD API
+  // ============================
+
+  async getOutlierThreshold(): Promise<{
+    key: string;
+    value: string;
+    category: string;
+    description: string;
+  }> {
+    return this.request<{
+      key: string;
+      value: string;
+      category: string;
+      description: string;
+    }>("/api/threshold/outlier");
+  }
+
+  async updateOutlierThreshold(value: string): Promise<{
+    key: string;
+    value: string;
+    category: string;
+    description: string;
+  }> {
+    return this.request<{
+      key: string;
+      value: string;
+      category: string;
+      description: string;
+    }>("/api/threshold/outlier", {
+      method: "PUT",
+      body: JSON.stringify({ value }),
+    });
+  }
+
+  // ============================
+  // RESPONSE TIME THRESHOLD API
+  // ============================
+
+  async getResponseTimeThreshold(): Promise<{
+    key: string;
+    value: string;
+    category: string;
+    description: string;
+  }> {
+    return this.request<{
+      key: string;
+      value: string;
+      category: string;
+      description: string;
+    }>("/api/threshold/response-time");
+  }
+
+  async updateResponseTimeThreshold(value: string): Promise<{
+    key: string;
+    value: string;
+    category: string;
+    description: string;
+  }> {
+    return this.request<{
+      key: string;
+      value: string;
+      category: string;
+      description: string;
+    }>("/api/threshold/response-time", {
+      method: "PUT",
+      body: JSON.stringify({ value }),
     });
   }
 

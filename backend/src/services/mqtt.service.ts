@@ -3,6 +3,7 @@ import { EventEmitter } from "events";
 import { mqttTopicMapping } from "../config/mqtt.mapping";
 import { websocketService } from "./websocket.service";
 import { heartbeatMonitorService } from "./heartbeat-monitor.service";
+import { prisma } from "../server";
 
 type BrokerType = "local" | "cloud";
 
@@ -14,13 +15,19 @@ class MQTTService extends EventEmitter {
 
   async initialize() {
     if (this.isInitialized) {
+      console.log("[MQTT] Service already initialized");
       return;
     }
+
+    console.log("[MQTT] === INITIALIZING MQTT SERVICE ===");
+    console.log(`[MQTT] Local broker: ${process.env.Local_Broker_URL || "localhost"}:${process.env.Local_Broker_PORT || "1883"}`);
+    console.log(`[MQTT] Cloud broker: ${process.env.Cloud_Broker_URL || "NOT CONFIGURED"}`);
 
     // Initialize with local broker by default
     await this.connectLocalBroker();
 
     this.isInitialized = true;
+    console.log("[MQTT] === MQTT SERVICE INITIALIZED ===");
   }
 
   /**
@@ -66,10 +73,22 @@ class MQTTService extends EventEmitter {
   }
 
   private async connectLocalBroker() {
-    const url = process.env.Local_Broker_URL || "localhost";
-    const port = parseInt(process.env.Local_Broker_PORT || "1883", 10);
+    let url = process.env.Local_Broker_URL || "localhost";
+    let port = parseInt(process.env.Local_Broker_PORT || "1883", 10);
+
+    try {
+      const dbConfig = await prisma.systemConfig.findUnique({ where: { key: 'MQTT_CONFIG' } });
+      if (dbConfig) {
+        const parsed = JSON.parse(dbConfig.value);
+        if (parsed.localBrokerUrl) url = parsed.localBrokerUrl;
+        if (parsed.localBrokerPort) port = parseInt(parsed.localBrokerPort, 10);
+      }
+    } catch (err) {
+      console.error("Failed to load local broker config from DB:", err);
+    }
 
     const brokerUrl = `mqtt://${url}:${port}`;
+    console.log(`[MQTT] Attempting to connect to LOCAL broker: ${brokerUrl}`);
 
     const options: IClientOptions = {
       clientId: `ncs-backend-local-${Date.now()}`,
@@ -81,19 +100,20 @@ class MQTTService extends EventEmitter {
     this.localClient = mqtt.connect(brokerUrl, options);
 
     this.localClient.on("connect", () => {
+      console.log(`✅ [MQTT-LOCAL] Connected to broker at ${brokerUrl}`);
       this.subscribeToTopics(this.localClient!, "local");
     });
 
     this.localClient.on("error", (error) => {
-      console.error("❌ Local MQTT broker error:", error);
+      console.error(`❌ [MQTT-LOCAL] Connection error:`, error.message || error);
     });
 
     this.localClient.on("reconnect", () => {
-      // Reconnecting silently
+      console.log(`🔄 [MQTT-LOCAL] Reconnecting to ${brokerUrl}...`);
     });
 
     this.localClient.on("offline", () => {
-      // Offline - handled by heartbeat monitor
+      console.warn(`⚠️  [MQTT-LOCAL] Broker offline - devices will use HTTP fallback`);
     });
 
     this.localClient.on("message", (topic, message) => {
@@ -102,14 +122,33 @@ class MQTTService extends EventEmitter {
   }
 
   private async connectCloudBroker() {
-    const url = process.env.Cloud_Broker_URL;
-    const port = parseInt(process.env.Cloud_Broker_PORT || "8883", 10);
+    let url = process.env.Cloud_Broker_URL;
+    let port = parseInt(process.env.Cloud_Broker_PORT || "8883", 10);
+    let caPath = process.env.Cloud_Broker_CA_Path;
+    let certPath = process.env.Cloud_Broker_Client_Cert_Path;
+    let keyPath = process.env.Cloud_Broker_Client_Key_Path;
+
+    try {
+      const dbConfig = await prisma.systemConfig.findUnique({ where: { key: 'MQTT_CONFIG' } });
+      if (dbConfig) {
+        const parsed = JSON.parse(dbConfig.value);
+        if (parsed.cloudBrokerUrl) url = parsed.cloudBrokerUrl;
+        if (parsed.cloudBrokerPort) port = parseInt(parsed.cloudBrokerPort, 10);
+        if (parsed.cloudBrokerCaPath) caPath = parsed.cloudBrokerCaPath;
+        if (parsed.cloudBrokerClientCertPath) certPath = parsed.cloudBrokerClientCertPath;
+        if (parsed.cloudBrokerClientKeyPath) keyPath = parsed.cloudBrokerClientKeyPath;
+      }
+    } catch (err) {
+      console.error("Failed to load cloud broker config from DB:", err);
+    }
 
     if (!url) {
+      console.warn(`⚠️  [MQTT-CLOUD] No Cloud_Broker_URL configured - skipping cloud connection`);
       return;
     }
 
     const brokerUrl = `mqtts://${url}:${port}`;
+    console.log(`[MQTT] Attempting to connect to CLOUD broker: ${brokerUrl}`);
 
     const fs = require("fs");
     const options: IClientOptions = {
@@ -120,25 +159,26 @@ class MQTTService extends EventEmitter {
     };
 
     // Add SSL/TLS certificates if provided
-    if (process.env.Cloud_Broker_CA_Path) {
+    if (caPath) {
       try {
-        options.ca = fs.readFileSync(process.env.Cloud_Broker_CA_Path);
+        options.ca = fs.readFileSync(caPath);
+        console.log(`[MQTT-CLOUD] Loaded CA certificate: ${caPath}`);
       } catch (error) {
         console.error("❌ Error reading CA certificate:", error);
       }
     }
-    if (process.env.Cloud_Broker_Client_Cert_Path) {
+    if (certPath) {
       try {
-        options.cert = fs.readFileSync(
-          process.env.Cloud_Broker_Client_Cert_Path
-        );
+        options.cert = fs.readFileSync(certPath);
+        console.log(`[MQTT-CLOUD] Loaded client certificate: ${certPath}`);
       } catch (error) {
         console.error("❌ Error reading client certificate:", error);
       }
     }
-    if (process.env.Cloud_Broker_Client_Key_Path) {
+    if (keyPath) {
       try {
-        options.key = fs.readFileSync(process.env.Cloud_Broker_Client_Key_Path);
+        options.key = fs.readFileSync(keyPath);
+        console.log(`[MQTT-CLOUD] Loaded client key: ${keyPath}`);
       } catch (error) {
         console.error("❌ Error reading client key:", error);
       }
@@ -147,19 +187,20 @@ class MQTTService extends EventEmitter {
     this.cloudClient = mqtt.connect(brokerUrl, options);
 
     this.cloudClient.on("connect", () => {
+      console.log(`✅ [MQTT-CLOUD] Connected to broker at ${brokerUrl}`);
       this.subscribeToTopics(this.cloudClient!, "cloud");
     });
 
     this.cloudClient.on("error", (error) => {
-      console.error("❌ Cloud MQTT broker error:", error);
+      console.error(`❌ [MQTT-CLOUD] Connection error:`, error.message || error);
     });
 
     this.cloudClient.on("reconnect", () => {
-      // Reconnecting silently
+      console.log(`🔄 [MQTT-CLOUD] Reconnecting to ${brokerUrl}...`);
     });
 
     this.cloudClient.on("offline", () => {
-      // Offline - handled by heartbeat monitor
+      console.warn(`⚠️  [MQTT-CLOUD] Broker offline`);
     });
 
     this.cloudClient.on("message", (topic, message) => {
@@ -169,29 +210,35 @@ class MQTTService extends EventEmitter {
 
   private subscribeToTopics(client: MqttClient, brokerType: BrokerType) {
     if (!client || !client.connected) {
-      console.error(`❌ ${brokerType} MQTT client not connected`);
+      console.error(`❌ [MQTT-${brokerType.toUpperCase()}] Client not connected - cannot subscribe`);
       return;
     }
 
     // Subscribe to all device status topics
     const statusTopic = mqttTopicMapping.getStatusTopicPattern();
+    console.log(`[MQTT-${brokerType.toUpperCase()}] Subscribing to status topic: ${statusTopic}`);
     client.subscribe(statusTopic, (err) => {
       if (err) {
         console.error(
-          `❌ Error subscribing to ${statusTopic} on ${brokerType}:`,
+          `❌ [MQTT-${brokerType.toUpperCase()}] Error subscribing to ${statusTopic}:`,
           err
         );
+      } else {
+        console.log(`✅ [MQTT-${brokerType.toUpperCase()}] Successfully subscribed to ${statusTopic}`);
       }
     });
 
     // Subscribe to all unit event topics
     const eventTopic = mqttTopicMapping.getEventTopicPattern();
+    console.log(`[MQTT-${brokerType.toUpperCase()}] Subscribing to event topic: ${eventTopic}`);
     client.subscribe(eventTopic, (err) => {
       if (err) {
         console.error(
-          `❌ Error subscribing to ${eventTopic} on ${brokerType}:`,
+          `❌ [MQTT-${brokerType.toUpperCase()}] Error subscribing to ${eventTopic}:`,
           err
         );
+      } else {
+        console.log(`✅ [MQTT-${brokerType.toUpperCase()}] Successfully subscribed to ${eventTopic}`);
       }
     });
   }
@@ -202,24 +249,75 @@ class MQTTService extends EventEmitter {
       const topicInfo = mqttTopicMapping.parseTopic(topic);
 
       if (!topicInfo) {
-        console.warn(`⚠️  Unknown topic format: ${topic}`);
+        console.warn(`⚠️  [MQTT] Unknown topic format: ${topic}`);
         return;
       }
+
+      console.log(`[MQTT] Received ${topicInfo.type} message from device: ${topicInfo.deviceId} on topic: ${topic}`);
 
       // Update heartbeat monitor for status messages
       if (topicInfo.type === "status" && topicInfo.deviceId) {
         heartbeatMonitorService.updateHeartbeat(topicInfo.deviceId);
+
+        // Auto-create or update device
+        try {
+          const device = await prisma.device.findUnique({
+            where: { deviceId: topicInfo.deviceId },
+          });
+          if (device) {
+            const updateData: any = {
+              lastSeenAt: new Date(),
+              connectionStatus: "ONLINE",
+            };
+            if (data.ip && data.ip !== device.ipAddress) {
+              updateData.ipAddress = data.ip;
+            }
+            await prisma.device.update({
+              where: { id: device.id },
+              data: updateData,
+            });
+          } else {
+            // Auto-create device if it doesn't exist
+            const newDevice = await prisma.device.create({
+              data: {
+                deviceId: topicInfo.deviceId,
+                ipAddress: data.ip || "0.0.0.0",
+                connectionStatus: "ONLINE",
+                lastSeenAt: new Date(),
+                lastConnectedAt: new Date(),
+                status: "ACTIVE",
+                totalPorts: 6,
+                testMode: data.m === 0,
+              },
+            });
+            // Create 6 default ports for the new device
+            const portData = Array.from({ length: 6 }, (_, i) => ({
+              deviceId: newDevice.id,
+              portNumber: i + 1,
+              portId: `${topicInfo.deviceId}-P${i + 1}`,
+              portType: "BED" as const,
+              isActive: true,
+            }));
+            await prisma.devicePort.createMany({ data: portData });
+            console.log(`[MQTT] Auto-created device ${topicInfo.deviceId} with 6 ports`);
+          }
+        } catch (error) {
+          console.error(`[MQTT] Error processing device ${topicInfo.deviceId}:`, error);
+        }
+
+        console.log(`[MQTT] Updated heartbeat for device: ${topicInfo.deviceId} IP: ${data.ip || 'unknown'}`);
       }
 
-      // CRITICAL FIX: Add delay for event messages to allow Python script to commit to database
-      // Python script processes MQTT messages and writes to PostgreSQL
-      // Without delay, WebSocket broadcast happens before DB commit completes
-      if (topicInfo.type === "event") {
-        // Wait 150ms for Python ingestion script to complete database write
-        await new Promise((resolve) => setTimeout(resolve, 150));
+      // Save CALL/RESET events to database directly
+      if (topicInfo.type === "event" && topicInfo.deviceId && topicInfo.unitNum !== undefined) {
+        try {
+          await this.saveCallEvent(topicInfo.deviceId, topicInfo.unitNum, data, topic);
+        } catch (error) {
+          console.error(`[MQTT] Error saving event for device ${topicInfo.deviceId}:`, error);
+        }
       }
 
-      // Broadcast via WebSocket AFTER database write has time to complete
+      // Broadcast via WebSocket
       websocketService.broadcast({
         type: "MQTT_MESSAGE",
         topic,
@@ -229,7 +327,154 @@ class MQTTService extends EventEmitter {
         timestamp: new Date().toISOString(),
       });
     } catch (error) {
-      console.error("❌ Error parsing MQTT message:", error);
+      console.error("❌ [MQTT] Error parsing MQTT message:", error);
+    }
+  }
+
+  private async saveCallEvent(deviceIdStr: string, unitNum: number, data: any, topic: string) {
+    let device = await prisma.device.findFirst({
+      where: { deviceId: deviceIdStr },
+      include: {
+        room: true,
+        ports: {
+          where: { portNumber: unitNum },
+        },
+      },
+    });
+
+    if (!device) {
+      // Auto-create device + ports if not found
+      const newDevice = await prisma.device.create({
+        data: {
+          deviceId: deviceIdStr,
+          ipAddress: data.ip || "0.0.0.0",
+          connectionStatus: "ONLINE",
+          lastSeenAt: new Date(),
+          lastConnectedAt: new Date(),
+          status: "ACTIVE",
+          totalPorts: 6,
+          testMode: data.m === 0,
+        },
+      });
+      const portData = Array.from({ length: 6 }, (_, i) => ({
+        deviceId: newDevice.id,
+        portNumber: i + 1,
+        portId: `${deviceIdStr}-P${i + 1}`,
+        portType: "BED" as const,
+        isActive: true,
+      }));
+      await prisma.devicePort.createMany({ data: portData });
+      console.log(`[MQTT] Auto-created device ${deviceIdStr} with 6 ports for event`);
+
+      // Re-fetch with ports
+      device = await prisma.device.findFirst({
+        where: { deviceId: deviceIdStr },
+        include: {
+          room: true,
+          ports: { where: { portNumber: unitNum } },
+        },
+      });
+    }
+
+    if (!device) return;
+
+    if (!device.room) {
+      console.warn(`[MQTT] Device ${deviceIdStr} has no room assigned - cannot save event (assign room via admin panel)`);
+      return;
+    }
+
+    const port = device.ports[0];
+    if (!port) {
+      console.warn(`[MQTT] Port ${unitNum} not found for device ${deviceIdStr}`);
+      return;
+    }
+
+    const locationType: string = data.lt || 'b';
+    const status: number = data.s ?? 0;
+    const unixTimestamp: number = data.t || Math.floor(Date.now() / 1000);
+    const eventTimestamp = new Date(unixTimestamp * 1000);
+    const isActive = status === 1;
+    const portType = locationType === 't' ? 'TOILET' : 'BED';
+    const priority = portType === 'TOILET' ? 'HIGH' : 'NORMAL';
+
+    // Load shift timings from DB
+    const shiftConfigs = await prisma.systemConfig.findMany({
+      where: { category: 'SHIFT' },
+    });
+    const timings: Record<string, string> = {};
+    shiftConfigs.forEach((c) => { timings[c.key] = c.value; });
+    const morningStart = timings['SHIFT_MORNING_START'] || '08:30';
+    const morningEnd = timings['SHIFT_MORNING_END'] || '14:30';
+    const eveningStart = timings['SHIFT_EVENING_START'] || '14:30';
+    const eveningEnd = timings['SHIFT_EVENING_END'] || '20:30';
+
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    let shift: string;
+    if (timeStr >= morningStart && timeStr < morningEnd) {
+      shift = 'MORNING';
+    } else if (timeStr >= eveningStart && timeStr < eveningEnd) {
+      shift = 'EVENING';
+    } else {
+      shift = 'NIGHT';
+    }
+
+    if (isActive) {
+      const existing = await prisma.callEvent.findFirst({
+        where: {
+          portId: port.id,
+          eventType: 'CALL',
+          status: { in: ['PENDING', 'IN_PROGRESS'] },
+        },
+        orderBy: { timestamp: 'desc' },
+      });
+
+      if (!existing) {
+        await prisma.callEvent.create({
+          data: {
+            eventType: 'CALL',
+            portId: port.id,
+            deviceId: device.id,
+            roomId: device.room.id,
+            stationId: device.room.stationId,
+            shift: shift as any,
+            priority: priority as any,
+            status: 'PENDING',
+            timestamp: eventTimestamp,
+            mqttTopic: topic,
+            mqttReceivedAt: new Date(),
+            mqttPublishedAt: eventTimestamp,
+            syncStatus: 'SYNCED',
+            wasOffline: false,
+            syncedAt: new Date(),
+          },
+        });
+        console.log(`[MQTT] Created CALL event for device ${deviceIdStr} port ${unitNum}`);
+      }
+    } else {
+      const activeCall = await prisma.callEvent.findFirst({
+        where: {
+          portId: port.id,
+          eventType: 'CALL',
+          status: { in: ['PENDING', 'IN_PROGRESS'] },
+        },
+        orderBy: { timestamp: 'desc' },
+      });
+
+      if (activeCall) {
+        const responseTimeSeconds = Math.round(
+          (eventTimestamp.getTime() - activeCall.timestamp.getTime()) / 1000,
+        );
+        await prisma.callEvent.update({
+          where: { id: activeCall.id },
+          data: {
+            status: 'RESOLVED',
+            responseTimeSeconds: Math.max(0, responseTimeSeconds),
+            resetAt: eventTimestamp,
+          },
+        });
+        console.log(`[MQTT] Resolved CALL ${activeCall.id} for device ${deviceIdStr} port ${unitNum}`);
+      }
     }
   }
 

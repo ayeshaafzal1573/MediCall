@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Clock, Download, TrendingUp } from "lucide-react";
+import { formatRoom } from "../../../utils/formatRoom";
+
 import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
 import type { DashboardFilters } from "../../../types";
@@ -8,6 +10,7 @@ import { exportResponseTimeToExcel } from "../../../utils/excelExport";
 import ResponseTimeChart from "../../../components/charts/ResponseTimeChart";
 import { useTableSort } from "../../../hooks/useTableSort";
 import { useShiftTimings } from "../../../hooks/useShiftTimings";
+import { UniversalDropdown } from "../../../components/UniversalDropdown";
 
 // Sortable trend type for table
 type SortableResponseTrend = {
@@ -22,13 +25,13 @@ const CallsResponseTimeDashboard: React.FC = () => {
   const { user } = useAuth();
   const { getCurrentShift, getShiftTimingDisplay } = useShiftTimings();
   const [loading, setLoading] = useState(true);
+
   const [rooms, setRooms] = useState<any[]>([]);
   const [stations, setStations] = useState<any[]>([]);
   const [shiftIncharges, setShiftIncharges] = useState<any[]>([]);
   const [data, setData] = useState<{
     avgResponseTime: number;
     responseTimeByShift: Record<string, number>;
-    currentShiftStats: Record<string, { avg: number; count: number }>;
     trends: Array<{
       date: string;
       morning: number;
@@ -43,6 +46,9 @@ const CallsResponseTimeDashboard: React.FC = () => {
   const [dateRangePreset, setDateRangePreset] = useState<
     "24h" | "7d" | "30d" | "custom"
   >("7d");
+  const [globalSearch, setGlobalSearch] = useState("");
+  const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
+  const [selectedWards, setSelectedWards] = useState<string[]>([]);
   const [selectedShift, setSelectedShift] = useState<
     "all" | "morning" | "evening" | "night"
   >("all");
@@ -62,10 +68,16 @@ const CallsResponseTimeDashboard: React.FC = () => {
   const isHeadNurse = user?.role === "HN";
   const isHouseOfNursing = user?.role === "HON";
   const isAdmin = user?.role === "ADMIN";
-
-  // Determine if user can see all filters or only ward filter
-  const canSeeAllFilters = isAdmin || isHouseOfNursing;
+  const canSeeAllFilters = isAdmin || isHouseOfNursing || isHeadNurse;
   const canSeeWardFilter = isAdmin || isHouseOfNursing || isHeadNurse;
+  // Sync selected rooms and wards with filters
+  useEffect(() => {
+    setFilters((prev) => ({
+      ...prev,
+      roomId: selectedRooms.length ? selectedRooms : undefined,
+      stationId: selectedWards.length ? selectedWards : undefined,
+    }));
+  }, [selectedRooms, selectedWards]);
 
   // Fetch rooms, stations, and shift incharges for filters
   useEffect(() => {
@@ -121,17 +133,23 @@ const CallsResponseTimeDashboard: React.FC = () => {
 
   // Update filters when user changes (for RBAC-based filtering)
   useEffect(() => {
-    if (user?.role === "SNI" && user.stationAssignments?.[0]) {
+    const assignedStationId = user?.stationAssignments?.[0]?.stationId;
+    if (user?.role === "SNI" && assignedStationId) {
       // SI: Only their assigned ward & shift
+      setSelectedWards([assignedStationId]);
       setFilters((prev) => ({
         ...prev,
-        stationId: user.stationAssignments[0].stationId,
+        stationId: [assignedStationId],
       }));
-    } else if (user?.role === "HN" && user.stationAssignments?.[0]) {
-      // HN: Only their assigned ward, all shifts
+    } else if (user?.role === "HN" && assignedStationId) {
+      // HN: Pre-select their assigned ward(s), but allow changing
+      const allAssignments = user.stationAssignments
+        ?.filter((a: any) => a.isActive)
+        .map((a: any) => a.stationId) || [assignedStationId];
+      setSelectedWards(allAssignments);
       setFilters((prev) => ({
         ...prev,
-        stationId: user.stationAssignments[0].stationId,
+        stationId: allAssignments,
       }));
     }
     // HON and ADMIN: No automatic filtering (can see all)
@@ -188,33 +206,16 @@ const CallsResponseTimeDashboard: React.FC = () => {
     }));
   }, [data, selectedShift]);
 
-  // Calculate average response time for the selected shift
-  const avgResponseTime = useMemo(() => {
-    if (!data) return 0;
-
-    if (selectedShift === "all") {
-      return data.avgResponseTime;
-    }
-
-    const shiftKey = selectedShift.toUpperCase() as
-      | "MORNING"
-      | "EVENING"
-      | "NIGHT";
-    return data.responseTimeByShift[shiftKey] || 0;
-  }, [data, selectedShift]);
-
-  // Calculate shift-specific averages from currentShiftStats (today's data)
+  // Calculate shift-specific averages from responseTimeByShift (period data)
   const shiftAverages = useMemo(() => {
     if (!data) return { all: 0, morning: 0, evening: 0, night: 0 };
 
+    const { MORNING = 0, EVENING = 0, NIGHT = 0 } = data.responseTimeByShift;
     return {
-      all:
-        (data.currentShiftStats?.MORNING?.avg || 0) +
-        (data.currentShiftStats?.EVENING?.avg || 0) +
-        (data.currentShiftStats?.NIGHT?.avg || 0),
-      morning: data.currentShiftStats?.MORNING?.avg || 0,
-      evening: data.currentShiftStats?.EVENING?.avg || 0,
-      night: data.currentShiftStats?.NIGHT?.avg || 0,
+      all: data.avgResponseTime,
+      morning: MORNING,
+      evening: EVENING,
+      night: NIGHT,
     };
   }, [data]);
 
@@ -234,8 +235,35 @@ const CallsResponseTimeDashboard: React.FC = () => {
     sortedData: sortedResponseTrends,
     handleSort: handleResponseSort,
     getSortIcon: getResponseSortIcon,
-    getSortClass: getResponseSortClass,
-  } = useTableSort<SortableResponseTrend>(sortableResponseTrends);
+  } = useTableSort<SortableResponseTrend>(sortableResponseTrends, undefined, "response_time");
+
+  const filteredResponseTrends = useMemo(() => {
+    if (!globalSearch.trim()) return sortedResponseTrends;
+    const q = globalSearch.toLowerCase();
+    return sortedResponseTrends.filter((t) =>
+      [t.date, String(t.morning), String(t.evening), String(t.night), String(t.total)].some((v) =>
+        v.toLowerCase().includes(q),
+      ),
+    );
+  }, [sortedResponseTrends, globalSearch]);
+
+  const roomDropdownItems = useMemo(
+    () =>
+      rooms.map((room) => ({
+        ...room,
+        displayName: formatRoom(room.roomNumber),
+      })),
+    [rooms],
+  );
+
+  const wardDropdownItems = useMemo(
+    () =>
+      stations.map((station) => ({
+        ...station,
+        displayName: station.name,
+      })),
+    [stations],
+  );
 
   // Format response time in minutes and seconds
   const formatMinutes = (seconds: number) => {
@@ -409,26 +437,13 @@ const CallsResponseTimeDashboard: React.FC = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Room
                   </label>
-                  <select
-                    value={filters.roomId || ""}
-                    onChange={(e) =>
-                      setFilters({
-                        ...filters,
-                        roomId: e.target.value || undefined,
-                      })
-                    }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-                  >
-                    <option value="">All Rooms</option>
-                    {rooms.map((room) => (
-                      <option key={room.id} value={room.id}>
-                        {room.roomNumber} -{" "}
-                        {typeof room.roomType === "object"
-                          ? room.roomType?.name || room.roomType?.code
-                          : room.roomType}
-                      </option>
-                    ))}
-                  </select>
+                  <UniversalDropdown
+                    label="Room"
+                    items={roomDropdownItems}
+                    selected={selectedRooms}
+                    onChange={setSelectedRooms}
+                    formatItemLabel={(room) => formatRoom(room.roomNumber || room.id)}
+                  />
                 </div>
               )}
             </div>
@@ -479,24 +494,13 @@ const CallsResponseTimeDashboard: React.FC = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Ward
                   </label>
-                  <select
-                    value={filters.stationId || ""}
-                    onChange={(e) =>
-                      setFilters({
-                        ...filters,
-                        stationId: e.target.value || undefined,
-                      })
-                    }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
-                    disabled={isHeadNurse || isShiftIncharge} // HN and SNI have fixed ward
-                  >
-                    <option value="">All Wards</option>
-                    {stations.map((station) => (
-                      <option key={station.id} value={station.id}>
-                        {station.name}
-                      </option>
-                    ))}
-                  </select>
+                  <UniversalDropdown
+                    label="Ward"
+                    items={wardDropdownItems}
+                    selected={selectedWards}
+                    onChange={setSelectedWards}
+                    disabled={isShiftIncharge}
+                  />
                 </div>
               )}
             </div>
@@ -651,88 +655,44 @@ const CallsResponseTimeDashboard: React.FC = () => {
                 <table className="w-full">
                   <thead className="bg-gray-50">
                     <tr>
-                      <th
-                        onClick={() => handleResponseSort("date")}
-                        className={`px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
-                          "date",
-                        )}`}
-                      >
-                        <div className="flex items-center gap-1">
-                          Date
-                          {getResponseSortIcon("date") && (
-                            <span className="text-gray-400">
-                              {getResponseSortIcon("date")}
-                            </span>
-                          )}
-                        </div>
-                      </th>
-                      <th
-                        onClick={() => handleResponseSort("morning")}
-                        className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
-                          "morning",
-                        )}`}
-                      >
-                        <div className="flex items-center justify-center gap-1">
-                          <span className="w-2 h-2 bg-green-500 rounded-full"></span>
-                          Morning
-                          {getResponseSortIcon("morning") && (
-                            <span className="text-gray-400">
-                              {getResponseSortIcon("morning")}
-                            </span>
-                          )}
-                        </div>
-                      </th>
-                      <th
-                        onClick={() => handleResponseSort("evening")}
-                        className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
-                          "evening",
-                        )}`}
-                      >
-                        <div className="flex items-center justify-center gap-1">
-                          <span className="w-2 h-2 bg-orange-500 rounded-full"></span>
-                          Evening
-                          {getResponseSortIcon("evening") && (
-                            <span className="text-gray-400">
-                              {getResponseSortIcon("evening")}
-                            </span>
-                          )}
-                        </div>
-                      </th>
-                      <th
-                        onClick={() => handleResponseSort("night")}
-                        className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
-                          "night",
-                        )}`}
-                      >
-                        <div className="flex items-center justify-center gap-1">
-                          <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
-                          Night
-                          {getResponseSortIcon("night") && (
-                            <span className="text-gray-400">
-                              {getResponseSortIcon("night")}
-                            </span>
-                          )}
-                        </div>
-                      </th>
-                      <th
-                        onClick={() => handleResponseSort("total")}
-                        className={`px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider ${getResponseSortClass(
-                          "total",
-                        )}`}
-                      >
-                        <div className="flex items-center justify-center gap-1">
-                          Average
-                          {getResponseSortIcon("total") && (
-                            <span className="text-gray-400">
-                              {getResponseSortIcon("total")}
-                            </span>
-                          )}
+                      {[
+                        { key: "date", label: "Date", align: "text-left" },
+                        { key: "morning", label: "Morning", align: "text-center" },
+                        { key: "evening", label: "Evening", align: "text-center" },
+                        { key: "night", label: "Night", align: "text-center" },
+                        { key: "total", label: "Average", align: "text-center" },
+                      ].map((col) => (
+                        <th
+                          key={col.key}
+                          onClick={() => handleResponseSort(col.key)}
+                          className={`px-4 py-3 ${col.align} text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer select-none hover:text-gray-700 transition-colors`}
+                        >
+                          <div className={`flex items-center gap-1 ${col.align === "text-center" ? "justify-center" : ""}`}>
+                            {col.label}
+                            {getResponseSortIcon(col.key) || (
+                              <svg className="w-3 h-3 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" /></svg>
+                            )}
+                          </div>
+                        </th>
+                      ))}
+                    </tr>
+                    <tr className="bg-gray-50/50">
+                      <th colSpan={5} className="px-4 py-2">
+                        <div className="relative">
+                          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                          <input
+                            type="text"
+                            placeholder="Search across all columns..."
+                            value={globalSearch}
+                            onChange={(e) => setGlobalSearch(e.target.value)}
+                            className="w-full pl-9 pr-3 py-1.5 text-xs border border-gray-200 rounded-lg bg-white focus:border-blue-400 focus:ring-1 focus:ring-blue-100 outline-none"
+                          />
                         </div>
                       </th>
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {sortedResponseTrends.map((trend, index) => (
+                    {filteredResponseTrends.map((trend, index) => (
                       <tr key={index} className="hover:bg-gray-50">
                         <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
                           {new Date(trend.date).toLocaleDateString("en-US", {

@@ -136,4 +136,23 @@ export default async function deviceRoutes(fastify: FastifyInstance) {
     },
     DeviceController.control
   );
+
+  // Delete device (ADMIN only)
+  fastify.delete(
+    "/:deviceId",
+    {
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: "Unauthorized" });
+          }
+        },
+        requireAdmin,
+        validate(deviceGetSchema), // Reuse deviceGetSchema as it only expects deviceId in params
+      ],
+    },
+    DeviceController.delete
+  );
 }

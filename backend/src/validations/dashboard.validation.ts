@@ -6,8 +6,8 @@ export const overviewSchema = z.object({
   query: z.object({
     startDate: dateSchema.optional(),
     endDate: dateSchema.optional(),
-    roomId: z.string().uuid().optional(),
-    stationId: z.string().uuid().optional(),
+    roomId: z.string().optional(),
+    stationId: z.string().optional(),
     responseTimeFilter: z.enum(['all', 'less3', '3to5', '5to10', 'more10']).optional(),
   }),
 });
@@ -16,9 +16,9 @@ export const callFrequencySchema = z.object({
   query: z.object({
     startDate: dateSchema.optional(),
     endDate: dateSchema.optional(),
-    roomId: z.string().uuid().optional(),
-    stationId: z.string().uuid().optional(),
-    shiftInchargeId: z.string().uuid().optional(),
+    roomId: z.string().optional(),
+    stationId: z.string().optional(),
+    shiftInchargeId: z.string().optional(),
   }),
 });
 
@@ -26,10 +26,11 @@ export const responseTimeSchema = z.object({
   query: z.object({
     startDate: dateSchema.optional(),
     endDate: dateSchema.optional(),
-    roomId: z.string().uuid().optional(),
-    stationId: z.string().uuid().optional(),
+    roomId: z.string().optional(),
+    stationId: z.string().optional(),
     responseTimeFilter: z.enum(['all', 'less3', '3to5', '5to10', 'more10']).optional(),
-    shiftInchargeId: z.string().uuid().optional(),
+    shiftInchargeId: z.string().optional(),
   }),
 });
+
 
