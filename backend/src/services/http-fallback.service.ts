@@ -209,11 +209,8 @@ class HTTPFallbackService {
       const csvData = await response.text();
       const parsedData = this.parseCSVData(csvData);
 
-      if (parsedData && parsedData.length > 0) {
-        // Process the latest entry
-        const latestEntry = parsedData[parsedData.length - 1];
-        await this.processUnitData(deviceId, unitId, latestEntry);
-      }
+      // NOTE: Do NOT process data here — syncDeviceData() handles all processing
+      // to avoid duplicate events being created.
 
       return {
         success: true,
@@ -312,6 +309,8 @@ class HTTPFallbackService {
 
       // Handle CALL events (status = 1)
       if (isActive) {
+        // Check for any existing call with the same port & timestamp to prevent
+        // duplicates caused by MQTT + HTTP-sync race conditions.
         const existingCall = await prisma.callEvent.findFirst({
           where: {
             portId: port.id,
@@ -321,7 +320,16 @@ class HTTPFallbackService {
           orderBy: { timestamp: "desc" },
         });
 
-        if (!existingCall && device.roomId && device.room) {
+        // Also guard against exact-timestamp duplicate (MQTT already saved it)
+        const exactDuplicate = await prisma.callEvent.findFirst({
+          where: {
+            portId: port.id,
+            eventType: "CALL",
+            timestamp: eventTimestamp,
+          },
+        });
+
+        if (!existingCall && !exactDuplicate && device.roomId && device.room) {
           // Create new call event
           const priority = port.portType === "BED" ? "NORMAL" : "HIGH";
           const shift = this.getCurrentShift();
@@ -344,6 +352,10 @@ class HTTPFallbackService {
           });
           console.log(
             `✅ [HTTP_SYNC] Created CALL event for unit ${unitId} at ${eventTimestamp.toISOString()}`
+          );
+        } else if (exactDuplicate) {
+          console.log(
+            `⏭️  [HTTP_SYNC] Skipping duplicate CALL for unit ${unitId} at ${eventTimestamp.toISOString()} (already exists via MQTT)`
           );
         }
       } else {
