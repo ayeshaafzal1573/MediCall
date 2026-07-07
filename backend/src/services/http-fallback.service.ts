@@ -1,6 +1,6 @@
 import { prisma } from "../server";
 import { heartbeatMonitorService } from "./heartbeat-monitor.service";
-import { generateEventHash } from "../utils/dedup";
+// Dedup handled by DB unique constraint on (portId, eventType, timestamp)
 
 interface HTTPFallbackResult {
   success: boolean;
@@ -310,8 +310,6 @@ class HTTPFallbackService {
 
       // Handle CALL events (status = 1)
       if (isActive) {
-        const eventHash = generateEventHash(port.id, eventTimestamp, "CALL");
-
         // Check for active call already in progress (business logic guard)
         const existingCall = await prisma.callEvent.findFirst({
           where: {
@@ -326,7 +324,7 @@ class HTTPFallbackService {
           return;
         }
 
-        // Use eventHash + unique constraint as atomic dedup against MQTT race
+        // DB unique constraint on (portId, eventType, timestamp) acts as atomic dedup against MQTT race
         if (device.roomId && device.room) {
           const priority = port.portType === "BED" ? "NORMAL" : "HIGH";
           const shift = this.getCurrentShift();
@@ -334,7 +332,6 @@ class HTTPFallbackService {
           try {
             await prisma.callEvent.create({
               data: {
-                eventHash,
                 eventType: "CALL",
                 portId: port.id,
                 deviceId: device.id,
@@ -355,7 +352,7 @@ class HTTPFallbackService {
           } catch (err: any) {
             if (err.code === "P2002") {
               console.log(
-                `⏭️  [HTTP_SYNC] Skipping duplicate CALL for unit ${unitId} at ${eventTimestamp.toISOString()} (eventHash collision)`
+                `⏭️  [HTTP_SYNC] Skipping duplicate CALL for unit ${unitId} at ${eventTimestamp.toISOString()} (unique constraint collision)`
               );
             } else {
               throw err;

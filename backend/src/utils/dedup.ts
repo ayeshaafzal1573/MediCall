@@ -1,11 +1,1 @@
-import { createHash } from "crypto";
-
-export function generateEventHash(
-  portId: string,
-  timestamp: Date,
-  eventType: string
-): string {
-  return createHash("sha256")
-    .update(`${portId}:${timestamp.getTime()}:${eventType}`)
-    .digest("hex");
-}
+// Deduplication is handled by DB-level unique constraint on (portId, eventType, timestamp)
