@@ -507,6 +507,9 @@ model CallEvent {
   csvLogLine         Int?      // Line number in CSV log
   csvLogPath         String?   @db.VarChar(500) // Path to CSV log file
   
+  // Deduplication
+  eventHash          String?   @unique // Deterministic hash: sha256(portId + unixTs + eventType) — prevents MQTT/HTTP-sync duplicates
+
   // Additional metadata
   metadata           Json?     // Store additional event data as JSON
   

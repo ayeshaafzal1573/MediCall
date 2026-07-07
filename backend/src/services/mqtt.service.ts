@@ -4,6 +4,7 @@ import { mqttTopicMapping } from "../config/mqtt.mapping";
 import { websocketService } from "./websocket.service";
 import { heartbeatMonitorService } from "./heartbeat-monitor.service";
 import { prisma } from "../server";
+import { generateEventHash } from "../utils/dedup";
 
 type BrokerType = "local" | "cloud";
 
@@ -420,6 +421,9 @@ class MQTTService extends EventEmitter {
     }
 
     if (isActive) {
+      const eventHash = generateEventHash(port.id, eventTimestamp, 'CALL');
+
+      // Check for active call already in progress (business logic guard)
       const existing = await prisma.callEvent.findFirst({
         where: {
           portId: port.id,
@@ -429,9 +433,15 @@ class MQTTService extends EventEmitter {
         orderBy: { timestamp: 'desc' },
       });
 
-      if (!existing) {
+      if (existing) {
+        return;
+      }
+
+      // Use eventHash + unique constraint as atomic dedup against HTTP-sync race
+      try {
         await prisma.callEvent.create({
           data: {
+            eventHash,
             eventType: 'CALL',
             portId: port.id,
             deviceId: device.id,
@@ -450,6 +460,12 @@ class MQTTService extends EventEmitter {
           },
         });
         console.log(`[MQTT] Created CALL event for device ${deviceIdStr} port ${unitNum}`);
+      } catch (err: any) {
+        if (err.code === 'P2002') {
+          console.log(`[MQTT] Skipped duplicate CALL for device ${deviceIdStr} port ${unitNum} (eventHash collision)`);
+        } else {
+          throw err;
+        }
       }
     } else {
       const activeCall = await prisma.callEvent.findFirst({

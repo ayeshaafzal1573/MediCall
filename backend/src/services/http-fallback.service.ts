@@ -1,5 +1,6 @@
 import { prisma } from "../server";
 import { heartbeatMonitorService } from "./heartbeat-monitor.service";
+import { generateEventHash } from "../utils/dedup";
 
 interface HTTPFallbackResult {
   success: boolean;
@@ -309,8 +310,9 @@ class HTTPFallbackService {
 
       // Handle CALL events (status = 1)
       if (isActive) {
-        // Check for any existing call with the same port & timestamp to prevent
-        // duplicates caused by MQTT + HTTP-sync race conditions.
+        const eventHash = generateEventHash(port.id, eventTimestamp, "CALL");
+
+        // Check for active call already in progress (business logic guard)
         const existingCall = await prisma.callEvent.findFirst({
           where: {
             portId: port.id,
@@ -320,43 +322,45 @@ class HTTPFallbackService {
           orderBy: { timestamp: "desc" },
         });
 
-        // Also guard against exact-timestamp duplicate (MQTT already saved it)
-        const exactDuplicate = await prisma.callEvent.findFirst({
-          where: {
-            portId: port.id,
-            eventType: "CALL",
-            timestamp: eventTimestamp,
-          },
-        });
+        if (existingCall) {
+          return;
+        }
 
-        if (!existingCall && !exactDuplicate && device.roomId && device.room) {
-          // Create new call event
+        // Use eventHash + unique constraint as atomic dedup against MQTT race
+        if (device.roomId && device.room) {
           const priority = port.portType === "BED" ? "NORMAL" : "HIGH";
           const shift = this.getCurrentShift();
 
-          await prisma.callEvent.create({
-            data: {
-              eventType: "CALL",
-              portId: port.id,
-              deviceId: device.id,
-              roomId: device.roomId,
-              stationId: device.room.stationId,
-              shift,
-              priority,
-              status: "PENDING",
-              timestamp: eventTimestamp,
-              wasOffline: true,
-              syncStatus: "SYNCED",
-              syncedAt: new Date(),
-            },
-          });
-          console.log(
-            `✅ [HTTP_SYNC] Created CALL event for unit ${unitId} at ${eventTimestamp.toISOString()}`
-          );
-        } else if (exactDuplicate) {
-          console.log(
-            `⏭️  [HTTP_SYNC] Skipping duplicate CALL for unit ${unitId} at ${eventTimestamp.toISOString()} (already exists via MQTT)`
-          );
+          try {
+            await prisma.callEvent.create({
+              data: {
+                eventHash,
+                eventType: "CALL",
+                portId: port.id,
+                deviceId: device.id,
+                roomId: device.roomId,
+                stationId: device.room.stationId,
+                shift,
+                priority,
+                status: "PENDING",
+                timestamp: eventTimestamp,
+                wasOffline: true,
+                syncStatus: "SYNCED",
+                syncedAt: new Date(),
+              },
+            });
+            console.log(
+              `✅ [HTTP_SYNC] Created CALL event for unit ${unitId} at ${eventTimestamp.toISOString()}`
+            );
+          } catch (err: any) {
+            if (err.code === "P2002") {
+              console.log(
+                `⏭️  [HTTP_SYNC] Skipping duplicate CALL for unit ${unitId} at ${eventTimestamp.toISOString()} (eventHash collision)`
+              );
+            } else {
+              throw err;
+            }
+          }
         }
       } else {
         // Handle RESET events (status = 0)
