@@ -93,10 +93,10 @@ class ApiService {
       queryParams.append("endDate", filters.dateRange.end);
     }
     if (filters?.roomId) {
-      queryParams.append("roomId", filters.roomId);
+      queryParams.append("roomId", Array.isArray(filters.roomId) ? filters.roomId.join(",") : filters.roomId);
     }
     if (filters?.stationId) {
-      queryParams.append("stationId", filters.stationId);
+      queryParams.append("stationId", Array.isArray(filters.stationId) ? filters.stationId.join(",") : filters.stationId);
     }
     if (filters?.responseTimeFilter) {
       queryParams.append("responseTimeFilter", filters.responseTimeFilter);
@@ -181,6 +181,9 @@ class ApiService {
     }
     if (filters?.responseTimeFilter && filters.responseTimeFilter !== "all") {
       queryParams.append("responseTimeFilter", filters.responseTimeFilter);
+    }
+    if (filters?.loggedByUserId) {
+      queryParams.append("loggedByUserId", filters.loggedByUserId);
     }
 
     const query = queryParams.toString();
@@ -297,6 +300,10 @@ class ApiService {
     stationId?: string;
     startDate?: string;
     endDate?: string;
+    roomId?: string;
+    shift?: string;
+    loggedByUserId?: string;
+    responseTimeFilter?: string;
   }): Promise<{ events: CallEvent[] }> {
     const queryParams = new URLSearchParams();
     if (filters) {
@@ -367,6 +374,68 @@ class ApiService {
     return this.request(`/api/events/${eventId}/log`, {
       method: "POST",
       body: JSON.stringify({ loggedBy }),
+    });
+  }
+
+  // Audit log endpoints
+  async getEventAuditLogs(
+    eventId: string,
+  ): Promise<{
+    auditLogs: Array<{
+      id: string;
+      callEventId: string;
+      previousRemark: string | null;
+      updatedRemark: string;
+      updatedAt: string;
+      updatedByUser: { id: string; name: string; email: string };
+    }>;
+  }> {
+    return this.request(`/api/events/${eventId}/audit-logs`);
+  }
+
+  async getAllAuditLogs(params?: {
+    startDate?: string;
+    endDate?: string;
+  }): Promise<{
+    auditLogs: Array<{
+      id: string;
+      callEventId: string;
+      previousRemark: string | null;
+      updatedRemark: string;
+      updatedAt: string;
+      updatedByUser: { id: string; name: string; email: string };
+      callEvent: {
+        id: string;
+        timestamp: string;
+        port?: {
+          device?: {
+            room?: { roomNumber: string; displayName?: string };
+            station?: { name: string };
+          };
+        };
+      };
+    }>;
+  }> {
+    const queryParams = new URLSearchParams();
+    if (params?.startDate) queryParams.append("startDate", params.startDate);
+    if (params?.endDate) queryParams.append("endDate", params.endDate);
+    const query = queryParams.toString();
+    return this.request(`/api/events/audit-logs${query ? `?${query}` : ""}`);
+  }
+
+  // LED Dashboard view mode endpoints
+  async getLEDDashboardViewMode(): Promise<{
+    viewMode: string;
+  }> {
+    return this.request("/api/led-dashboard-view-mode");
+  }
+
+  async updateLEDDashboardViewMode(
+    viewMode: string,
+  ): Promise<{ success: boolean; viewMode: string }> {
+    return this.request("/api/led-dashboard-view-mode", {
+      method: "POST",
+      body: JSON.stringify({ viewMode }),
     });
   }
 
@@ -824,9 +893,8 @@ class ApiService {
     return this.request<{ configs: any[] }>("/api/led-indicators");
   }
 
-  async getActiveLEDIndicatorConfig(): Promise<{ config: LEDIndicatorConfig }> {
-    const response = await this.api.get<{ config: LEDIndicatorConfig }>('/led-indicator-config');
-    return response.data;
+  async getActiveLEDIndicatorConfig(): Promise<{ config: any }> {
+    return this.request<{ config: any }>("/api/led-indicators/active");
   }
 
   // Notification Config

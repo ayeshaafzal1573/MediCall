@@ -78,7 +78,7 @@ export default async function eventRoutes(fastify: FastifyInstance) {
     EventController.log
   );
 
-  // Update remarks (for SNI)
+  // Update remarks (for SNI, ADMIN, HON, HN)
   fastify.patch(
     '/:eventId/remarks',
     {
@@ -90,10 +90,44 @@ export default async function eventRoutes(fastify: FastifyInstance) {
             reply.code(401).send({ error: 'Unauthorized' });
           }
         },
-        requireRole('SNI'),
+        requireRole('SNI', 'ADMIN', 'HON', 'HN'),
         validate(eventUpdateRemarksSchema),
       ],
     },
     EventController.updateRemarks
+  );
+
+  // Get all remarks audit logs (for reporting) - MUST be before /:eventId/audit-logs
+  fastify.get(
+    '/audit-logs',
+    {
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+      ],
+    },
+    EventController.getAllAuditLogs
+  );
+
+  // Get audit logs for a specific call event
+  fastify.get(
+    '/:eventId/audit-logs',
+    {
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+      ],
+    },
+    EventController.getAuditLogs
   );
 }

@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
 import { websocketService } from "../../../services/websocket";
-import { Shift } from "../../../types";
 import { useShiftTimings } from "../../../hooks/useShiftTimings";
 import type { CallEvent, WebSocketMessage } from "../../../types";
 
@@ -19,7 +18,7 @@ const LEDDashboard: React.FC = () => {
   const [resolvedToday, setResolvedToday] = useState<number>(0);
   const [completionRate, setCompletionRate] = useState<number>(0);
   const [onTimePercent, setOnTimePercent] = useState<number>(0);
-  const [isFullScreen, setIsFullScreen] = useState(true); // Always full screen by default
+  const [responseTimeThreshold, setResponseTimeThreshold] = useState<number>(300);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [loading, setLoading] = useState(true);
   const [callMap, setCallMap] = useState<Map<string, CallEvent>>(new Map());
@@ -27,17 +26,26 @@ const LEDDashboard: React.FC = () => {
     Array<{
       id: string;
       name: string;
-      floorId: string;
+      floorId?: string;
       floor?: { floorNumber: string };
     }>
   >([]);
+  const [floors, setFloors] = useState<
+    Array<{
+      id: string;
+      name: string;
+      floorNumber: string;
+    }>
+  >([]);
+  const [viewMode, setViewMode] = useState<string>("ward");
+  const [activeFloorId, setActiveFloorId] = useState<string>("");
   const [ledConfig, setLedConfig] = useState<{
     greenThreshold: number;
     orangeThreshold: number;
   }>({ greenThreshold: 5, orangeThreshold: 10 });
   const [notificationConfig, setNotificationConfig] = useState<any>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const stopTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const stopTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevActiveCallsCount = useRef<number>(0);
 
   const applyKpiStats = useCallback((stats: any) => {
@@ -113,22 +121,54 @@ const LEDDashboard: React.FC = () => {
     fetchNotificationConfig();
   }, []);
 
-  // Fetch stations and set default tab
+  // Fetch view mode, stations, floors and set default tab
   useEffect(() => {
-    const fetchStations = async (): Promise<void> => {
+    const fetchData = async (): Promise<void> => {
       try {
-        const response = await apiService.getStations();
-        const stationsList = response.stations;
+        // Fetch view mode
+        let currentViewMode = "ward";
+        try {
+          const viewModeResponse = await apiService.getLEDDashboardViewMode();
+          currentViewMode = viewModeResponse.viewMode || "ward";
+        } catch {
+          // Default to ward-wise
+        }
+        setViewMode(currentViewMode);
+
+        // Fetch stations
+        const stationsResponse = await apiService.getStations();
+        const stationsList = stationsResponse.stations || [];
         setStations(stationsList);
-        if (stationsList.length > 0 && !activeTab) {
+
+        // Fetch floors
+        let floorsList: Array<{ id: string; name: string; floorNumber: string }> = [];
+        try {
+          const floorsResponse = await apiService.getFloors();
+          floorsList = floorsResponse.floors || [];
+          setFloors(floorsList);
+        } catch {
+          // Floors are optional
+        }
+
+        // Set default active tab
+        if (currentViewMode === "floor" && floorsList.length > 0) {
+          setActiveFloorId(floorsList[0].id);
+          // Filter stations for this floor
+          const floorStations = stationsList.filter(
+            (s: any) => s.floorId === floorsList[0].id
+          );
+          if (floorStations.length > 0) {
+            setActiveTab(floorStations[0].id);
+          }
+        } else if (stationsList.length > 0 && !activeTab) {
           setActiveTab(stationsList[0].id);
         }
       } catch (error) {
-        console.error("Error fetching stations:", error);
+        console.error("Error fetching data:", error);
       }
     };
 
-    fetchStations();
+    fetchData();
   }, [user]);
 
   // Fetch stats for KPI cards
@@ -142,6 +182,10 @@ const LEDDashboard: React.FC = () => {
 
         const response = await apiService.getOverview(filters);
         applyKpiStats(response.stats);
+        // Update response time threshold from config
+        if ((response as any).config?.responseTimeThreshold) {
+          setResponseTimeThreshold((response as any).config.responseTimeThreshold);
+        }
       } catch (error) {
         console.error("Error fetching stats:", error);
       }
@@ -656,7 +700,7 @@ const LEDDashboard: React.FC = () => {
               {onTimePercent}%
             </div>
             <div className="text-xs text-indigo-700 font-medium text-center">
-              Within 5 min
+              Within {responseTimeThreshold >= 60 ? `${Math.floor(responseTimeThreshold / 60)} min` : `${responseTimeThreshold}s`}
             </div>
           </div>
         </div>

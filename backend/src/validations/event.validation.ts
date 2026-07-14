@@ -1,13 +1,17 @@
+
 import { z } from 'zod';
 
 export const eventListSchema = z.object({
   query: z.object({
-    status: z.enum(['PENDING', 'IN_PROGRESS', 'RESOLVED', 'CANCELLED']).optional(),
-    stationId: z.string().uuid().optional(),
+    status: z.string().optional(),
+    stationId: z.string().optional(),
     startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    roomId: z.string().uuid().optional(),
+    roomId: z.string().optional(),
     portId: z.string().optional(),
+    shift: z.string().optional(),
+    loggedByUserId: z.string().optional(),
+    responseTimeFilter: z.string().optional(),
   }),
 });
 
@@ -46,4 +50,3 @@ export const eventUpdateRemarksSchema = z.object({
     remarks: z.string().min(1, 'Remarks cannot be empty'),
   }),
 });
-

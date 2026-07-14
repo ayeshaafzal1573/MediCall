@@ -26,7 +26,7 @@ import shiftTimingsRoutes from "./routes/shiftTimings.routes";
 import thresholdRoutes from "./routes/threshold.routes";
 import rolesRoutes from "./routes/roles.routes";
 import notificationRoutes from "./routes/notification.routes";
-
+import dashboardConfigRoutes from "./routes/dashboardConfig.routes";
 // Load environment variables
 dotenv.config();
 
@@ -100,7 +100,7 @@ async function build() {
   await fastify.register(shiftTimingsRoutes, { prefix: "/api" });
   await fastify.register(thresholdRoutes, { prefix: "/api" });
   await fastify.register(rolesRoutes, { prefix: "/api" });
-
+  await fastify.register(dashboardConfigRoutes, { prefix: "/api" });
   // Import and register new routes
   const roomRoutes = await import("./routes/room.routes");
   const bedRoutes = await import("./routes/bed.routes");

@@ -3,7 +3,6 @@ import { Bell, TrendingUp, Download } from "lucide-react";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
 import type { DashboardFilters } from "../../../types";
-import { exportCallsFrequencyToPDF } from "../../../utils/pdfExport";
 import { exportCallsFrequencyToExcel } from "../../../utils/excelExport";
 import CallsFrequencyBarChart from "../../../components/charts/CallsFrequencyBarChart";
 import { useTableSort } from "../../../hooks/useTableSort";
@@ -155,19 +154,6 @@ const CallsFrequencyDashboard: React.FC = () => {
     }
   };
 
-  const handleExport = async (): Promise<void> => {
-    if (!data) return;
-    const currentDate = new Date().toLocaleString("en-US", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    await exportCallsFrequencyToPDF(data, currentDate, "calls-frequency-chart");
-  };
-
   // Calculate shift-specific totals from callsByShift (selected date range)
   const shiftTotals = useMemo(() => {
     if (!data) return { total: 0, morning: 0, evening: 0, night: 0 };
@@ -252,15 +238,6 @@ const CallsFrequencyDashboard: React.FC = () => {
               Export Excel
             </button>
           )}
-          {/* All roles can export PDF */}
-          <button
-            onClick={handleExport}
-            style={{ backgroundColor: "#4F90C0" }}
-            className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            Export PDF
-          </button>
         </div>
       </div>
 

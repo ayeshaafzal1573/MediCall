@@ -357,6 +357,17 @@ CREATE INDEX "led_indicator_configs_name_idx" ON "led_indicator_configs"("name")
 CREATE UNIQUE INDEX "notification_configs_name_key" ON "notification_configs"("name");
 CREATE INDEX "notification_configs_isActive_idx" ON "notification_configs"("isActive");
 
+-- CreateTable: remarks_audit_logs
+CREATE TABLE "remarks_audit_logs" (
+    "id" TEXT NOT NULL,
+    "callEventId" TEXT NOT NULL,
+    "previousRemark" TEXT,
+    "updatedRemark" TEXT NOT NULL,
+    "updatedByUserId" TEXT NOT NULL,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "remarks_audit_logs_pkey" PRIMARY KEY ("id")
+);
+
 -- AddForeignKeys
 ALTER TABLE "stations" ADD CONSTRAINT "stations_floorId_fkey" FOREIGN KEY ("floorId") REFERENCES "floors"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "rooms" ADD CONSTRAINT "rooms_stationId_fkey" FOREIGN KEY ("stationId") REFERENCES "stations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -379,3 +390,11 @@ ALTER TABLE "call_events" ADD CONSTRAINT "call_events_stationId_fkey" FOREIGN KE
 ALTER TABLE "call_events" ADD CONSTRAINT "call_events_assignedUserId_fkey" FOREIGN KEY ("assignedUserId") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE "call_events" ADD CONSTRAINT "call_events_resetUserId_fkey" FOREIGN KEY ("resetUserId") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE "call_events" ADD CONSTRAINT "call_events_loggedByUserId_fkey" FOREIGN KEY ("loggedByUserId") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Audit logs indexes and FK
+CREATE INDEX "remarks_audit_logs_callEventId_idx" ON "remarks_audit_logs"("callEventId");
+CREATE INDEX "remarks_audit_logs_updatedByUserId_idx" ON "remarks_audit_logs"("updatedByUserId");
+CREATE INDEX "remarks_audit_logs_updatedAt_idx" ON "remarks_audit_logs"("updatedAt");
+ALTER TABLE "remarks_audit_logs" ADD CONSTRAINT "remarks_audit_logs_callEventId_fkey" FOREIGN KEY ("callEventId") REFERENCES "call_events"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "remarks_audit_logs" ADD CONSTRAINT "remarks_audit_logs_updatedByUserId_fkey" FOREIGN KEY ("updatedByUserId") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+

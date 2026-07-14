@@ -9,7 +9,7 @@ export class EventController {
   static async getAll(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as any).user;
     const validated = (request as any).validated;
-    const { startDate, endDate, eventType, status, stationId, roomId, portId } = validated?.query || request.query || {};
+    const { startDate, endDate, eventType, status, stationId, roomId, portId, shift, loggedByUserId, responseTimeFilter } = validated?.query || request.query || {};
 
     const stationIds = await getUserAccessibleStations(user.id, user.role);
 
@@ -18,25 +18,57 @@ export class EventController {
     };
 
     if (startDate) {
-      where.timestamp = { ...where.timestamp, gte: new Date(startDate) };
+      const start = new Date(startDate);
+      start.setHours(0, 0, 0, 0);
+      where.timestamp = { ...where.timestamp, gte: start };
     }
     if (endDate) {
-      where.timestamp = { ...where.timestamp, lte: new Date(endDate) };
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+      where.timestamp = { ...where.timestamp, lte: end };
     }
     if (eventType) {
       where.eventType = eventType;
     }
     if (status) {
-      where.status = status;
+      if (status === "all") {
+        // No filter on status
+      } else {
+        where.status = status;
+      }
     }
-    if (stationId && stationIds.includes(stationId)) {
-      where.stationId = stationId;
+    if (stationId) {
+      const requestedStations = typeof stationId === "string" ? stationId.split(",") : [stationId];
+      const allowedStations = stationIds.length > 0
+        ? requestedStations.filter((id) => stationIds.includes(id))
+        : requestedStations;
+      if (allowedStations.length > 0) {
+        where.stationId = { in: allowedStations };
+      }
     }
     if (roomId) {
-      where.roomId = roomId;
+      const roomIds = typeof roomId === "string" ? roomId.split(",") : [roomId];
+      where.roomId = { in: roomIds };
     }
     if (portId) {
       where.portId = portId;
+    }
+    if (shift && shift !== "all") {
+      where.shift = shift;
+    }
+    if (loggedByUserId) {
+      where.loggedByUserId = loggedByUserId;
+    }
+    if (responseTimeFilter && responseTimeFilter !== "all") {
+      const ranges: Record<string, { gte?: number; lte?: number; lt?: number; gt?: number }> = {
+        less3: { lt: 180 },
+        "3to5": { gte: 180, lte: 300 },
+        "5to10": { gte: 300, lte: 600 },
+        more10: { gt: 600 },
+      };
+      if (ranges[responseTimeFilter]) {
+        where.responseTimeSeconds = ranges[responseTimeFilter];
+      }
     }
 
     const events = await prisma.callEvent.findMany({
@@ -212,7 +244,7 @@ export class EventController {
   }
 
   /**
-   * Update remarks for a call event (SNI only)
+   * Update remarks for a call event (SNI, ADMIN, HON, HN)
    */
   static async updateRemarks(request: FastifyRequest, reply: FastifyReply) {
     const { eventId } = (request.params as any);
@@ -227,12 +259,106 @@ export class EventController {
       return reply.code(404).send({ error: 'Event not found' });
     }
 
+    const previousRemark = event.remarks;
+
     const updatedEvent = await prisma.callEvent.update({
       where: { id: eventId },
       data: { remarks },
     });
 
+    // Create audit log entry
+    try {
+      await (prisma as any).remarksAuditLog.create({
+        data: {
+          callEventId: eventId,
+          previousRemark: previousRemark || null,
+          updatedRemark: remarks,
+          updatedByUserId: user.id,
+        },
+      });
+    } catch (auditErr) {
+      console.error('Failed to create remarks audit log:', auditErr);
+    }
+
     return { event: updatedEvent };
+  }
+
+  /**
+   * Get audit logs for a specific call event
+   */
+  static async getAuditLogs(request: FastifyRequest, reply: FastifyReply) {
+    const { eventId } = (request.params as any);
+
+    const auditLogs = await (prisma as any).remarksAuditLog.findMany({
+      where: { callEventId: eventId },
+      include: {
+        updatedByUser: {
+          select: { id: true, name: true, email: true },
+        },
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    return { auditLogs };
+  }
+
+  /**
+   * Get all remarks audit logs (admin/reporting)
+   */
+  static async getAllAuditLogs(request: FastifyRequest, reply: FastifyReply) {
+    const user = (request as any).user;
+    const { startDate, endDate } = (request.query as any) || {};
+
+    const where: any = {};
+
+    if (startDate || endDate) {
+      where.updatedAt = {};
+      if (startDate) {
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+        where.updatedAt.gte = start;
+      }
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        where.updatedAt.lte = end;
+      }
+    }
+
+    const auditLogs = await (prisma as any).remarksAuditLog.findMany({
+      where,
+      include: {
+        updatedByUser: {
+          select: { id: true, name: true, email: true },
+        },
+        callEvent: {
+          select: {
+            id: true,
+            roomId: true,
+            stationId: true,
+            timestamp: true,
+            port: {
+              include: {
+                device: {
+                  include: {
+                    room: {
+                      select: { roomNumber: true, displayName: true },
+                    },
+                    station: {
+                      select: { name: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 500,
+    });
+
+    return { auditLogs };
   }
 }
 

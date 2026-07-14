@@ -17,7 +17,7 @@ export async function getUserAccessibleStations(
     }
   }
 
-  if (userRole === "ADMIN" || userRole === "HON") {
+  if (userRole === "ADMIN" || userRole === "HON" || userRole === "HN") {
     const allStations = await prisma.station.findMany({
       where: { isActive: true },
       select: { id: true },
@@ -25,7 +25,7 @@ export async function getUserAccessibleStations(
     return allStations.map((s) => s.id);
   }
 
-  if (userRole === "HN" || userRole === "SNI" || roleId) {
+  if (userRole === "SNI" || roleId) {
     const assignments = await prisma.userStationAssignment.findMany({
       where: { userId, isActive: true },
       select: { stationId: true },
@@ -49,7 +49,7 @@ export async function hasStationAccess(
     }
   }
 
-  if (userRole === "ADMIN" || userRole === "HON") {
+  if (userRole === "ADMIN" || userRole === "HON" || userRole === "HN") {
     return true;
   }
 

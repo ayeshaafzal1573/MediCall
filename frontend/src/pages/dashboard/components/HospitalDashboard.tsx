@@ -121,7 +121,7 @@ const HospitalDashboard: React.FC = () => {
   const { user, logout } = useAuth();
   const sidebarRef = useRef<HTMLDivElement>(null);
 
-  // Sync activeTab with URL on mount and location change
+  // Sync activeTab with URL on mount and location change (single effect, no conflicts)
   useEffect(() => {
     const path = location.pathname;
     const tabFromPath = path.split("/").pop() as TabKey;
@@ -144,7 +144,6 @@ const HospitalDashboard: React.FC = () => {
     if (validTabs.includes(tabFromPath)) {
       setActiveTab(tabFromPath);
     } else if (path === "/dashboard" || path === "/dashboard/") {
-      // Only redirect when at base dashboard path
       const defaultTab = "overview";
       setActiveTab(defaultTab);
       navigate(`/dashboard/${defaultTab}`, { replace: true });
@@ -269,15 +268,16 @@ const HospitalDashboard: React.FC = () => {
     setSavingAll(false);
   };
 
-  // Regular navigation items
+  // Regular navigation items (visible to all users)
   const regularNavItems: NavItem[] = [
     { key: "overview", label: "Overview", icon: Home },
     { key: "LED", label: "LED Dashboard", icon: Bell },
     { key: "frequency", label: "Calls Frequency", icon: BarChart3 },
     { key: "response", label: "Calls Response Time", icon: Clock },
+    { key: "reporting", label: "Reporting", icon: FileText },
   ];
 
-  // Admin navigation items (order: Devices, Beds, Rooms, Wards, Floors, Staff, Staff Roles, Staff Activity, Shift Timings)
+  // Admin navigation items
   const adminNavItems: NavItem[] = [
     { key: "devices", label: "Devices Management", icon: Cpu, adminOnly: true },
     { key: "beds", label: "Beds Management", icon: Bed, adminOnly: true },
@@ -301,12 +301,6 @@ const HospitalDashboard: React.FC = () => {
     },
     { key: "staff", label: "Staff Management", icon: Users, adminOnly: true },
     {
-      key: "reporting",
-      label: "Staff Activity Report",
-      icon: FileText,
-      adminOnly: true,
-    },
-    {
       key: "shift-timings",
       label: "Shift Timings & LED Config",
       icon: Clock,
@@ -315,7 +309,7 @@ const HospitalDashboard: React.FC = () => {
     {
       key: "connection-settings",
       label: "Connection Settings",
-      icon: Cpu, // Optional: change icon if needed
+      icon: Cpu,
       adminOnly: true,
     },
   ];
@@ -352,47 +346,20 @@ const HospitalDashboard: React.FC = () => {
 
     // Fallback Legacy Logic
     if (user.role === "ADMIN") return [...regularNavItems, ...adminNavItems];
-    if (user.role === "HON" || user.role === "HN") return regularNavItems;
+    if (user.role === "HON" || user.role === "HNI" || user.role === "HN") return regularNavItems;
     if (user.role === "SNI") return regularNavItems.filter(isSearchable);
 
     return regularNavItems;
   }, [user, regularNavItems, adminNavItems]);
 
-  // Sync activeTab with URL location changes
-  useEffect(() => {
-    const path = location.pathname;
-    const tabFromPath = path.split("/").pop() as TabKey;
-    const validTabs: TabKey[] = [
-      "overview",
-      "LED",
-      "frequency",
-      "response",
-      "beds",
-      "rooms",
-      "stations",
-      "floors",
-      "shift-timings",
-      "connection-settings",
-      "staff",
-      "devices",
-      "reporting",
-    ];
-
-    if (validTabs.includes(tabFromPath)) {
-      setActiveTab(tabFromPath);
-    }
-  }, [location.pathname]);
-
   // Set default tab based on user role (only on initial load)
   const hasSetDefaultTab = useRef(false);
   useEffect(() => {
     if (!hasSetDefaultTab.current && user?.role) {
-      // Admin users go to Devices Management by default
       if (user.role === "ADMIN" || (user.roleRef?.accessLevel ?? 0) >= 100) {
         setActiveTab("devices");
         navigate("/dashboard/devices");
       } else {
-        // All other roles default to overview
         setActiveTab("overview");
         navigate("/dashboard/overview");
       }

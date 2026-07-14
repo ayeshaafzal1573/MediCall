@@ -5,7 +5,6 @@ import { formatRoom } from "../../../utils/formatRoom";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
 import type { DashboardFilters } from "../../../types";
-import { exportResponseTimeToPDF } from "../../../utils/pdfExport";
 import { exportResponseTimeToExcel } from "../../../utils/excelExport";
 import ResponseTimeChart from "../../../components/charts/ResponseTimeChart";
 import { useTableSort } from "../../../hooks/useTableSort";
@@ -61,12 +60,13 @@ const CallsResponseTimeDashboard: React.FC = () => {
       end: new Date().toISOString().split("T")[0],
     },
     responseTimeFilter: "all",
+    loggedByUserId: undefined,
   });
 
   const currentShift = getCurrentShift() as "MORNING" | "EVENING" | "NIGHT";
   const isShiftIncharge = user?.role === "SNI";
-  const isHeadNurse = user?.role === "HN";
-  const isHouseOfNursing = user?.role === "HON";
+  const isHeadNurse = user?.role === "HN" || user?.role === "HNI";
+  const isHouseOfNursing = user?.role === "HON" || user?.role === "HNI";
   const isAdmin = user?.role === "ADMIN";
   const canSeeAllFilters = isAdmin || isHouseOfNursing || isHeadNurse;
   const canSeeWardFilter = isAdmin || isHouseOfNursing || isHeadNurse;
@@ -141,7 +141,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
         ...prev,
         stationId: [assignedStationId],
       }));
-    } else if (user?.role === "HN" && assignedStationId) {
+    } else if ((user?.role === "HN" || user?.role === "HNI") && assignedStationId) {
       // HN: Pre-select their assigned ward(s), but allow changing
       const allAssignments = user.stationAssignments
         ?.filter((a: any) => a.isActive)
@@ -161,7 +161,6 @@ const CallsResponseTimeDashboard: React.FC = () => {
       const response = await apiService.getResponseTime(filters);
       console.log("Response Time API Response:", response);
       console.log("Trends:", response.trends);
-      console.log("Current Shift Stats:", response.currentShiftStats);
       setData(response);
     } catch (error) {
       console.error("Error fetching response time data:", error);
@@ -170,41 +169,11 @@ const CallsResponseTimeDashboard: React.FC = () => {
     }
   };
 
-  const handleExport = async (): Promise<void> => {
-    if (!data) return;
-    const currentDate = new Date().toLocaleString("en-US", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    await exportResponseTimeToPDF(data, currentDate, "response-time-chart");
-  };
-
   const formatTime = (seconds: number): string => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
     return `${mins}m ${secs}s`;
   };
-
-  // Filter trends by selected shift
-  const filteredTrends = useMemo(() => {
-    if (!data) return [];
-
-    if (selectedShift === "all") {
-      return data.trends.map((t) => ({
-        ...t,
-        value: t.total,
-      }));
-    }
-
-    return data.trends.map((t) => ({
-      ...t,
-      value: t[selectedShift as "morning" | "evening" | "night"],
-    }));
-  }, [data, selectedShift]);
 
   // Calculate shift-specific averages from responseTimeByShift (period data)
   const shiftAverages = useMemo(() => {
@@ -296,15 +265,6 @@ const CallsResponseTimeDashboard: React.FC = () => {
               Export Excel
             </button>
           )}
-          {/* All roles can export PDF */}
-          <button
-            onClick={handleExport}
-            style={{ backgroundColor: "#4F90C0" }}
-            className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            Export PDF
-          </button>
         </div>
       </div>
 
@@ -466,7 +426,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
                 </select>
               </div>
               {canSeeAllFilters && (
-                <div>
+              <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Shift Incharge
                   </label>

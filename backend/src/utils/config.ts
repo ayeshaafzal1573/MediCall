@@ -31,3 +31,29 @@ export function invalidateThresholdCache(): void {
   cachedThreshold = null;
   lastFetch = 0;
 }
+
+// Response Time Threshold (used for avg response time exclusion - default 300s = 5min)
+const RT_CACHE_KEY = "RESPONSE_TIME_THRESHOLD";
+const RT_DEFAULT = 300;
+let cachedRTThreshold: number | null = null;
+let lastRTFetch = 0;
+
+export async function getResponseTimeThreshold(): Promise<number> {
+  const now = Date.now();
+  if (cachedRTThreshold !== null && now - lastRTFetch < CACHE_TTL_MS) {
+    return cachedRTThreshold;
+  }
+
+  try {
+    const config = await prisma.systemConfig.findUnique({
+      where: { key: RT_CACHE_KEY },
+    });
+
+    const value = config ? parseInt(config.value, 10) : RT_DEFAULT;
+    cachedRTThreshold = isNaN(value) ? RT_DEFAULT : value;
+    lastRTFetch = now;
+    return cachedRTThreshold;
+  } catch {
+    return RT_DEFAULT;
+  }
+}

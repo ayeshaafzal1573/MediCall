@@ -1,7 +1,7 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import { prisma } from "../server";
 import { getUserAccessibleStations } from "../utils/rbac";
-import { getCurrentShiftAsync } from "../utils/shift";
+import { getCurrentShiftAsync, getShiftDate } from "../utils/shift";
 import { getOutlierThreshold } from "../utils/config";
 
 export class ResponseTimeController {
@@ -11,7 +11,7 @@ export class ResponseTimeController {
   static async getResponseTime(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as any).user;
     const validated = (request as any).validated;
-    const { startDate, endDate, roomId, stationId, responseTimeFilter } =
+    const { startDate, endDate, roomId, stationId, responseTimeFilter, loggedByUserId } =
       validated?.query || request.query || {};
 
     const stationIds = await getUserAccessibleStations(user.id, user.role);
@@ -53,6 +53,11 @@ export class ResponseTimeController {
       if (allowedStations.length > 0) {
         historicalWhere.stationId = { in: allowedStations };
       }
+    }
+
+    // Filter by loggedByUserId (shift incharge)
+    if (loggedByUserId) {
+      historicalWhere.loggedByUserId = loggedByUserId;
     }
 
     // Filter by response time range
@@ -104,14 +109,14 @@ export class ResponseTimeController {
       }
     > = {};
 
-    const responseTimeByShift: Record<string, number> = {
-      MORNING: 0,
-      EVENING: 0,
-      NIGHT: 0,
+    const responseTimeByShift: Record<string, { sum: number; count: number }> = {
+      MORNING: { sum: 0, count: 0 },
+      EVENING: { sum: 0, count: 0 },
+      NIGHT: { sum: 0, count: 0 },
     };
 
-    resets.forEach((reset) => {
-      const date = new Date(reset.timestamp).toISOString().split("T")[0];
+    resets.forEach(async (reset) => {
+      const date = await getShiftDate(new Date(reset.timestamp));
       const responseTime = reset.responseTimeSeconds ?? 0;
       // Skip negative values
       if (responseTime < 0) {
@@ -119,9 +124,10 @@ export class ResponseTimeController {
       }
 
       if (responseTimeByShift[reset.shift] === undefined) {
-        responseTimeByShift[reset.shift] = 0;
+        responseTimeByShift[reset.shift] = { sum: 0, count: 0 };
       }
-      responseTimeByShift[reset.shift] += responseTime;
+      responseTimeByShift[reset.shift].sum += responseTime;
+      responseTimeByShift[reset.shift].count += 1;
 
       if (!trendsData[date]) {
         trendsData[date] = {
@@ -162,12 +168,11 @@ export class ResponseTimeController {
       };
     });
 
-    // Calculate averages for historical data
+    // Calculate averages for historical data per shift
+    const avgResponseTimeByShift: Record<string, number> = {};
     Object.keys(responseTimeByShift).forEach((shift) => {
-      const count = resets.filter((r) => r.shift === shift).length;
-      if (count > 0) {
-        responseTimeByShift[shift] = responseTimeByShift[shift] / count;
-      }
+      const shiftData = responseTimeByShift[shift];
+      avgResponseTimeByShift[shift] = shiftData.count > 0 ? shiftData.sum / shiftData.count : 0;
     });
 
     // Sort trends by date
@@ -178,7 +183,7 @@ export class ResponseTimeController {
         responseTimes.length > 0
           ? responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length
           : 0,
-      responseTimeByShift, // Historical averages
+      responseTimeByShift: avgResponseTimeByShift, // Correct averages per shift
       trends,
       min: responseTimes.length > 0 ? Math.min(...responseTimes) : 0,
       max: responseTimes.length > 0 ? Math.max(...responseTimes) : 0,

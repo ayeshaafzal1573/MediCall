@@ -187,6 +187,16 @@ export interface CallEvent {
   device?: Device;
   room?: Room;
   station?: Station;
+  loggedByUser?: {
+    id: string;
+    name: string;
+    role: string;
+  };
+  assignedUser?: {
+    id: string;
+    name: string;
+    role: string;
+  };
 }
 
 // Dashboard Types
@@ -204,8 +214,9 @@ export interface DashboardFilters {
   };
   roomId?: string[];
   stationId?: string[];
-  shift?: Shift;
+  shift?: string;
   responseTimeFilter?: "all" | "less3" | "3to5" | "5to10" | "more10";
+  loggedByUserId?: string;
 }
 
 // MQTT Types

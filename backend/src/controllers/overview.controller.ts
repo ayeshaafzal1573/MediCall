@@ -1,7 +1,7 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import { prisma } from "../server";
 import { getUserAccessibleStations } from "../utils/rbac";
-import { getOutlierThreshold } from "../utils/config";
+import { getOutlierThreshold, getResponseTimeThreshold } from "../utils/config";
 import { getShiftTimingsFromDB } from "../utils/shift";
 
 export class OverviewController {
@@ -11,12 +11,13 @@ export class OverviewController {
   static async getOverview(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as any).user;
     const validated = (request as any).validated;
-    const { startDate, endDate, roomId, stationId, responseTimeFilter } =
+    const { startDate, endDate, roomId, stationId, responseTimeFilter, shift: shiftFilter } =
       validated?.query || request.query || {};
 
     // Get accessible stations
     const stationIds = await getUserAccessibleStations(user.id, user.role);
     const outlierThreshold = await getOutlierThreshold();
+    const responseTimeThreshold = await getResponseTimeThreshold();
 
     // Build where clause
     const where: any = {
@@ -39,6 +40,11 @@ export class OverviewController {
       if (allowedStations.length > 0) {
         where.stationId = { in: allowedStations };
       }
+    }
+
+    // Shift filter support
+    if (shiftFilter && shiftFilter !== "all" && ["MORNING", "EVENING", "NIGHT"].includes(shiftFilter)) {
+      where.shift = shiftFilter;
     }
 
     // Determine time window: use provided date range or fall back to current shift
@@ -106,42 +112,36 @@ export class OverviewController {
       }
     }
 
-    // Add on-time calls count: resolved calls with responseTimeSeconds < 300 seconds (5 mins)
+    // On-time calls count: resolved calls with responseTimeSeconds < 300 seconds (5 mins) - outlier filtered
     const onTimeCallsCount = await prisma.callEvent.count({
       where: {
         ...where,
         status: "RESOLVED",
-        responseTimeSeconds: { gte: 0, lt: 300 },
+        responseTimeSeconds: { gte: 0, lt: responseTimeThreshold },
         timestamp: { gte: timeWindowStart, lt: timeWindowEnd },
       },
     });
 
     // Determine what to fetch based on responseTimeFilter
-    // "all" = All active and resolved calls of the shift
-    // Other values = Resolved calls filtered by response time
     let callsQuery: any;
 
     if (responseTimeFilter && responseTimeFilter !== "all") {
-      // Fetch RESOLVED calls filtered by response time for CURRENT SHIFT ONLY
       const responseTimeRanges: Record<
         string,
         { gte?: number; lte?: number; lt?: number; gt?: number }
       > = {
-        less3: { lt: 180 }, // Less than 3 minutes (0 to 179 seconds)
-        "3to5": { gte: 180, lte: 300 }, // 3-5 minutes (180 to 300 seconds)
-        "5to10": { gte: 300, lte: 600 }, // 5-10 minutes (300 to 600 seconds)
-        more10: { gt: 600 }, // More than 10 minutes (> 600 seconds)
+        less3: { lt: 180 },
+        "3to5": { gte: 180, lte: 300 },
+        "5to10": { gte: 300, lte: 600 },
+        more10: { gt: 600 },
       };
 
       const rangeFilter = responseTimeRanges[responseTimeFilter];
       if (rangeFilter) {
-        // Build the resolved calls where clause
-        // For resolved calls with response time filter, always use shift timestamp (not startDate/endDate)
-        // Prisma comparison operators (lt, gt, gte, lte) automatically exclude null values
         const resolvedWhere: any = {
           ...where,
           status: "RESOLVED",
-          responseTimeSeconds: rangeFilter, // This automatically excludes null
+          responseTimeSeconds: rangeFilter,
           timestamp: {
             gte: timeWindowStart,
             lt: timeWindowEnd,
@@ -181,7 +181,6 @@ export class OverviewController {
     }
 
     if (!callsQuery) {
-      // Fetch all calls (active and resolved) of current shift when 'all' is selected
       callsQuery = {
         where: {
           ...where,
@@ -248,10 +247,9 @@ export class OverviewController {
     });
 
     // Get total stats for the current shift window only
-    // Total Calls = All CALL events in current shift (both resolved and in-progress)
     const shiftWhere = {
       ...where,
-      eventType: "CALL", // Only count CALL events, not RESET events
+      eventType: "CALL",
       timestamp: {
         gte: timeWindowStart,
         lt: timeWindowEnd,
@@ -270,13 +268,13 @@ export class OverviewController {
       },
     });
 
-    // Avg Response Time = Average of responseTimeSeconds from RESOLVED calls only (outlier removal: lte 600)
+    // Avg Response Time = Average of responseTimeSeconds from RESOLVED calls only (exceeds threshold excluded)
     const avgResponseTimeResult = await prisma.callEvent.aggregate({
       where: {
         ...where,
         eventType: "CALL",
         status: "RESOLVED",
-        responseTimeSeconds: { not: null, lte: outlierThreshold },
+        responseTimeSeconds: { not: null, lte: responseTimeThreshold },
         timestamp: {
           gte: timeWindowStart,
           lt: timeWindowEnd,
@@ -290,18 +288,59 @@ export class OverviewController {
     const avgResponseTimeSeconds =
       avgResponseTimeResult._avg.responseTimeSeconds || 0;
 
+    // Per-user metrics: avg response time per user
+    const perUserAvgResponse = await prisma.callEvent.groupBy({
+      by: ["loggedByUserId"],
+      where: {
+        ...where,
+        eventType: "CALL",
+        status: "RESOLVED",
+        responseTimeSeconds: { not: null, lte: responseTimeThreshold },
+        loggedByUserId: { not: null },
+        timestamp: {
+          gte: timeWindowStart,
+          lt: timeWindowEnd,
+        },
+      },
+      _avg: { responseTimeSeconds: true },
+      _count: { responseTimeSeconds: true },
+    });
+
+    const userIds = perUserAvgResponse
+      .map((r) => r.loggedByUserId)
+      .filter((id): id is string => id !== null);
+    const users = userIds.length > 0
+      ? await prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, name: true },
+        })
+      : [];
+    const userMap = new Map(users.map((u) => [u.id, u.name]));
+
+    const perUserMetrics = perUserAvgResponse.map((r) => ({
+      userId: r.loggedByUserId,
+      userName: userMap.get(r.loggedByUserId || "") || "Unknown",
+      avgResponseTimeSeconds: r._avg.responseTimeSeconds || 0,
+      callCount: r._count.responseTimeSeconds,
+    }));
+
     return {
       stats: {
-        activeCalls: activeCallsCountForStats, // Always use the separate active calls count
+        activeCalls: activeCallsCountForStats,
         totalCalls: totalCalls,
         onTimeCallsCount: onTimeCallsCount,
         avgResponseTime:
           avgResponseTimeSeconds > 0
             ? Math.round((avgResponseTimeSeconds / 60) * 10) / 10
-            : 0, // Convert to minutes, round to 1 decimal
+            : 0,
         completionRate: totalCalls > 0 ? (resolvedCalls / totalCalls) * 100 : 0,
       },
-      activeCalls: activeCalls, // This contains active and resolved calls of the shift when 'all' is selected
+      perUserMetrics,
+      config: {
+        responseTimeThreshold,
+        outlierThreshold,
+      },
+      activeCalls: activeCalls,
       recentCalls: activeCalls.slice(0, 50),
     };
   }

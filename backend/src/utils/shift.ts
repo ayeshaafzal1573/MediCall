@@ -188,3 +188,35 @@ export async function getShiftBoundaries(
 
   return { start, end };
 }
+/**
+ * Get the "shift date" for a timestamp — i.e. the calendar date the shift STARTED.
+ * For night-shift events that fall after midnight (e.g. 1 AM) but belong to the
+ * previous day's night shift, we return the previous day's date.
+ *
+ * Logic:
+ *   - If the event is a NIGHT shift event AND its time is before nightEnd (i.e. it is
+ *     the "early morning" portion crossing midnight), subtract one day.
+ *   - Otherwise return the event's calendar date as-is.
+ */
+export async function getShiftDate(timestamp: Date): Promise<string> {
+  const timings = await getShiftTimingsFromDB();
+  const nightEnd = timeToMinutes(timings.nightEnd);
+  const nightStart = timeToMinutes(timings.nightStart);
+
+  const hour = timestamp.getHours();
+  const minute = timestamp.getMinutes();
+  const currentMinutes = hour * 60 + minute;
+
+  // Night shift crosses midnight: nightStart > nightEnd (e.g. 20:30 start, 08:30 end)
+  const nightCrossesMidnight = nightStart > nightEnd;
+
+  // If night crosses midnight and we're in the early-morning portion (0:00 to nightEnd)
+  // then this event belongs to the PREVIOUS day's night shift
+  if (nightCrossesMidnight && currentMinutes < nightEnd) {
+    const prevDay = new Date(timestamp);
+    prevDay.setDate(prevDay.getDate() - 1);
+    return prevDay.toISOString().split("T")[0];
+  }
+
+  return timestamp.toISOString().split("T")[0];
+}

@@ -47,6 +47,10 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
     playMode: "LOOP",
   });
 
+  // LED Dashboard View Mode state
+  const [dashboardViewMode, setDashboardViewMode] = useState("ward");
+  const [viewModeSaving, setViewModeSaving] = useState(false);
+
   // Outlier Threshold state
   const [thresholdValue, setThresholdValue] = useState("600");
   const [thresholdSaving, setThresholdSaving] = useState(false);
@@ -61,6 +65,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
     fetchNotifConfig();
     fetchThreshold();
     fetchResponseThreshold();
+    fetchDashboardViewMode();
   }, []);
 
   const fetchShiftTimings = async () => {
@@ -131,6 +136,30 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
       setResponseThresholdValue(config.value);
     } catch (error) {
       console.error("Error fetching response time threshold:", error);
+    }
+  };
+
+  const fetchDashboardViewMode = async () => {
+    try {
+      const response = await apiService.getLEDDashboardViewMode();
+      setDashboardViewMode(response.viewMode || "ward");
+    } catch (error) {
+      console.error("Error fetching dashboard view mode:", error);
+    }
+  };
+
+  const handleUpdateDashboardViewMode = async () => {
+    try {
+      setViewModeSaving(true);
+      await apiService.updateLEDDashboardViewMode(dashboardViewMode);
+      showToastNotification("Dashboard view mode updated successfully", "success");
+    } catch (error: any) {
+      showToastNotification(
+        error.message || "Failed to update dashboard view mode",
+        "error",
+      );
+    } finally {
+      setViewModeSaving(false);
     }
   };
 
@@ -475,6 +504,51 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                 />
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+
+      {/* LED Dashboard View Mode Section */}
+      <div className="ncs-panel">
+        <div className="ncs-panel-header">
+          <div className="flex justify-between items-start mb-6">
+            <div>
+              <h3 className="text-xl font-bold text-slate-900 mb-2">
+                LED Dashboard View Mode
+              </h3>
+              <p className="text-sm text-slate-500">
+                Configure whether the LED dashboard displays data ward-wise or floor-wise
+              </p>
+            </div>
+            {user?.role === "ADMIN" && (
+              <button
+                onClick={handleUpdateDashboardViewMode}
+                disabled={viewModeSaving}
+                className="ncs-btn ncs-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Save className="w-4 h-4" />
+                {viewModeSaving ? "Saving..." : "Save"}
+              </button>
+            )}
+          </div>
+          <div className="max-w-md">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Dashboard Grouping
+            </label>
+            <select
+              value={dashboardViewMode}
+              onChange={(e) => setDashboardViewMode(e.target.value)}
+              disabled={user?.role !== "ADMIN"}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent disabled:bg-gray-100"
+            >
+              <option value="ward">Ward-wise</option>
+              <option value="floor">Floor-wise</option>
+            </select>
+            <p className="text-xs text-gray-500 mt-1">
+              {dashboardViewMode === "ward"
+                ? "LED dashboard will group calls by ward/nursing station"
+                : "LED dashboard will group calls by floor"}
+            </p>
           </div>
         </div>
       </div>

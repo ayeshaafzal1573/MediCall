@@ -4,6 +4,7 @@ import type { CallEvent } from "../types";
 /**
  * Export Overview Dashboard calls to Excel
  * Only exports what is displayed in the UI - no UUIDs or hidden data
+ * Includes all columns: Location, Room, Type, Station, Shift Incharge, Time Logged, Status, Response Time
  */
 export const exportOverviewToExcel = (
   calls: CallEvent[],
@@ -18,11 +19,16 @@ export const exportOverviewToExcel = (
           ""
         : call.room?.roomType || "";
 
+    // Get shift incharge name
+    const shiftInchargeName =
+      (call as any).loggedByUser?.name || (call as any).assignedNurseName || "";
+
     return {
       Location: call.port?.portId || call.portId || "",
       Room: call.room?.roomNumber || "",
       Type: roomType,
       Station: call.station?.name || "",
+      "Shift Incharge": shiftInchargeName,
       "Time Logged": new Date(call.timestamp).toLocaleString("en-US", {
         year: "numeric",
         month: "2-digit",
