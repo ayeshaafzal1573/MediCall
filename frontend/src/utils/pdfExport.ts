@@ -237,6 +237,36 @@ export const exportResponseTimeToPDF = async (
     });
   }
 
+  // Add chart if chart element ID is provided
+  if (chartElementId) {
+    try {
+      const chartElement = document.getElementById(chartElementId);
+      if (chartElement) {
+        const canvas = await html2canvas(chartElement, {
+          backgroundColor: "#ffffff",
+          scale: 2,
+          logging: false,
+        });
+        const imgData = canvas.toDataURL("image/png");
+
+        if (finalY > 200) {
+          doc.addPage();
+          finalY = 20;
+        }
+
+        doc.setFontSize(16);
+        doc.text("Response Time Chart", 20, finalY + 10);
+
+        const imgWidth = 170;
+        const imgHeight = (canvas.height * imgWidth) / canvas.width;
+        doc.addImage(imgData, "PNG", 20, finalY + 20, imgWidth, imgHeight);
+        finalY = finalY + 20 + imgHeight + 10;
+      }
+    } catch (error) {
+      console.error("Error capturing response time chart:", error);
+    }
+  }
+
   doc.save(
     `Response_Time_Analysis_${new Date().toISOString().split("T")[0]}.pdf`
   );

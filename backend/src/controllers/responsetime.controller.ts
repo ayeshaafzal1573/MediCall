@@ -115,13 +115,14 @@ export class ResponseTimeController {
       NIGHT: { sum: 0, count: 0 },
     };
 
-    resets.forEach(async (reset) => {
-      const date = await getShiftDate(new Date(reset.timestamp));
+    for (const reset of resets) {
       const responseTime = reset.responseTimeSeconds ?? 0;
-      // Skip negative values
-      if (responseTime < 0) {
-        return;
+      // Skip negative values and outliers
+      if (responseTime < 0 || responseTime > outlierThreshold) {
+        continue;
       }
+
+      const date = await getShiftDate(new Date(reset.timestamp));
 
       if (responseTimeByShift[reset.shift] === undefined) {
         responseTimeByShift[reset.shift] = { sum: 0, count: 0 };
@@ -146,7 +147,7 @@ export class ResponseTimeController {
       trendsData[date][shiftKey].count += 1;
       trendsData[date].total.sum += responseTime;
       trendsData[date].total.count += 1;
-    });
+    }
 
     // Convert to trends array with averages
     const trends: Array<{

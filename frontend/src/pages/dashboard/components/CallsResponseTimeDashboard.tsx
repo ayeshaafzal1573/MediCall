@@ -65,8 +65,8 @@ const CallsResponseTimeDashboard: React.FC = () => {
 
   const currentShift = getCurrentShift() as "MORNING" | "EVENING" | "NIGHT";
   const isShiftIncharge = user?.role === "SNI";
-  const isHeadNurse = user?.role === "HN" || user?.role === "HNI";
-  const isHouseOfNursing = user?.role === "HON" || user?.role === "HNI";
+  const isHeadNurse = user?.role === "HN";
+  const isHouseOfNursing = user?.role === "HON";
   const isAdmin = user?.role === "ADMIN";
   const canSeeAllFilters = isAdmin || isHouseOfNursing || isHeadNurse;
   const canSeeWardFilter = isAdmin || isHouseOfNursing || isHeadNurse;
@@ -135,24 +135,14 @@ const CallsResponseTimeDashboard: React.FC = () => {
   useEffect(() => {
     const assignedStationId = user?.stationAssignments?.[0]?.stationId;
     if (user?.role === "SNI" && assignedStationId) {
-      // SI: Only their assigned ward & shift
+      // SNI: Only their assigned ward & shift
       setSelectedWards([assignedStationId]);
       setFilters((prev) => ({
         ...prev,
         stationId: [assignedStationId],
       }));
-    } else if ((user?.role === "HN" || user?.role === "HNI") && assignedStationId) {
-      // HN: Pre-select their assigned ward(s), but allow changing
-      const allAssignments = user.stationAssignments
-        ?.filter((a: any) => a.isActive)
-        .map((a: any) => a.stationId) || [assignedStationId];
-      setSelectedWards(allAssignments);
-      setFilters((prev) => ({
-        ...prev,
-        stationId: allAssignments,
-      }));
     }
-    // HON and ADMIN: No automatic filtering (can see all)
+    // HN, HON, ADMIN: No automatic filtering (can see all)
   }, [user]);
 
   const fetchData = async (): Promise<void> => {

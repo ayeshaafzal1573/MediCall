@@ -112,12 +112,12 @@ export class OverviewController {
       }
     }
 
-    // On-time calls count: resolved calls with responseTimeSeconds < 300 seconds (5 mins) - outlier filtered
+    // On-time calls count: resolved calls with responseTimeSeconds <= threshold (on time = did not exceed)
     const onTimeCallsCount = await prisma.callEvent.count({
       where: {
         ...where,
         status: "RESOLVED",
-        responseTimeSeconds: { gte: 0, lt: responseTimeThreshold },
+        responseTimeSeconds: { gte: 0, lte: responseTimeThreshold },
         timestamp: { gte: timeWindowStart, lt: timeWindowEnd },
       },
     });
@@ -268,13 +268,13 @@ export class OverviewController {
       },
     });
 
-    // Avg Response Time = Average of responseTimeSeconds from RESOLVED calls only (exceeds threshold excluded)
+    // Avg Response Time = Average of responseTimeSeconds from ALL RESOLVED calls
     const avgResponseTimeResult = await prisma.callEvent.aggregate({
       where: {
         ...where,
         eventType: "CALL",
         status: "RESOLVED",
-        responseTimeSeconds: { not: null, lte: responseTimeThreshold },
+        responseTimeSeconds: { not: null, gte: 0 },
         timestamp: {
           gte: timeWindowStart,
           lt: timeWindowEnd,
@@ -288,14 +288,14 @@ export class OverviewController {
     const avgResponseTimeSeconds =
       avgResponseTimeResult._avg.responseTimeSeconds || 0;
 
-    // Per-user metrics: avg response time per user
+    // Per-user metrics: avg response time per user (ALL resolved calls)
     const perUserAvgResponse = await prisma.callEvent.groupBy({
       by: ["loggedByUserId"],
       where: {
         ...where,
         eventType: "CALL",
         status: "RESOLVED",
-        responseTimeSeconds: { not: null, lte: responseTimeThreshold },
+        responseTimeSeconds: { not: null, gte: 0 },
         loggedByUserId: { not: null },
         timestamp: {
           gte: timeWindowStart,

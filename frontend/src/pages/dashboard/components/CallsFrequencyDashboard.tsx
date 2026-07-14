@@ -125,19 +125,13 @@ const CallsFrequencyDashboard: React.FC = () => {
   useEffect(() => {
     const assignedStationId = user?.stationAssignments?.[0]?.stationId;
     if (user?.role === "SNI" && assignedStationId) {
-      // SI: Only their assigned ward & shift
-      setFilters((prev) => ({
-        ...prev,
-        stationId: [assignedStationId],
-      }));
-    } else if (user?.role === "HN" && assignedStationId) {
-      // HN: Only their assigned ward, all shifts
+      // SNI: Only their assigned ward & shift
       setFilters((prev) => ({
         ...prev,
         stationId: [assignedStationId],
       }));
     }
-    // HON and ADMIN: No automatic filtering (can see all)
+    // HN, HON, ADMIN: No automatic filtering (can see all)
   }, [user]);
 
   const fetchData = async (): Promise<void> => {

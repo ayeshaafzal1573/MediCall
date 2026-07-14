@@ -112,10 +112,11 @@ const HospitalDashboard: React.FC = () => {
     timestamp: string;
   }>>([]);
   const [remarkInputs, setRemarkInputs] = useState<Record<string, string>>({});
-  const [commonRemark, setCommonRemark] = useState("");
+  const [selectedCallIds, setSelectedCallIds] = useState<Set<string>>(new Set());
+  const [bulkRemark, setBulkRemark] = useState("");
   const [savingRemarks, setSavingRemarks] = useState<Record<string, boolean>>({});
   const [savingAll, setSavingAll] = useState(false);
-  const [savingCommon, setSavingCommon] = useState(false);
+  const [savingBulk, setSavingBulk] = useState(false);
   const [checkingPending, setCheckingPending] = useState(false);
   const totalPendingRemarks = useRef(0);
   const { user, logout } = useAuth();
@@ -236,7 +237,7 @@ const HospitalDashboard: React.FC = () => {
           setPendingRemarksCalls(result.pendingCalls);
           totalPendingRemarks.current = result.pendingCalls.length;
           setRemarkInputs({});
-          setCommonRemark("");
+          setBulkRemark("");
           setSavingRemarks({});
           setShowPendingRemarksModal(true);
           setCheckingPending(false);
@@ -346,7 +347,7 @@ const HospitalDashboard: React.FC = () => {
 
     // Fallback Legacy Logic
     if (user.role === "ADMIN") return [...regularNavItems, ...adminNavItems];
-    if (user.role === "HON" || user.role === "HNI" || user.role === "HN") return regularNavItems;
+    if (user.role === "HON" || user.role === "HN") return regularNavItems;
     if (user.role === "SNI") return regularNavItems.filter(isSearchable);
 
     return regularNavItems;
@@ -560,8 +561,17 @@ const HospitalDashboard: React.FC = () => {
                 </div>
               </div>
               <button
-                onClick={() => setShowPendingRemarksModal(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer transition-colors"
+                onClick={() => {
+                  if (pendingRemarksCalls.length > 0) return;
+                  setShowPendingRemarksModal(false);
+                }}
+                className={`p-1.5 rounded-lg transition-colors ${
+                  pendingRemarksCalls.length > 0
+                    ? "text-slate-300 cursor-not-allowed"
+                    : "text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                }`}
+                disabled={pendingRemarksCalls.length > 0}
+                title={pendingRemarksCalls.length > 0 ? "Complete all remarks before closing" : "Close"}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -583,42 +593,44 @@ const HospitalDashboard: React.FC = () => {
 
             <div className="p-5 max-h-[32rem] overflow-y-auto space-y-3">
               <p className="text-sm text-slate-600 mb-1">
-                Calls with response time &gt; 5 minutes — add a remark explaining the delay for each:
+                Calls exceeding the response time threshold — a remark is required for each:
               </p>
 
-              {/* Common remark for all calls */}
+              {/* Bulk remark for selected calls */}
               <div className="p-3 bg-blue-50 rounded-xl border border-blue-200">
                 <label className="text-xs font-semibold text-blue-700 mb-1.5 block">
-                  Common Remark (apply to all)
+                  Remark for Selected ({selectedCallIds.size} of {pendingRemarksCalls.length})
                 </label>
                 <div className="flex gap-2">
                   <input
                     type="text"
-                    placeholder="Type a single remark for all calls..."
-                    value={commonRemark}
-                    onChange={(e) => setCommonRemark(e.target.value)}
+                    placeholder={selectedCallIds.size > 0 ? "Type a remark for selected calls..." : "Select calls above first..."}
+                    value={bulkRemark}
+                    onChange={(e) => setBulkRemark(e.target.value)}
                     className="flex-1 px-3 py-2 text-sm border border-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                   />
                   <button
                     onClick={async () => {
-                      const text = commonRemark.trim();
-                      if (!text || pendingRemarksCalls.length === 0) return;
-                      setSavingCommon(true);
-                      for (const call of pendingRemarksCalls) {
+                      const text = bulkRemark.trim();
+                      if (!text || selectedCallIds.size === 0) return;
+                      setSavingBulk(true);
+                      const selected = pendingRemarksCalls.filter((c) => selectedCallIds.has(c.id));
+                      for (const call of selected) {
                         try {
                           await apiService.updateRemarks(call.id, text);
                         } catch (err) {
                           console.error("Failed to save remark for", call.id, err);
                         }
                       }
-                      setPendingRemarksCalls([]);
-                      setCommonRemark("");
-                      setSavingCommon(false);
+                      setPendingRemarksCalls((prev) => prev.filter((c) => !selectedCallIds.has(c.id)));
+                      setSelectedCallIds(new Set());
+                      setBulkRemark("");
+                      setSavingBulk(false);
                     }}
-                    disabled={!commonRemark.trim() || savingCommon || pendingRemarksCalls.length === 0}
+                    disabled={!bulkRemark.trim() || savingBulk || selectedCallIds.size === 0}
                     className="px-3 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap transition-colors"
                   >
-                    {savingCommon ? "Applying..." : `Apply to All (${pendingRemarksCalls.length})`}
+                    {savingBulk ? "Applying..." : `Apply to Selected (${selectedCallIds.size})`}
                   </button>
                 </div>
               </div>
@@ -627,6 +639,22 @@ const HospitalDashboard: React.FC = () => {
                 <div key={call.id} className="p-4 bg-white rounded-xl border border-rose-200 shadow-sm hover:shadow-md transition-shadow">
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div className="flex items-start gap-2.5 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={selectedCallIds.has(call.id)}
+                        onChange={(e) => {
+                          setSelectedCallIds((prev) => {
+                            const next = new Set(prev);
+                            if (e.target.checked) {
+                              next.add(call.id);
+                            } else {
+                              next.delete(call.id);
+                            }
+                            return next;
+                          });
+                        }}
+                        className="mt-1 h-4 w-4 rounded border-slate-300 text-[#0D5A96] focus:ring-[#0D5A96]/20 cursor-pointer"
+                      />
                       <div className="mt-0.5 p-1.5 rounded-lg bg-rose-50 text-rose-500 shrink-0">
                         <Bell className="w-4 h-4" />
                       </div>
@@ -680,6 +708,11 @@ const HospitalDashboard: React.FC = () => {
                         try {
                           await apiService.updateRemarks(call.id, remark);
                           setPendingRemarksCalls((prev) => prev.filter((c) => c.id !== call.id));
+                          setSelectedCallIds((prev) => {
+                            const next = new Set(prev);
+                            next.delete(call.id);
+                            return next;
+                          });
                           setRemarkInputs((prev) => {
                             const next = { ...prev };
                             delete next[call.id];
@@ -712,20 +745,42 @@ const HospitalDashboard: React.FC = () => {
             </div>
             <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center gap-2">
               {pendingRemarksCalls.length > 0 && (
-                <button
-                  onClick={handleSaveAllRemarks}
-                  disabled={savingAll || Object.values(remarkInputs).every((v) => !v.trim())}
-                  className="px-4 py-2 text-sm font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
-                >
-                  {savingAll ? "Saving All..." : `Save All (${Object.values(remarkInputs).filter((v) => v.trim()).length})`}
-                </button>
+                <>
+                  <button
+                    onClick={() => {
+                      if (selectedCallIds.size === pendingRemarksCalls.length) {
+                        setSelectedCallIds(new Set());
+                      } else {
+                        setSelectedCallIds(new Set(pendingRemarksCalls.map((c) => c.id)));
+                      }
+                    }}
+                    className="px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
+                  >
+                    {selectedCallIds.size === pendingRemarksCalls.length ? "Deselect All" : "Select All"}
+                  </button>
+                  <button
+                    onClick={handleSaveAllRemarks}
+                    disabled={savingAll || Object.values(remarkInputs).every((v) => !v.trim())}
+                    className="px-4 py-2 text-sm font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  >
+                    {savingAll ? "Saving All..." : `Save All (${Object.values(remarkInputs).filter((v) => v.trim()).length})`}
+                  </button>
+                </>
               )}
               <div className="ml-auto flex gap-2">
                 <button
-                  onClick={() => setShowPendingRemarksModal(false)}
-                  className="px-4 py-2 text-sm font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
+                  onClick={() => {
+                    if (pendingRemarksCalls.length > 0) return;
+                    setShowPendingRemarksModal(false);
+                  }}
+                  disabled={pendingRemarksCalls.length > 0}
+                  className={`px-4 py-2 text-sm font-semibold rounded-lg border transition-colors ${
+                    pendingRemarksCalls.length > 0
+                      ? "text-slate-400 bg-slate-100 border-slate-200 cursor-not-allowed"
+                      : "text-slate-600 bg-white border-slate-200 hover:bg-slate-50 cursor-pointer"
+                  }`}
                 >
-                  Cancel
+                  {pendingRemarksCalls.length > 0 ? `${pendingRemarksCalls.length} remark(s) remaining` : "Close"}
                 </button>
                 <button
                   onClick={() => {

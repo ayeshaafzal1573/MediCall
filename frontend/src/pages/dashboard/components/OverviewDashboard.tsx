@@ -515,15 +515,14 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
       (call) =>
         call.responseTimeSeconds !== null &&
         call.responseTimeSeconds !== undefined &&
-        call.responseTimeSeconds < responseTimeThreshold
+        call.responseTimeSeconds <= responseTimeThreshold
     ).length;
 
-    // Apply threshold filter for avg calculation
+    // Average includes ALL resolved calls
     const validResolvedCalls = resolvedCalls.filter(
       (call) =>
         call.responseTimeSeconds !== null &&
-        call.responseTimeSeconds !== undefined &&
-        call.responseTimeSeconds <= responseTimeThreshold
+        call.responseTimeSeconds !== undefined
     );
 
     const totalResponseTime = validResolvedCalls.reduce(

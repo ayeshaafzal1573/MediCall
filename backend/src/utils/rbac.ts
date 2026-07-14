@@ -53,7 +53,7 @@ export async function hasStationAccess(
     return true;
   }
 
-  if (userRole === "HN" || userRole === "SNI" || roleId) {
+  if (userRole === "SNI" || roleId) {
     const assignment = await prisma.userStationAssignment.findFirst({
       where: { userId, stationId, isActive: true },
     });

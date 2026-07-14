@@ -53,10 +53,11 @@ const LEDDashboard: React.FC = () => {
     const activeCount = Number(stats?.activeCalls ?? 0);
     const rate = Number(stats?.completionRate ?? 0);
     const onTimeCount = Number(stats?.onTimeCallsCount ?? 0);
+    const resolvedCount = Math.max(0, totalCalls - activeCount);
 
-    setResolvedToday(Math.max(0, totalCalls - activeCount));
+    setResolvedToday(resolvedCount);
     setCompletionRate(Number.isFinite(rate) ? rate : 0);
-    setOnTimePercent(totalCalls > 0 ? Math.round((onTimeCount / totalCalls) * 100) : 0);
+    setOnTimePercent(resolvedCount > 0 ? Math.round((onTimeCount / resolvedCount) * 100) : 0);
   }, []);
 
   // Update current time every second
@@ -176,6 +177,13 @@ const LEDDashboard: React.FC = () => {
     const fetchStats = async () => {
       try {
         const filters: any = {};
+        // If a specific ward tab is selected (and user is not SNI restricted), filter by it
+        if (activeTab) {
+          const isRestricted = user?.role === "SNI" && user.stationAssignments?.[0];
+          if (!isRestricted) {
+            filters.stationId = activeTab;
+          }
+        }
         if (user?.role === "SNI" && user.stationAssignments?.[0]) {
           filters.stationId = user.stationAssignments[0].stationId;
         }
@@ -194,7 +202,7 @@ const LEDDashboard: React.FC = () => {
     fetchStats();
     const interval = setInterval(fetchStats, 30000);
     return () => clearInterval(interval);
-  }, [user, applyKpiStats]);
+  }, [user, activeTab, applyKpiStats]);
 
   // Fetch active calls for all wards (for tab counts)
   useEffect(() => {
@@ -313,6 +321,13 @@ const LEDDashboard: React.FC = () => {
       }
 
       const statsFilters: any = {};
+      // If a specific ward tab is selected (and user is not SNI restricted), filter by it
+      if (activeTab) {
+        const isRestricted = user?.role === "SNI" && user.stationAssignments?.[0];
+        if (!isRestricted) {
+          statsFilters.stationId = activeTab;
+        }
+      }
       if (user?.role === "SNI" && user.stationAssignments?.[0]) {
         statsFilters.stationId = user.stationAssignments[0].stationId;
       }
@@ -619,12 +634,52 @@ const LEDDashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* Right: TIMER (without "TIMER" text) */}
-          <div className="text-right">
-            <div className="text-xl font-bold text-gray-900">
-              {currentTime.toLocaleTimeString("en-US", { hour12: false })}
+          {/* Right: View Mode Toggle + TIMER */}
+          <div className="flex items-center gap-4">
+            {floors.length > 0 && (
+              <div className="flex gap-1 bg-gray-100 rounded-lg p-1">
+                <button
+                  onClick={() => {
+                    setViewMode("ward");
+                    setActiveTab(stations[0]?.id || "");
+                  }}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                    viewMode === "ward"
+                      ? "bg-white shadow text-gray-900"
+                      : "text-gray-500 hover:text-gray-700"
+                  }`}
+                >
+                  Ward
+                </button>
+                <button
+                  onClick={() => {
+                    setViewMode("floor");
+                    if (floors.length > 0) {
+                      setActiveFloorId(floors[0].id);
+                      const floorStations = stations.filter(
+                        (s) => s.floorId === floors[0].id
+                      );
+                      if (floorStations.length > 0) {
+                        setActiveTab(floorStations[0].id);
+                      }
+                    }
+                  }}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                    viewMode === "floor"
+                      ? "bg-white shadow text-gray-900"
+                      : "text-gray-500 hover:text-gray-700"
+                  }`}
+                >
+                  Floor
+                </button>
+              </div>
+            )}
+            <div className="text-right">
+              <div className="text-xl font-bold text-gray-900">
+                {currentTime.toLocaleTimeString("en-US", { hour12: false })}
+              </div>
+              <div className="text-xs text-gray-400">Ctrl+S to exit</div>
             </div>
-            <div className="text-xs text-gray-400">Ctrl+S to exit</div>
           </div>
         </div>
       </div>
@@ -707,36 +762,100 @@ const LEDDashboard: React.FC = () => {
 
         {/* Ward Selector Tabs */}
         {stations.length > 1 && (
-          <div className="flex gap-2 mb-4">
-            {stations.map((station) => {
-              const callCount = getStationCallCount(station.id);
-              return (
-                <button
-                  key={station.id}
-                  onClick={() => setActiveTab(station.id)}
-                  style={
-                    activeTab === station.id
-                      ? { backgroundColor: "#4F90C0" }
-                      : {}
-                  }
-                  className={`px-4 py-2 rounded-lg font-semibold transition-all cursor-pointer shadow-sm text-sm ${activeTab === station.id
-                      ? "text-white shadow-lg"
-                      : "bg-white text-gray-700 hover:bg-gray-100"
-                    }`}
-                >
-                  {station.name}
-                  <span
-                    className={`ml-2 px-2 py-0.5 rounded-full text-xs font-bold ${activeTab === station.id
-                        ? "bg-white/20 text-white"
-                        : "bg-gray-200 text-gray-700"
+          <>
+            {/* Floor tabs (shown in floor view mode) */}
+            {viewMode === "floor" && floors.length > 0 && (
+              <div className="flex gap-2 mb-3">
+                {floors.map((floor) => {
+                  const floorStationCount = stations.filter(
+                    (s) => s.floorId === floor.id
+                  ).length;
+                  const floorCallCount = allCalls.filter((call) => {
+                    const callStation = stations.find(
+                      (s) => s.id === call.stationId
+                    );
+                    return callStation?.floorId === floor.id;
+                  }).length;
+                  return (
+                    <button
+                      key={floor.id}
+                      onClick={() => {
+                        setActiveFloorId(floor.id);
+                        const floorStations = stations.filter(
+                          (s) => s.floorId === floor.id
+                        );
+                        if (floorStations.length > 0) {
+                          setActiveTab(floorStations[0].id);
+                        }
+                      }}
+                      style={
+                        activeFloorId === floor.id
+                          ? { backgroundColor: "#1e40af" }
+                          : {}
+                      }
+                      className={`px-4 py-2 rounded-lg font-semibold transition-all cursor-pointer shadow-sm text-sm ${
+                        activeFloorId === floor.id
+                          ? "text-white shadow-lg"
+                          : "bg-white text-gray-700 hover:bg-gray-100"
                       }`}
-                  >
-                    {callCount}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                    >
+                      {floor.name || `Floor ${floor.floorNumber}`}
+                      <span
+                        className={`ml-2 px-2 py-0.5 rounded-full text-xs font-bold ${
+                          activeFloorId === floor.id
+                            ? "bg-white/20 text-white"
+                            : "bg-gray-200 text-gray-700"
+                        }`}
+                      >
+                        {floorCallCount}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Ward/Station tabs */}
+            <div className="flex gap-2 mb-4 flex-wrap">
+              {stations
+                .filter(
+                  (station) =>
+                    viewMode !== "floor" ||
+                    !activeFloorId ||
+                    station.floorId === activeFloorId
+                )
+                .map((station) => {
+                  const callCount = getStationCallCount(station.id);
+                  return (
+                    <button
+                      key={station.id}
+                      onClick={() => setActiveTab(station.id)}
+                      style={
+                        activeTab === station.id
+                          ? { backgroundColor: "#4F90C0" }
+                          : {}
+                      }
+                      className={`px-4 py-2 rounded-lg font-semibold transition-all cursor-pointer shadow-sm text-sm ${
+                        activeTab === station.id
+                          ? "text-white shadow-lg"
+                          : "bg-white text-gray-700 hover:bg-gray-100"
+                      }`}
+                    >
+                      {station.name}
+                      <span
+                        className={`ml-2 px-2 py-0.5 rounded-full text-xs font-bold ${
+                          activeTab === station.id
+                            ? "bg-white/20 text-white"
+                            : "bg-gray-200 text-gray-700"
+                        }`}
+                      >
+                        {callCount}
+                      </span>
+                    </button>
+                  );
+                })}
+            </div>
+          </>
         )}
 
         {/* Calls Grid - Card Layout */}

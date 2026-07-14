@@ -344,12 +344,12 @@ export class EventController {
                     room: {
                       select: { roomNumber: true, displayName: true },
                     },
-                    station: {
-                      select: { name: true },
-                    },
                   },
                 },
               },
+            },
+            station: {
+              select: { name: true },
             },
           },
         },
