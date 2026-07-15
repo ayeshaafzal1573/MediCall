@@ -249,6 +249,7 @@ const ReportingDashboard: React.FC = () => {
       const params: any = {
         startDate,
         endDate,
+        eventType: "CALL",
         status: "all",
       };
       if (selectedRooms.length > 0) {
@@ -321,7 +322,20 @@ const ReportingDashboard: React.FC = () => {
     setShowToast(true);
   };
 
-  const filteredLogs = loginLogs.filter(
+  // Deduplicate login logs: keep only the most recent session per user
+  const dedupedLogs = useMemo(() => {
+    const byUser = new Map<string, LoginLog>();
+    for (const log of loginLogs) {
+      const uid = log.userId;
+      const existing = byUser.get(uid);
+      if (!existing || new Date(log.loginAt) > new Date(existing.loginAt)) {
+        byUser.set(uid, log);
+      }
+    }
+    return Array.from(byUser.values());
+  }, [loginLogs]);
+
+  const filteredLogs = dedupedLogs.filter(
     (log) =>
       log.user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       log.user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -451,7 +465,7 @@ const ReportingDashboard: React.FC = () => {
     showToastNotification("Excel exported successfully", "success");
   };
 
-  const handleExportPDF = () => {
+  const handleExportPDF = async () => {
     if (activeTab === "calls") {
       // Show column selection modal first
       setPendingExportType("pdf");
@@ -469,7 +483,7 @@ const ReportingDashboard: React.FC = () => {
         formatDuration(log.sessionDuration),
         log.ipAddress || "N/A",
       ]);
-      exportTableToPDF("User Login/Logout Report", "User Activity Logs", headers, data, "Login Logs");
+      await exportTableToPDF("User Login/Logout Report", "User Activity Logs", headers, data, "Login Logs");
     } else if (activeTab === "audit") {
       const headers = ["Updated By", "Previous Remark", "Updated Remark", "Ward", "Updated At"];
       const data = sortedAuditLogs.map((log) => [
@@ -479,13 +493,13 @@ const ReportingDashboard: React.FC = () => {
         (log.callEvent as any)?.station?.name || "N/A",
         formatDateTime(log.updatedAt),
       ]);
-      exportTableToPDF("Remarks Audit Report", "Remarks Change History", headers, data, "Remarks Audit Logs");
+      await exportTableToPDF("Remarks Audit Report", "Remarks Change History", headers, data, "Remarks Audit Logs");
     }
     showToastNotification("PDF exported successfully", "success");
   };
 
   // Perform the actual export after column selection is confirmed
-  const doExportWithColumns = (cols: string[]) => {
+  const doExportWithColumns = async (cols: string[]) => {
     const colValueMap: Record<string, (call: CallLogEntry) => string> = {
       room: (c) => (c.room?.roomNumber ? formatRoom(c.room.roomNumber) : "N/A"),
       type: (c) => getRoomTypeDisplay(c),
@@ -524,10 +538,14 @@ const ReportingDashboard: React.FC = () => {
     } else if (pendingExportType === "pdf") {
       const headers = cols.map((c) => colLabelMap[c]);
       const data = sortedCallLogs.map((call) => cols.map((col) => colValueMap[col]?.(call) ?? ""));
-      generateAllCharts(sortedCallLogs).then((charts) => {
-        exportTableToPDF("Call Logs Report", "All Nurse Call Records", headers, data, "Call Logs", charts);
-      });
-      showToastNotification("PDF exported successfully", "success");
+      try {
+        const charts = await generateAllCharts(sortedCallLogs);
+        await exportTableToPDF("Call Logs Report", "All Nurse Call Records", headers, data, "Call Logs", charts);
+        showToastNotification("PDF exported successfully", "success");
+      } catch (err) {
+        console.error("PDF export error:", err);
+        showToastNotification("PDF export failed", "error");
+      }
     }
     setShowColumnModal(false);
     setPendingExportType(null);

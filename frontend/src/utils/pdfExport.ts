@@ -487,14 +487,14 @@ export const exportLEDToPDF = (
  * Generic table export to PDF
  * Exports only the specified columns (matching what's displayed in the UI)
  */
-export const exportTableToPDF = async (
+export const exportTableToPDF = (
   title: string,
   subtitle: string,
   headers: string[],
   data: string[][],
   fileName: string,
   chartImages?: ChartImage[]
-): Promise<void> => {
+): void => {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -526,18 +526,30 @@ export const exportTableToPDF = async (
 
   let finalY = 72;
 
-  // Embed chart images before the table
+  // Table first
+  if (data.length > 0) {
+    autoTable(doc, {
+      head: [headers],
+      body: data,
+      startY: finalY,
+      theme: "striped",
+      headStyles: { fillColor: [79, 144, 192], textColor: 255 },
+      styles: { fontSize: 9 },
+    });
+    finalY = (doc as any).lastAutoTable.finalY + 10;
+  } else {
+    doc.setFontSize(12);
+    doc.text("No data available", 20, finalY);
+    finalY += 10;
+  }
+
+  // Then charts after the table
   if (chartImages && chartImages.length > 0) {
     for (const chart of chartImages) {
-      if (finalY > 200) {
-        doc.addPage();
-        finalY = 20;
-      }
-
       const imgWidth = 170;
       const imgHeight = (chart.height * imgWidth) / chart.width;
 
-      if (finalY + imgHeight + 10 > 270) {
+      if (finalY + imgHeight + 20 > 270) {
         doc.addPage();
         finalY = 20;
       }
@@ -547,27 +559,6 @@ export const exportTableToPDF = async (
       doc.addImage(chart.imageData, "PNG", 20, finalY + 12, imgWidth, imgHeight);
       finalY += 12 + imgHeight + 8;
     }
-  }
-
-  finalY += 8;
-
-  // Table
-  if (data.length > 0) {
-    if (finalY > 260) {
-      doc.addPage();
-      finalY = 20;
-    }
-    autoTable(doc, {
-      head: [headers],
-      body: data,
-      startY: finalY,
-      theme: "striped",
-      headStyles: { fillColor: [79, 144, 192], textColor: 255 },
-      styles: { fontSize: 9 },
-    });
-  } else {
-    doc.setFontSize(12);
-    doc.text("No data available", 20, finalY);
   }
 
   doc.save(`${fileName}_${new Date().toISOString().split("T")[0]}.pdf`);

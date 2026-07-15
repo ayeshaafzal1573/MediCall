@@ -3,10 +3,11 @@ import { z } from 'zod';
 
 export const eventListSchema = z.object({
   query: z.object({
+    eventType: z.string().optional(),
     status: z.string().optional(),
     stationId: z.string().optional(),
-    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    startDate: z.string().optional(),
+    endDate: z.string().optional(),
     roomId: z.string().optional(),
     portId: z.string().optional(),
     shift: z.string().optional(),

@@ -56,8 +56,31 @@ export class EventController {
     if (shift && shift !== "all") {
       where.shift = shift;
     }
+    // Incharge filter: resolve selected user's station assignments + shift
     if (loggedByUserId) {
-      where.loggedByUserId = loggedByUserId;
+      const inchargeAssignments = await prisma.userStationAssignment.findMany({
+        where: { userId: loggedByUserId, isActive: true },
+        select: { stationId: true, shift: true },
+      });
+      if (inchargeAssignments.length > 0) {
+        const stationShiftPairs = inchargeAssignments.map(a => ({
+          stationId: a.stationId,
+          shift: a.shift,
+        }));
+        where.AND = (where.AND || []).concat([
+          {
+            OR: stationShiftPairs.map(pair => ({
+              AND: [
+                { stationId: pair.stationId },
+                { shift: pair.shift },
+              ],
+            })),
+          },
+        ]);
+      } else {
+        // Fallback: no assignments found, try direct loggedByUserId match
+        where.loggedByUserId = loggedByUserId;
+      }
     }
 
     // SNI: only see their own logged calls across all shifts
