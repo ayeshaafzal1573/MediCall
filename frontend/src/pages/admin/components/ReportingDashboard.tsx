@@ -297,7 +297,7 @@ const ReportingDashboard: React.FC = () => {
         const rooms = roomsRes.rooms || [];
         setRoomOptions(
           rooms.map((r: any) => ({
-            id: r.roomNumber,
+            id: r.id,
             displayName: `Room ${formatRoom(r.roomNumber)}`,
           }))
         );

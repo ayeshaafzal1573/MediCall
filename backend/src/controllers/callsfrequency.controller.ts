@@ -39,10 +39,21 @@ export class CallsFrequencyController {
       historicalWhere.timestamp = { ...historicalWhere.timestamp, lte: end };
     }
     if (roomId) {
-      historicalWhere.roomId = roomId;
+      const roomIds = Array.isArray(roomId)
+        ? roomId
+        : (typeof roomId === "string" ? roomId.split(",") : [roomId]);
+      historicalWhere.roomId = { in: roomIds };
     }
-    if (stationId && stationIds.includes(stationId)) {
-      historicalWhere.stationId = stationId;
+    if (stationId) {
+      const requestedStations = Array.isArray(stationId)
+        ? stationId
+        : (typeof stationId === "string" ? stationId.split(",") : [stationId]);
+      const allowedStations = stationIds.length > 0
+        ? requestedStations.filter((id) => stationIds.includes(id))
+        : requestedStations;
+      if (allowedStations.length > 0) {
+        historicalWhere.stationId = { in: allowedStations };
+      }
     }
     if (loggedByUserId) {
       historicalWhere.loggedByUserId = loggedByUserId;
@@ -107,10 +118,21 @@ export class CallsFrequencyController {
     }
 
     if (roomId) {
-      currentStatsWhere.roomId = roomId;
+      const roomIds = Array.isArray(roomId)
+        ? roomId
+        : (typeof roomId === "string" ? roomId.split(",") : [roomId]);
+      currentStatsWhere.roomId = { in: roomIds };
     }
-    if (stationId && stationIds.includes(stationId)) {
-      currentStatsWhere.stationId = stationId;
+    if (stationId) {
+      const requestedStations = Array.isArray(stationId)
+        ? stationId
+        : (typeof stationId === "string" ? stationId.split(",") : [stationId]);
+      const allowedStations = stationIds.length > 0
+        ? requestedStations.filter((id) => stationIds.includes(id))
+        : requestedStations;
+      if (allowedStations.length > 0) {
+        currentStatsWhere.stationId = { in: allowedStations };
+      }
     }
 
     const todayCalls = await prisma.callEvent.findMany({

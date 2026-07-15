@@ -38,7 +38,9 @@ export class EventController {
       }
     }
     if (stationId) {
-      const requestedStations = typeof stationId === "string" ? stationId.split(",") : [stationId];
+      const requestedStations = Array.isArray(stationId)
+        ? stationId
+        : (typeof stationId === "string" ? stationId.split(",") : [stationId]);
       const allowedStations = stationIds.length > 0
         ? requestedStations.filter((id) => stationIds.includes(id))
         : requestedStations;
@@ -47,7 +49,9 @@ export class EventController {
       }
     }
     if (roomId) {
-      const roomIds = typeof roomId === "string" ? roomId.split(",") : [roomId];
+      const roomIds = Array.isArray(roomId)
+        ? roomId
+        : (typeof roomId === "string" ? roomId.split(",") : [roomId]);
       where.roomId = { in: roomIds };
     }
     if (portId) {

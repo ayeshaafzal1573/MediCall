@@ -1,6 +1,6 @@
 import { FastifyInstance } from "fastify";
 import { validate } from "../middleware/validation.middleware";
-import { requireManager } from "../middleware/rbac.middleware";
+import { requireManager, requireRole } from "../middleware/rbac.middleware";
 import {
   userListSchema,
   userGetSchema,
@@ -23,7 +23,7 @@ export default async function userRoutes(fastify: FastifyInstance) {
             reply.code(401).send({ error: "Unauthorized" });
           }
         },
-        requireManager,
+        requireRole("ADMIN", "HON", "HN"),
         validate(userListSchema),
       ],
     },
