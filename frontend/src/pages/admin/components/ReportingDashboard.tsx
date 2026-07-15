@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   Download,
   Search,
@@ -8,11 +8,11 @@ import {
   Clock,
   X,
   Check,
-  CheckSquare,
 } from "lucide-react";
 import { apiService } from "../../../services/api";
 import * as XLSX from "xlsx";
 import { exportTableToPDF } from "../../../utils/pdfExport";
+import { generateAllCharts } from "../../../utils/chartGenerator";
 import Toast from "../../../components/Toast";
 import { useTableSort } from "../../../hooks/useTableSort";
 import { formatRoom } from "../../../utils/formatRoom";
@@ -73,8 +73,8 @@ interface CallLogEntry extends CallEvent {
 
 const ReportingDashboard: React.FC = () => {
   const { user } = useAuth();
-  const isHN = user?.role === "HN" || user?.role === "SNI";
-  // HN users only see Call Logs; activity & audit are hidden
+  const isHN = user?.role === "HN" || user?.role === "SNI" || user?.role === "HON";
+  // Only ADMIN sees activity & audit tabs; HN, SNI, HON only see Call Logs
   const [activeTab, setActiveTab] = useState<ReportingTab>(isHN ? "calls" : "activity");
   const [loginLogs, setLoginLogs] = useState<LoginLog[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
@@ -99,7 +99,6 @@ const ReportingDashboard: React.FC = () => {
 
   // Column selection modal state
   const CALL_LOG_COLUMNS = [
-    { key: "location", label: "Location" },
     { key: "room", label: "Room" },
     { key: "type", label: "Room Type" },
     { key: "station", label: "Ward/Station" },
@@ -210,6 +209,72 @@ const ReportingDashboard: React.FC = () => {
     }
   }, [timePeriod]);
 
+  const fetchLoginLogs = useCallback(async () => {
+    try {
+      setLoading(true);
+      const params: any = {};
+      if (startDate) params.startDate = startDate;
+      if (endDate) params.endDate = endDate;
+      const response = await apiService.getLoginLogs(params);
+      setLoginLogs(response.loginLogs || []);
+    } catch (error) {
+      console.error("Error fetching login logs:", error);
+      showToastNotification("Failed to fetch login logs", "error");
+      setLoginLogs([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [startDate, endDate]);
+
+  const fetchAuditLogs = useCallback(async () => {
+    try {
+      setLoading(true);
+      const response = await apiService.getAllAuditLogs({
+        startDate,
+        endDate,
+      });
+      setAuditLogs(response.auditLogs || []);
+    } catch (error) {
+      console.error("Error fetching audit logs:", error);
+      showToastNotification("Failed to fetch audit logs", "error");
+      setAuditLogs([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [startDate, endDate]);
+
+  const fetchCallEvents = useCallback(async () => {
+    try {
+      setLoading(true);
+      const params: any = {
+        startDate,
+        endDate,
+        status: "all",
+      };
+      if (selectedRooms.length > 0) {
+        params.roomId = selectedRooms.join(",");
+      }
+      if (selectedShift !== "all") {
+        params.shift = selectedShift;
+      }
+      if (selectedIncharge !== "all") {
+        params.loggedByUserId = selectedIncharge;
+      }
+      if (selectedResponseTime !== "all") {
+        params.responseTimeFilter = selectedResponseTime;
+      }
+
+      const response = await apiService.getEvents(params);
+      setCallEvents(response.events || []);
+    } catch (error) {
+      console.error("Error fetching call events:", error);
+      showToastNotification("Failed to fetch call events", "error");
+      setCallEvents([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [startDate, endDate, selectedRooms, selectedShift, selectedIncharge, selectedResponseTime]);
+
   useEffect(() => {
     if (activeTab === "activity") {
       fetchLoginLogs();
@@ -218,7 +283,7 @@ const ReportingDashboard: React.FC = () => {
     } else {
       fetchCallEvents();
     }
-  }, [startDate, endDate, activeTab]);
+  }, [startDate, endDate, activeTab, fetchLoginLogs, fetchAuditLogs, fetchCallEvents]);
 
   // Fetch rooms and incharges for Call Logs filters
   useEffect(() => {
@@ -249,72 +314,6 @@ const ReportingDashboard: React.FC = () => {
       fetchFilterData();
     }
   }, [activeTab]);
-
-  const fetchLoginLogs = async () => {
-    try {
-      setLoading(true);
-      const params: any = {};
-      if (startDate) params.startDate = startDate;
-      if (endDate) params.endDate = endDate;
-      const response = await apiService.getLoginLogs(params);
-      setLoginLogs(response.loginLogs || []);
-    } catch (error) {
-      console.error("Error fetching login logs:", error);
-      showToastNotification("Failed to fetch login logs", "error");
-      setLoginLogs([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchAuditLogs = async () => {
-    try {
-      setLoading(true);
-      const response = await apiService.getAllAuditLogs({
-        startDate,
-        endDate,
-      });
-      setAuditLogs(response.auditLogs || []);
-    } catch (error) {
-      console.error("Error fetching audit logs:", error);
-      showToastNotification("Failed to fetch audit logs", "error");
-      setAuditLogs([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchCallEvents = async () => {
-    try {
-      setLoading(true);
-      const params: any = {
-        startDate,
-        endDate,
-        status: "all",
-      };
-      if (selectedRooms.length > 0) {
-        params.roomId = selectedRooms.join(",");
-      }
-      if (selectedShift !== "all") {
-        params.shift = selectedShift;
-      }
-      if (selectedIncharge !== "all") {
-        params.loggedByUserId = selectedIncharge;
-      }
-      if (selectedResponseTime !== "all") {
-        params.responseTimeFilter = selectedResponseTime;
-      }
-
-      const response = await apiService.getEvents(params);
-      setCallEvents(response.events || []);
-    } catch (error) {
-      console.error("Error fetching call events:", error);
-      showToastNotification("Failed to fetch call events", "error");
-      setCallEvents([]);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const showToastNotification = (message: string, type: "success" | "error" = "success") => {
     setToastMessage(message);
@@ -488,7 +487,6 @@ const ReportingDashboard: React.FC = () => {
   // Perform the actual export after column selection is confirmed
   const doExportWithColumns = (cols: string[]) => {
     const colValueMap: Record<string, (call: CallLogEntry) => string> = {
-      location: (c) => getLocationLabel(c),
       room: (c) => (c.room?.roomNumber ? formatRoom(c.room.roomNumber) : "N/A"),
       type: (c) => getRoomTypeDisplay(c),
       station: (c) => c.station?.name || "N/A",
@@ -497,10 +495,9 @@ const ReportingDashboard: React.FC = () => {
       timestamp: (c) => formatTimestamp(c.timestamp),
       status: (c) => c.status === "PENDING" || c.status === "IN_PROGRESS" ? "In Progress" : "Resolved",
       responseTime: (c) => formatResponseTime(c),
-      remarks: (c) => c.remarks || "",
+      remarks: (c) => c.remarks || "N/A",
     };
     const colLabelMap: Record<string, string> = {
-      location: "Location",
       room: "Room",
       type: "Room Type",
       station: "Ward/Station",
@@ -527,7 +524,9 @@ const ReportingDashboard: React.FC = () => {
     } else if (pendingExportType === "pdf") {
       const headers = cols.map((c) => colLabelMap[c]);
       const data = sortedCallLogs.map((call) => cols.map((col) => colValueMap[col]?.(call) ?? ""));
-      exportTableToPDF("Call Logs Report", "All Nurse Call Records", headers, data, "Call Logs");
+      generateAllCharts(sortedCallLogs).then((charts) => {
+        exportTableToPDF("Call Logs Report", "All Nurse Call Records", headers, data, "Call Logs", charts);
+      });
       showToastNotification("PDF exported successfully", "success");
     }
     setShowColumnModal(false);
@@ -561,12 +560,12 @@ const ReportingDashboard: React.FC = () => {
     if (activeTab === "calls" && startDate && endDate) {
       fetchCallEvents();
     }
-  }, [selectedRooms, selectedShift, selectedIncharge, selectedResponseTime]);
+  }, [activeTab, startDate, endDate, fetchCallEvents]);
 
   const renderCallLogsTab = () => (
     <>
       {/* Filters specific to Call Logs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-4 mb-4">
+      <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-6 gap-2 mb-4 p-5">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Shift</label>
           <select
@@ -659,7 +658,6 @@ const ReportingDashboard: React.FC = () => {
             <thead>
               <tr>
                 {[
-                  { key: "location", label: "Location" },
                   { key: "room.roomNumber", label: "Room" },
                   { key: "room.roomType", label: "Type" },
                   { key: "station.name", label: "Station" },
@@ -688,9 +686,6 @@ const ReportingDashboard: React.FC = () => {
             <tbody className="bg-white divide-y divide-gray-200">
               {sortedCallLogs.map((call) => (
                 <tr key={call.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
-                    {getLocationLabel(call)}
-                  </td>
                   <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
                     {call.room?.roomNumber ? formatRoom(call.room.roomNumber) : "N/A"}
                   </td>
@@ -746,7 +741,7 @@ const ReportingDashboard: React.FC = () => {
                     </div>
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-600 max-w-[200px] truncate">
-                    {call.remarks || ""}
+                    {call.remarks || "N/A"}
                   </td>
                 </tr>
               ))}
@@ -812,7 +807,7 @@ const ReportingDashboard: React.FC = () => {
               </h2>
               <p className="text-sm text-slate-500">
                 {activeTab === "activity"
-                  ? "Track staff login and logout activities"
+                  ? "Track staff login and logout activities. Each row represents a separate login session."
                   : activeTab === "audit"
                     ? "Track all remarks changes and updates"
                     : "View and export complete nurse call records with all fields"}

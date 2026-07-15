@@ -139,6 +139,12 @@ class ApiService {
         queryParams.append("stationId", filters.stationId);
       }
     }
+    if (filters?.loggedByUserId) {
+      queryParams.append("loggedByUserId", filters.loggedByUserId);
+    }
+    if (filters?.responseTimeFilter && filters.responseTimeFilter !== "all") {
+      queryParams.append("responseTimeFilter", filters.responseTimeFilter);
+    }
 
     const query = queryParams.toString();
     return this.request(
@@ -1165,6 +1171,36 @@ class ApiService {
     return this.request<{ message: string }>(`/api/roles/${id}`, {
       method: "DELETE",
     });
+  }
+
+  // Escalation endpoints
+  async createEscalation(data: {
+    callEventId: string;
+    nurseUserId?: string;
+    nurseName: string;
+    reason: string;
+  }): Promise<{ escalation: any }> {
+    return this.request<{ escalation: any }>("/api/escalations", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getEscalations(params?: {
+    startDate?: string;
+    endDate?: string;
+    stationId?: string;
+    nurseUserId?: string;
+  }): Promise<{ escalations: any[] }> {
+    const queryParams = new URLSearchParams();
+    if (params?.startDate) queryParams.append("startDate", params.startDate);
+    if (params?.endDate) queryParams.append("endDate", params.endDate);
+    if (params?.stationId) queryParams.append("stationId", params.stationId);
+    if (params?.nurseUserId) queryParams.append("nurseUserId", params.nurseUserId);
+    const query = queryParams.toString();
+    return this.request<{ escalations: any[] }>(
+      `/api/escalations${query ? `?${query}` : ""}`
+    );
   }
 }
 

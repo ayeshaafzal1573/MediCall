@@ -335,6 +335,8 @@ model User {
   loggedEvents       CallEvent[] @relation("UserLoggedEvents")
   loginLogs          UserLoginLog[]
   remarksAuditLogs   RemarksAuditLog[]
+  escalationsCreated Escalation[]
+  escalationsReceived Escalation[] @relation("EscalatedNurse")
 
   @@map("users")
   @@index([email])
@@ -469,6 +471,7 @@ model CallEvent {
   remarks           String?
 
   auditLogs RemarksAuditLog[]
+  escalations Escalation[]
 
   @@map("call_events")
   @@index([portId])
@@ -559,5 +562,34 @@ model RemarksAuditLog {
   @@index([callEventId])
   @@index([updatedByUserId])
   @@index([updatedAt])
+}
+
+// ============================================
+// ESCALATION MODEL
+// ============================================
+
+model Escalation {
+  id             String   @id @default(uuid())
+  callEventId    String
+  escalatedByUserId String
+  nurseUserId    String?
+  nurseName      String   @db.VarChar(100)
+  reason         String   @db.Text
+  responseTimeSeconds Int?
+  outlierThreshold Int?
+  stationId      String?
+  shift          Shift?
+  createdAt      DateTime @default(now())
+
+  callEvent      CallEvent  @relation(fields: [callEventId], references: [id], onDelete: Cascade)
+  escalatedByUser User      @relation(fields: [escalatedByUserId], references: [id])
+  nurseUser      User?      @relation("EscalatedNurse", fields: [nurseUserId], references: [id], onDelete: SetNull)
+
+  @@map("escalations")
+  @@index([callEventId])
+  @@index([escalatedByUserId])
+  @@index([nurseUserId])
+  @@index([stationId])
+  @@index([createdAt])
 }
 

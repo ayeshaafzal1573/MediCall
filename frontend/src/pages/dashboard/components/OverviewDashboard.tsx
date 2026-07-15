@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { Bell, Clock, Download, Activity, CheckCircle, Search, Pencil } from "lucide-react";
+import { Bell, Clock, Download, Activity, CheckCircle, Search, Pencil, AlertTriangle } from "lucide-react";
+import EscalationModal from "./EscalationModal";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
 import { websocketService } from "../../../services/websocket";
@@ -9,6 +10,8 @@ import type {
   WebSocketMessage,
 } from "../../../types";
 import { exportOverviewToExcel } from "../../../utils/excelExport";
+import { generateAllCharts } from "../../../utils/chartGenerator";
+import { exportTableToPDF } from "../../../utils/pdfExport";
 import { useShiftTimings } from "../../../hooks/useShiftTimings";
 import { useTableSort } from "../../../hooks/useTableSort";
 import { formatRoom } from "../../../utils/formatRoom";
@@ -58,6 +61,11 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
   const [editingRemarks, setEditingRemarks] = useState<Record<string, string>>({});
   const [savingRemarks, setSavingRemarks] = useState<Record<string, boolean>>({});
   const [isEditingRemarks, setIsEditingRemarks] = useState<Record<string, boolean>>({});
+  const [escalationModalOpen, setEscalationModalOpen] = useState(false);
+  const [escalationCallEvent, setEscalationCallEvent] = useState<CallEvent | null>(null);
+  const [nurses, setNurses] = useState<Array<{ id: string; name: string }>>([]);
+  const [outlierThreshold, setOutlierThreshold] = useState(300);
+  const [escalationRefresh, setEscalationRefresh] = useState(0);
 
   const activeFilter = filters.responseTimeFilter || "all";
   const handleFilterChange = (value: string) => {
@@ -119,6 +127,23 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
       }
     };
     fetchRooms();
+
+    // Fetch outlier threshold and nurses for escalation
+    const fetchEscalationData = async () => {
+      try {
+        const [thresholdRes, nursesRes] = await Promise.all([
+          apiService.getOutlierThreshold(),
+          apiService.getUsers({ role: "SNI" }),
+        ]);
+        if (thresholdRes?.threshold) {
+          setOutlierThreshold(thresholdRes.threshold);
+        }
+        setNurses((nursesRes.users || []).map((u: any) => ({ id: u.id, name: u.name })));
+      } catch (err) {
+        console.error("Error fetching escalation data:", err);
+      }
+    };
+    fetchEscalationData();
   }, []);
 
   // Fetch dashboard data
@@ -193,7 +218,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
       const interval = setInterval(fetchData, 30000);
       return () => clearInterval(interval);
     }
-  }, [filters, user]);
+  }, [filters, user, escalationRefresh]);
 
   // WebSocket real-time updates
   useEffect(() => {
@@ -841,7 +866,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
               </div>
 
               {/* Export buttons - Excel only, no PDF */}
-              {(user?.role === "ADMIN" || user?.role === "HON" || user?.role === "HN") && (
+              {(user?.role === "ADMIN" || user?.role === "HON" || user?.role === "HN" || user?.role === "SNI") && (
                 <button
                   onClick={() => {
                     const filterLabel =
@@ -888,11 +913,10 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
               <thead>
                 <tr className="bg-slate-50/75 border-b border-slate-100">
                   {[
-                    { key: "location", label: "Location" },
                     { key: "room.roomNumber", label: "Room" },
                     { key: "room.roomType", label: "Type" },
                     { key: "station.name", label: "Station" },
-                    { key: "shiftIncharge", label: "Shift Incharge" },
+                 
                     { key: "timestamp", label: "Time Logged" },
                     { key: "status", label: "Status" },
                     { key: "waitTimeSeconds", label: activeFilter === "all" ? "Wait Time" : "Response Time", sortable: true },
@@ -927,23 +951,6 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
 
                   return (
                     <tr key={call.id} className={rowClass}>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2.5">
-                          <div className="relative flex h-2.5 w-2.5">
-                            {(call.priority === "HIGH" || call.priority === "CRITICAL") && (
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                            )}
-                            <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
-                              call.priority === "HIGH" || call.priority === "CRITICAL"
-                                ? "bg-red-500"
-                                : "bg-slate-400"
-                            }`}></span>
-                          </div>
-                          <span className="text-sm font-semibold text-slate-800 font-mono tracking-tight">
-                            {getLocationLabel(call)}
-                          </span>
-                        </div>
-                      </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-slate-700">
                         {call.room?.roomNumber ? formatRoom(call.room.roomNumber) : "N/A"}
                       </td>
@@ -957,9 +964,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                           {call.station?.name || "N/A"}
                         </span>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-600">
-                        {getShiftInchargeName(call) || "N/A"}
-                      </td>
+                  
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-400">
                         {formatTimestamp(call.timestamp)}
                       </td>
@@ -1098,6 +1103,23 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                           )}
                         </td>
                       )}
+                      {/* Escalate button for HON on outlier calls */}
+                      {user?.role === "HON" && call.status === "RESOLVED" &&
+                        (call.responseTimeSeconds ?? 0) > outlierThreshold && (
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <button
+                            onClick={() => {
+                              setEscalationCallEvent(call);
+                              setEscalationModalOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-colors cursor-pointer"
+                            title="Escalate this outlier call"
+                          >
+                            <AlertTriangle className="w-3.5 h-3.5" />
+                            Escalate
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -1128,6 +1150,23 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
           </div>
         </div>
       </div>
+
+      {/* Escalation Modal */}
+      {escalationCallEvent && (
+        <EscalationModal
+          isOpen={escalationModalOpen}
+          onClose={() => {
+            setEscalationModalOpen(false);
+            setEscalationCallEvent(null);
+          }}
+          callEvent={escalationCallEvent}
+          nurses={nurses}
+          outlierThreshold={outlierThreshold}
+          onSuccess={() => {
+            setEscalationRefresh((prev) => prev + 1);
+          }}
+        />
+      )}
     </div>
   );
 };

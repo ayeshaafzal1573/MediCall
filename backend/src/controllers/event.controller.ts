@@ -59,6 +59,11 @@ export class EventController {
     if (loggedByUserId) {
       where.loggedByUserId = loggedByUserId;
     }
+
+    // SNI: only see their own logged calls across all shifts
+    if (user.role === "SNI") {
+      where.loggedByUserId = user.id;
+    }
     if (responseTimeFilter && responseTimeFilter !== "all") {
       const ranges: Record<string, { gte?: number; lte?: number; lt?: number; gt?: number }> = {
         less3: { lt: 180 },
@@ -119,10 +124,48 @@ export class EventController {
             role: true,
           },
         },
+        station: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
       },
       orderBy: { timestamp: 'desc' },
       take: 1000,
     });
+
+    // Resolve shift incharge from station assignments for events without loggedByUser
+    const eventsNeedingIncharge = events.filter(e => !e.loggedByUser && e.stationId);
+    if (eventsNeedingIncharge.length > 0) {
+      const stationIds = [...new Set(eventsNeedingIncharge.map(e => e.stationId))];
+      const shifts = [...new Set(eventsNeedingIncharge.map(e => e.shift))];
+
+      const assignments = await prisma.userStationAssignment.findMany({
+        where: {
+          stationId: { in: stationIds },
+          shift: { in: shifts },
+          isActive: true,
+          user: { role: 'SNI' },
+        },
+        include: {
+          user: { select: { id: true, name: true, role: true } },
+        },
+      });
+
+      const assignmentMap = new Map<string, { id: string; name: string; role: string }>();
+      for (const a of assignments) {
+        assignmentMap.set(`${a.stationId}-${a.shift}`, a.user);
+      }
+
+      for (const event of eventsNeedingIncharge) {
+        const key = `${event.stationId}-${event.shift}`;
+        const incharge = assignmentMap.get(key);
+        if (incharge) {
+          (event as any).loggedByUser = incharge;
+        }
+      }
+    }
 
     return { events };
   }

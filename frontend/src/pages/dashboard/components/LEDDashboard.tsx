@@ -627,11 +627,21 @@ const LEDDashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* Center: Nurse Call Monitor */}
+          {/* Center: Nurse Call Monitor + Ward Name for HN */}
           <div className="text-center">
             <div className="text-xl font-bold text-gray-900">
               Nurse Call Monitor
             </div>
+            {(user?.role === "HN" || user?.role === "SNI") && user?.stationAssignments?.[0] && currentStation && (
+              <div className="text-sm font-semibold text-[#4F90C0] mt-0.5">
+                {currentStation.name}
+              </div>
+            )}
+            {user?.role === "HON" && (
+              <div className="text-sm font-semibold text-[#4F90C0] mt-0.5">
+                All Wards
+              </div>
+            )}
           </div>
 
           {/* Right: View Mode Toggle + TIMER */}
@@ -1012,7 +1022,7 @@ const LEDDashboard: React.FC = () => {
               ALL CLEAR
             </div>
             <div className="text-gray-600">
-              No active calls in {currentStation?.name || "this station"}
+              No Active Calls 
             </div>
           </div>
         )}

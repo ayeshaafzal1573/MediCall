@@ -17,7 +17,7 @@ export async function getUserAccessibleStations(
     }
   }
 
-  if (userRole === "ADMIN" || userRole === "HON" || userRole === "HN") {
+  if (userRole === "ADMIN" || userRole === "HON") {
     const allStations = await prisma.station.findMany({
       where: { isActive: true },
       select: { id: true },
@@ -25,12 +25,24 @@ export async function getUserAccessibleStations(
     return allStations.map((s) => s.id);
   }
 
-  if (userRole === "SNI" || roleId) {
+  // HN (floor-wise) and SNI: restricted to assigned stations
+  if (userRole === "HN" || userRole === "SNI") {
     const assignments = await prisma.userStationAssignment.findMany({
       where: { userId, isActive: true },
       select: { stationId: true },
     });
-    return assignments.map((a) => a.stationId);
+    if (assignments.length > 0) {
+      return assignments.map((a) => a.stationId);
+    }
+    // HN fallback: if no station assignments, return all stations
+    if (userRole === "HN") {
+      const allStations = await prisma.station.findMany({
+        where: { isActive: true },
+        select: { id: true },
+      });
+      return allStations.map((s) => s.id);
+    }
+    return [];
   }
 
   return [];
@@ -49,15 +61,24 @@ export async function hasStationAccess(
     }
   }
 
-  if (userRole === "ADMIN" || userRole === "HON" || userRole === "HN") {
+  if (userRole === "ADMIN" || userRole === "HON") {
     return true;
   }
 
-  if (userRole === "SNI" || roleId) {
+  // HN (floor-wise) and SNI: check station assignment
+  if (userRole === "HN" || userRole === "SNI") {
     const assignment = await prisma.userStationAssignment.findFirst({
       where: { userId, stationId, isActive: true },
     });
-    return !!assignment;
+    if (assignment) return true;
+    // HN fallback: if no assignments exist, allow access
+    if (userRole === "HN") {
+      const userAssignments = await prisma.userStationAssignment.findMany({
+        where: { userId, isActive: true },
+      });
+      return userAssignments.length === 0;
+    }
+    return false;
   }
 
   return false;

@@ -336,10 +336,11 @@ const StaffManagementDashboard: React.FC = () => {
   };
 
   const filteredUsers = users.filter(
-    (u) =>
-      u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      u.role.toLowerCase().includes(searchQuery.toLowerCase()),
+    (u, index, self) =>
+      index === self.findIndex((t) => t.id === u.id) &&
+      (u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        u.role.toLowerCase().includes(searchQuery.toLowerCase())),
   );
 
   // Add sorting support

@@ -29,6 +29,7 @@ const CallsFrequencyDashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [rooms, setRooms] = useState<any[]>([]);
   const [stations, setStations] = useState<any[]>([]);
+  const [shiftIncharges, setShiftIncharges] = useState<any[]>([]);
   const [data, setData] = useState<{
     totalCalls: number;
     callsByShift: Record<string, number>;
@@ -49,6 +50,9 @@ const CallsFrequencyDashboard: React.FC = () => {
   const [selectedShift, setSelectedShift] = useState<
     "total" | "morning" | "evening" | "night"
   >("total");
+  const [selectedIncharge, setSelectedIncharge] = useState<string>("");
+  const [responseTimeFilter, setResponseTimeFilter] = useState<string>("all");
+  const [chartType, setChartType] = useState<"line" | "bar">("bar");
   const [filters, setFilters] = useState<DashboardFilters>({
     dateRange: {
       start: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
@@ -56,6 +60,7 @@ const CallsFrequencyDashboard: React.FC = () => {
         .split("T")[0],
       end: new Date().toISOString().split("T")[0],
     },
+    responseTimeFilter: "all",
   });
 
   const currentShift = getCurrentShift();
@@ -68,20 +73,22 @@ const CallsFrequencyDashboard: React.FC = () => {
   const canSeeAllFilters = isAdmin || isHouseOfNursing || isHeadNurse;
   const canSeeWardFilter = isAdmin || isHouseOfNursing || isHeadNurse;
 
-  // Fetch rooms and stations for filters
+  // Fetch rooms, stations, and shift incharges for filters
   useEffect(() => {
     const fetchFilterData = async () => {
       try {
-        const [roomsRes, stationsRes] = await Promise.all([
+        const [roomsRes, stationsRes, usersRes] = await Promise.all([
           apiService.getRooms(),
           canSeeWardFilter
             ? apiService.getStations()
             : Promise.resolve({ stations: [] }),
+          apiService.getUsers({ role: "SNI" }),
         ]);
         setRooms(roomsRes.rooms);
         if (canSeeWardFilter) {
           setStations(stationsRes.stations);
         }
+        setShiftIncharges(usersRes.users || []);
       } catch (error) {
         console.error("Error fetching filter data:", error);
       }
@@ -133,6 +140,22 @@ const CallsFrequencyDashboard: React.FC = () => {
     }
     // HN, HON, ADMIN: No automatic filtering (can see all)
   }, [user]);
+
+  // Sync selectedIncharge with filters
+  useEffect(() => {
+    setFilters((prev) => ({
+      ...prev,
+      loggedByUserId: selectedIncharge || undefined,
+    }));
+  }, [selectedIncharge]);
+
+  // Sync responseTimeFilter with filters
+  useEffect(() => {
+    setFilters((prev) => ({
+      ...prev,
+      responseTimeFilter: responseTimeFilter as any,
+    }));
+  }, [responseTimeFilter]);
 
   const fetchData = async (): Promise<void> => {
     try {
@@ -223,14 +246,17 @@ const CallsFrequencyDashboard: React.FC = () => {
         </div>
         <div className="flex gap-3">
           {isAdmin && data && (
-            <button
-              onClick={() => exportCallsFrequencyToExcel(data)}
-              style={{ backgroundColor: "#4F90C0" }}
-              className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              Export Excel
-            </button>
+            <>
+              <button
+                onClick={() => exportCallsFrequencyToExcel(data)}
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                Export Excel
+              </button>
+              
+            </>
           )}
         </div>
       </div>
@@ -432,6 +458,59 @@ const CallsFrequencyDashboard: React.FC = () => {
                   />
                 </div>
               )}
+              {/* Shift Incharge Filter */}
+              {canSeeAllFilters && (
+                <div className="w-full">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Shift Incharge
+                  </label>
+                  <select
+                    value={selectedIncharge}
+                    onChange={(e) => setSelectedIncharge(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
+                  >
+                    <option value="">All Incharges</option>
+                    {shiftIncharges.map((incharge) => (
+                      <option key={incharge.id} value={incharge.id}>
+                        {incharge.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {/* Response Time Filter */}
+              {canSeeAllFilters && (
+                <div className="w-full">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Response Time
+                  </label>
+                  <select
+                    value={responseTimeFilter}
+                    onChange={(e) => setResponseTimeFilter(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
+                  >
+                    <option value="all">All Responses</option>
+                    <option value="less3">Less than 3 mins</option>
+                    <option value="3to5">3-5 mins</option>
+                    <option value="5to10">5-10 mins</option>
+                    <option value="more10">More than 10 mins</option>
+                  </select>
+                </div>
+              )}
+              {/* Chart Type Selector */}
+              <div className="w-full">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Chart Type
+                </label>
+                <select
+                  value={chartType}
+                  onChange={(e) => setChartType(e.target.value as "line" | "bar")}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg cursor-pointer"
+                >
+                  <option value="bar">Bar Chart</option>
+                  <option value="line">Line Chart</option>
+                </select>
+              </div>
             </div>
 
             {/* Shift Selection Buttons */}
@@ -516,6 +595,7 @@ const CallsFrequencyDashboard: React.FC = () => {
               <CallsFrequencyBarChart
                 data={data.trends}
                 selectedShift={selectedShift}
+                chartType={chartType}
                 isShiftIncharge={isShiftIncharge}
                 currentShift={currentShift}
               />

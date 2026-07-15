@@ -246,14 +246,17 @@ const CallsResponseTimeDashboard: React.FC = () => {
         </div>
         <div className="flex gap-3">
           {isAdmin && data && (
-            <button
-              onClick={() => exportResponseTimeToExcel(data)}
-              style={{ backgroundColor: "#4F90C0" }}
-              className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              Export Excel
-            </button>
+            <>
+              <button
+                onClick={() => exportResponseTimeToExcel(data)}
+                style={{ backgroundColor: "#4F90C0" }}
+                className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                Export Excel
+              </button>
+            
+            </>
           )}
         </div>
       </div>

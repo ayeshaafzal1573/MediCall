@@ -27,6 +27,7 @@ import thresholdRoutes from "./routes/threshold.routes";
 import rolesRoutes from "./routes/roles.routes";
 import notificationRoutes from "./routes/notification.routes";
 import dashboardConfigRoutes from "./routes/dashboardConfig.routes";
+import escalationRoutes from "./routes/escalation.routes";
 // Load environment variables
 dotenv.config();
 
@@ -101,6 +102,7 @@ async function build() {
   await fastify.register(thresholdRoutes, { prefix: "/api" });
   await fastify.register(rolesRoutes, { prefix: "/api" });
   await fastify.register(dashboardConfigRoutes, { prefix: "/api" });
+  await fastify.register(escalationRoutes, { prefix: "/api/escalations" });
   // Import and register new routes
   const roomRoutes = await import("./routes/room.routes");
   const bedRoutes = await import("./routes/bed.routes");

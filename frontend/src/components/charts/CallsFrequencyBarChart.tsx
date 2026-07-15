@@ -2,6 +2,8 @@ import React from "react";
 import {
   BarChart,
   Bar,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -18,6 +20,7 @@ interface CallsFrequencyBarChartProps {
     night: number;
   }>;
   selectedShift: "total" | "morning" | "evening" | "night";
+  chartType: "line" | "bar";
   isShiftIncharge: boolean;
   currentShift: "MORNING" | "EVENING" | "NIGHT";
 }
@@ -25,6 +28,7 @@ interface CallsFrequencyBarChartProps {
 const CallsFrequencyBarChart: React.FC<CallsFrequencyBarChartProps> = ({
   data,
   selectedShift,
+  chartType,
   isShiftIncharge,
   currentShift,
 }) => {
@@ -225,6 +229,79 @@ const CallsFrequencyBarChart: React.FC<CallsFrequencyBarChartProps> = ({
     ];
   };
 
+  // Get lines to display based on selection - always in Morning, Evening, Night order
+  const getLines = () => {
+    if (isShiftIncharge) {
+      const shiftNameMap = {
+        MORNING: "Morning Shift",
+        EVENING: "Evening Shift",
+        NIGHT: "Night Shift",
+      };
+      return [
+        <Line
+          key={currentShift}
+          type="monotone"
+          dataKey={currentShift}
+          name={shiftNameMap[currentShift]}
+          stroke={colors[currentShift]}
+          strokeWidth={2}
+          dot={{ fill: colors[currentShift], r: 4 }}
+          activeDot={{ r: 6 }}
+        />,
+      ];
+    }
+
+    if (selectedShift === "total") {
+      return [
+        <Line
+          key="Morning"
+          type="monotone"
+          dataKey="Morning"
+          name="Morning Shift"
+          stroke={colors.Morning}
+          strokeWidth={2}
+          dot={{ fill: colors.Morning, r: 4 }}
+          activeDot={{ r: 6 }}
+        />,
+        <Line
+          key="Evening"
+          type="monotone"
+          dataKey="Evening"
+          name="Evening Shift"
+          stroke={colors.Evening}
+          strokeWidth={2}
+          dot={{ fill: colors.Evening, r: 4 }}
+          activeDot={{ r: 6 }}
+        />,
+        <Line
+          key="Night"
+          type="monotone"
+          dataKey="Night"
+          name="Night Shift"
+          stroke={colors.Night}
+          strokeWidth={2}
+          dot={{ fill: colors.Night, r: 4 }}
+          activeDot={{ r: 6 }}
+        />,
+      ];
+    }
+
+    const shiftKey = selectedShift.charAt(0).toUpperCase() + selectedShift.slice(1);
+    const shiftName = `${shiftKey} Shift`;
+    return [
+      <Line
+        key={shiftKey}
+        type="monotone"
+        dataKey={shiftKey}
+        name={shiftName}
+        stroke={colors[shiftKey as keyof typeof colors]}
+        strokeWidth={2}
+        dot={{ fill: colors[shiftKey as keyof typeof colors], r: 4 }}
+        activeDot={{ r: 6 }}
+      />,
+    ];
+  };
+
   console.log("CallsFrequencyBarChart - Input data:", data);
   console.log(
     "CallsFrequencyBarChart - Chart data after transform:",
@@ -255,26 +332,49 @@ const CallsFrequencyBarChart: React.FC<CallsFrequencyBarChartProps> = ({
 
   return (
     <ResponsiveContainer width="100%" height={300}>
-      <BarChart
-        data={chartData}
-        margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
-      >
-        <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-        <XAxis
-          dataKey="date"
-          stroke="#6B7280"
-          style={{ fontSize: "12px" }}
-          tick={{ fill: "#6B7280" }}
-        />
-        <YAxis
-          stroke="#6B7280"
-          style={{ fontSize: "12px" }}
-          tick={{ fill: "#6B7280" }}
-        />
-        <Tooltip content={<CustomTooltip />} cursor={{ fill: "rgba(0, 0, 0, 0.05)" }} />
-        <Legend content={<CustomLegend />} />
-        {getBars()}
-      </BarChart>
+      {chartType === "line" ? (
+        <LineChart
+          data={chartData}
+          margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
+        >
+          <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+          <XAxis
+            dataKey="date"
+            stroke="#6B7280"
+            style={{ fontSize: "12px" }}
+            tick={{ fill: "#6B7280" }}
+          />
+          <YAxis
+            stroke="#6B7280"
+            style={{ fontSize: "12px" }}
+            tick={{ fill: "#6B7280" }}
+          />
+          <Tooltip content={<CustomTooltip />} />
+          <Legend content={<CustomLegend />} />
+          {getLines()}
+        </LineChart>
+      ) : (
+        <BarChart
+          data={chartData}
+          margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
+        >
+          <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+          <XAxis
+            dataKey="date"
+            stroke="#6B7280"
+            style={{ fontSize: "12px" }}
+            tick={{ fill: "#6B7280" }}
+          />
+          <YAxis
+            stroke="#6B7280"
+            style={{ fontSize: "12px" }}
+            tick={{ fill: "#6B7280" }}
+          />
+          <Tooltip content={<CustomTooltip />} cursor={{ fill: "rgba(0, 0, 0, 0.05)" }} />
+          <Legend content={<CustomLegend />} />
+          {getBars()}
+        </BarChart>
+      )}
     </ResponsiveContainer>
   );
 };

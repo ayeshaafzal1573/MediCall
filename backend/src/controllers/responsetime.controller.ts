@@ -1,7 +1,7 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import { prisma } from "../server";
 import { getUserAccessibleStations } from "../utils/rbac";
-import { getCurrentShiftAsync, getShiftDate } from "../utils/shift";
+import { getApplicableShiftsForUser, getShiftDate } from "../utils/shift";
 import { getOutlierThreshold } from "../utils/config";
 
 export class ResponseTimeController {
@@ -15,7 +15,6 @@ export class ResponseTimeController {
       validated?.query || request.query || {};
 
     const stationIds = await getUserAccessibleStations(user.id, user.role);
-    const currentShift = await getCurrentShiftAsync();
     const isShiftIncharge = user.role === "SNI";
     const outlierThreshold = await getOutlierThreshold();
 
@@ -26,9 +25,10 @@ export class ResponseTimeController {
       stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
     };
 
-    // For SNI, filter historical data by their shift
+    // For SNI, filter by all applicable shifts (handles cross-shift users)
     if (isShiftIncharge) {
-      historicalWhere.shift = currentShift;
+      const applicableShifts = await getApplicableShiftsForUser(user.id);
+      historicalWhere.shift = { in: applicableShifts };
     }
 
     if (startDate) {
@@ -58,6 +58,11 @@ export class ResponseTimeController {
     // Filter by loggedByUserId (shift incharge)
     if (loggedByUserId) {
       historicalWhere.loggedByUserId = loggedByUserId;
+    }
+
+    // SNI: only see their own logged calls
+    if (isShiftIncharge) {
+      historicalWhere.loggedByUserId = user.id;
     }
 
     // Filter by response time range

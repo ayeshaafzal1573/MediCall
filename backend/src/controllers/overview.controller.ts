@@ -2,7 +2,7 @@ import { FastifyRequest, FastifyReply } from "fastify";
 import { prisma } from "../server";
 import { getUserAccessibleStations } from "../utils/rbac";
 import { getOutlierThreshold, getResponseTimeThreshold } from "../utils/config";
-import { getShiftTimingsFromDB } from "../utils/shift";
+import { getShiftTimingsFromDB, getApplicableShiftsForUser } from "../utils/shift";
 
 export class OverviewController {
   /**
@@ -45,6 +45,15 @@ export class OverviewController {
     // Shift filter support
     if (shiftFilter && shiftFilter !== "all" && ["MORNING", "EVENING", "NIGHT"].includes(shiftFilter)) {
       where.shift = shiftFilter;
+    }
+
+    // SNI: only see their own logged calls across all shifts they worked
+    if (user.role === "SNI") {
+      where.loggedByUserId = user.id;
+      const applicableShifts = await getApplicableShiftsForUser(user.id);
+      if (!shiftFilter || shiftFilter === "all") {
+        where.shift = { in: applicableShifts };
+      }
     }
 
     // Determine time window: use provided date range or fall back to current shift

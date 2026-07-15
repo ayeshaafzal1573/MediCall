@@ -19,6 +19,7 @@ export const callFrequencySchema = z.object({
     roomId: z.string().optional(),
     stationId: z.string().optional(),
     shiftInchargeId: z.string().optional(),
+    loggedByUserId: z.string().optional(),
   }),
 });
 

@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import html2canvas from "html2canvas";
 import type { CallEvent } from "../types";
+import type { ChartImage } from "./chartGenerator";
 
 const BUTTON_COLOR = "#4F90C0"; // rgb(79, 144, 192)
 
@@ -96,6 +97,7 @@ export const exportOverviewToPDF = (
             call.responseTimeSeconds % 60
           }s`
         : "-";
+      const remarks = call.remarks || "N/A";
 
       tableData.push([
         location,
@@ -104,18 +106,19 @@ export const exportOverviewToPDF = (
         status,
         timestamp,
         responseTime,
+        remarks,
       ]);
     });
 
     autoTable(doc, {
       head: [
         [
-          "Location",
           "Room",
           "Priority",
           "Status",
           "Time Logged",
           "Response Time",
+          "Remarks",
         ],
       ],
       body: tableData,
@@ -125,11 +128,11 @@ export const exportOverviewToPDF = (
       styles: { fontSize: 8 },
       columnStyles: {
         0: { cellWidth: 35 },
-        1: { cellWidth: 30 },
-        2: { cellWidth: 25 },
-        3: { cellWidth: 30 },
-        4: { cellWidth: 40 },
-        5: { cellWidth: 25 },
+        1: { cellWidth: 25 },
+        2: { cellWidth: 30 },
+        3: { cellWidth: 40 },
+        4: { cellWidth: 25 },
+        5: { cellWidth: 35 },
       },
     });
   } else {
@@ -448,23 +451,24 @@ export const exportLEDToPDF = (
         hour: "2-digit",
         minute: "2-digit",
       });
+      const remarks = call.remarks || "N/A";
 
-      tableData.push([location, room, priority, status, timestamp]);
+      tableData.push([room, priority, status, timestamp, remarks]);
     });
 
     autoTable(doc, {
-      head: [["Location", "Room", "Priority", "Status", "Time Logged"]],
+      head: [["Room", "Priority", "Status", "Time Logged", "Remarks"]],
       body: tableData,
       startY: 90,
       theme: "striped",
       headStyles: { fillColor: [79, 144, 192], textColor: 255 },
       styles: { fontSize: 8 },
       columnStyles: {
-        0: { cellWidth: 50 },
-        1: { cellWidth: 40 },
-        2: { cellWidth: 30 },
-        3: { cellWidth: 35 },
-        4: { cellWidth: 45 },
+        0: { cellWidth: 40 },
+        1: { cellWidth: 30 },
+        2: { cellWidth: 35 },
+        3: { cellWidth: 45 },
+        4: { cellWidth: 40 },
       },
     });
   } else {
@@ -483,13 +487,14 @@ export const exportLEDToPDF = (
  * Generic table export to PDF
  * Exports only the specified columns (matching what's displayed in the UI)
  */
-export const exportTableToPDF = (
+export const exportTableToPDF = async (
   title: string,
   subtitle: string,
   headers: string[],
   data: string[][],
-  fileName: string
-): void => {
+  fileName: string,
+  chartImages?: ChartImage[]
+): Promise<void> => {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -519,19 +524,50 @@ export const exportTableToPDF = (
   doc.text(subtitle, 20, 58);
   doc.text(`Total Records: ${data.length}`, 20, 66);
 
+  let finalY = 72;
+
+  // Embed chart images before the table
+  if (chartImages && chartImages.length > 0) {
+    for (const chart of chartImages) {
+      if (finalY > 200) {
+        doc.addPage();
+        finalY = 20;
+      }
+
+      const imgWidth = 170;
+      const imgHeight = (chart.height * imgWidth) / chart.width;
+
+      if (finalY + imgHeight + 10 > 270) {
+        doc.addPage();
+        finalY = 20;
+      }
+
+      doc.setFontSize(12);
+      doc.text(chart.title, 20, finalY + 8);
+      doc.addImage(chart.imageData, "PNG", 20, finalY + 12, imgWidth, imgHeight);
+      finalY += 12 + imgHeight + 8;
+    }
+  }
+
+  finalY += 8;
+
   // Table
   if (data.length > 0) {
+    if (finalY > 260) {
+      doc.addPage();
+      finalY = 20;
+    }
     autoTable(doc, {
       head: [headers],
       body: data,
-      startY: 80,
+      startY: finalY,
       theme: "striped",
       headStyles: { fillColor: [79, 144, 192], textColor: 255 },
       styles: { fontSize: 9 },
     });
   } else {
     doc.setFontSize(12);
-    doc.text("No data available", 20, 80);
+    doc.text("No data available", 20, finalY);
   }
 
   doc.save(`${fileName}_${new Date().toISOString().split("T")[0]}.pdf`);
