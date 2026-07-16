@@ -487,6 +487,7 @@ model CallEvent {
   @@index([syncStatus])
   @@index([wasOffline])
   @@index([createdAt])
+  @@unique([portId, eventType, timestamp])
 }
 
 // ============================================

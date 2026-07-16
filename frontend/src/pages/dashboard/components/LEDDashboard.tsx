@@ -377,8 +377,18 @@ const LEDDashboard: React.FC = () => {
           // Update call map
           const newMap = new Map<string, CallEvent>();
           calls.forEach((call) => {
-            newMap.set(call.id, call);
+            const dedupKey = `${call.deviceId}-${call.port?.portNumber ?? ''}`;
+            const existing = newMap.get(dedupKey);
+            if (!existing) {
+              newMap.set(dedupKey, call);
+            } else {
+              // Prefer the record with a non‑null mqttTopic (MQTT source of truth)
+              if (!existing.mqttTopic && call.mqttTopic) {
+                newMap.set(dedupKey, call);
+              }
+            }
           });
+          // Store the map keyed by dedupKey but expose as CallEvent map for the component
           setCallMap(newMap);
 
           // Update stats
@@ -488,7 +498,15 @@ useEffect(() => {
 
   const dedupedCalls = Array.from(
     calls.reduce((map, call) => {
-      map.set(call.id, call);  
+      // Use portId as dedup key; prefer entry with mqttTopic if available
+      const key = call.portId || call.id;
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, call);
+      } else if (!existing.mqttTopic && call.mqttTopic) {
+        // Replace with MQTT-enabled call
+        map.set(key, call);
+      }
       return map;
     }, new Map<string, any>()).values()
   );

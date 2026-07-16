@@ -31,20 +31,30 @@ class HTTPFallbackService {
       }
     );
 
-    // Listen for device coming back online - trigger data sync
+    // NOTE: Automatic sync-on-reconnect is intentionally DISABLED.
+    // MQTT is the single source of truth for CallEvent creation/resolution.
+    // Auto-syncing here caused duplicate CallEvent rows for the same
+    // physical call: the device's stored CSV timestamp and the live MQTT
+    // publish timestamp for the *same* button press are rarely identical
+    // (off by 1-2s), so the (portId, eventType, timestamp) unique
+    // constraint did not catch it as a duplicate — resulting in two rows
+    // for the same bed/port.
+    // If a manual re-sync is ever needed (e.g. broker was down for an
+    // extended period and calls were genuinely missed), use
+    // httpFallbackService.fetchDeviceData(deviceId) explicitly via an
+    // admin-triggered action, not automatically on every reconnect.
     heartbeatMonitorService.on(
       "device-online",
       async (data: { deviceId: string; timestamp: Date }) => {
         console.log(
-          `📶 [HTTP_SYNC] Device ${data.deviceId} came back ONLINE - triggering data sync...`
+          `📶 [HTTP_SYNC] Device ${data.deviceId} came back ONLINE (auto-sync disabled - MQTT is source of truth)`
         );
-        await this.syncDeviceData(data.deviceId);
       }
     );
 
     this.isInitialized = true;
     console.log(
-      "✅ [HTTP_SYNC] HTTP Fallback Service initialized (sync-on-reconnect mode)"
+      "✅ [HTTP_SYNC] HTTP Fallback Service initialized (auto-sync disabled, manual-trigger only)"
     );
   }
 
@@ -298,10 +308,7 @@ class HTTPFallbackService {
 
       const port = device.ports[0];
       const isActive = entry.status === 1;
-      // Normalize timestamp (seconds vs milliseconds) for consistent dedup
-      const ts = entry.timestamp;
-      const eventTimestamp = ts > 1e12 ? new Date(ts) : new Date(ts * 1000); // Convert to Date
-
+      const eventTimestamp = new Date(entry.timestamp * 1000); // Convert Unix timestamp to Date
 
       // Update port state - just update timestamp
       await prisma.devicePort.update({
@@ -313,20 +320,19 @@ class HTTPFallbackService {
 
       // Handle CALL events (status = 1)
       if (isActive) {
-        // Check for duplicate CALL event based on exact timestamp (status‑agnostic)
+        // Check for active call already in progress (business logic guard)
         const existingCall = await prisma.callEvent.findFirst({
           where: {
             portId: port.id,
             eventType: "CALL",
-            timestamp: eventTimestamp,
+            status: { in: ["PENDING", "IN_PROGRESS"] },
           },
+          orderBy: { timestamp: "desc" },
         });
+
         if (existingCall) {
-          console.log(`⏭️ [HTTP_SYNC] Skipping duplicate CALL for unit ${unitId} at ${eventTimestamp.toISOString()} (already exists as ${existingCall.id})`);
           return;
         }
-
-        // Removed redundant status‑based duplicate check (timestamp guard already applied)
 
         // DB unique constraint on (portId, eventType, timestamp) acts as atomic dedup against MQTT race
         if (device.roomId && device.room) {
@@ -365,27 +371,20 @@ class HTTPFallbackService {
         }
       } else {
         // Handle RESET events (status = 0)
-        // Find pending call to resolve with timestamp check
+        // Find pending call to resolve
         const pendingCall = await prisma.callEvent.findFirst({
           where: {
             portId: port.id,
             eventType: "CALL",
             status: { in: ["PENDING", "IN_PROGRESS"] },
-            timestamp: { lte: eventTimestamp }, // ensure call before reset
           },
           orderBy: { timestamp: "desc" },
         });
 
         if (pendingCall) {
-          const timeDiff = Math.abs(eventTimestamp.getTime() - pendingCall.timestamp.getTime());
-          const SAFE_WINDOW_MS = 4 * 60 * 60 * 1000; // 4 hours
-          if (timeDiff > SAFE_WINDOW_MS) {
-            console.warn(`[HTTP_SYNC] Stale reset ignored – mismatch exceeds safe window (${SAFE_WINDOW_MS / 3600000}h)`);
-            return;
-          }
           // Calculate response time from call timestamp to reset timestamp
           const responseTimeSeconds = Math.floor(
-            (eventTimestamp.getTime() - pendingCall.timestamp.getTime()) / 1000,
+            (eventTimestamp.getTime() - pendingCall.timestamp.getTime()) / 1000
           );
 
           await prisma.callEvent.update({
@@ -398,7 +397,9 @@ class HTTPFallbackService {
             },
           });
           console.log(
-            `✅ [HTTP_SYNC] Resolved CALL event ${pendingCall.id} at ${eventTimestamp.toISOString()} (response time: ${responseTimeSeconds}s)`,
+            `✅ [HTTP_SYNC] Resolved CALL event ${
+              pendingCall.id
+            } at ${eventTimestamp.toISOString()} (response time: ${responseTimeSeconds}s)`
           );
         }
       }
