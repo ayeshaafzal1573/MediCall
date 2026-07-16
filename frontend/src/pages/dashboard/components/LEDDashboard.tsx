@@ -483,51 +483,51 @@ const LEDDashboard: React.FC = () => {
     console.log("[LED] Audio playing in permanent loop until all calls are resolved.");
   }, [notificationConfig]);
 
-useEffect(() => {
-  const calls = Array.from(callMap.values()).filter((call) => {
-    // Filter by station
-    if (activeTab && call.stationId !== activeTab) return false;
-    if (user?.role === "SNI" && user.stationAssignments?.[0]) {
-      if (call.stationId !== user.stationAssignments[0].stationId) return false;
-    }
-    return (
-      call.eventType === "CALL" &&
-      (call.status === "PENDING" || call.status === "IN_PROGRESS")
-    );
-  });
-
-  const dedupedCalls = Array.from(
-    calls.reduce((map, call) => {
-      // Use portId as dedup key; prefer entry with mqttTopic if available
-      const key = call.portId || call.id;
-      const existing = map.get(key);
-      if (!existing) {
-        map.set(key, call);
-      } else if (!existing.mqttTopic && call.mqttTopic) {
-        // Replace with MQTT-enabled call
-        map.set(key, call);
+  useEffect(() => {
+    const calls = Array.from(callMap.values()).filter((call) => {
+      // Filter by station
+      if (activeTab && call.stationId !== activeTab) return false;
+      if (user?.role === "SNI" && user.stationAssignments?.[0]) {
+        if (call.stationId !== user.stationAssignments[0].stationId) return false;
       }
-      return map;
-    }, new Map<string, any>()).values()
-  );
+      return (
+        call.eventType === "CALL" &&
+        (call.status === "PENDING" || call.status === "IN_PROGRESS")
+      );
+    });
 
-  // Check if we should play audio
-  const currentCount = dedupedCalls.length;
+    const dedupedCalls = Array.from(
+      calls.reduce((map, call) => {
+        // Use portId as dedup key; prefer entry with mqttTopic if available
+        const key = call.portId || call.id;
+        const existing = map.get(key);
+        if (!existing) {
+          map.set(key, call);
+        } else if (!existing.mqttTopic && call.mqttTopic) {
+          // Replace with MQTT-enabled call
+          map.set(key, call);
+        }
+        return map;
+      }, new Map<string, any>()).values()
+    );
 
-  // Start (or resume) audio whenever there is at least one active call.
-  // This guarantees the tune doesn't stop until resolved, even if the first play attempt failed.
-  if (currentCount > 0 && notificationConfig) {
-    playNotificationAudio();
-  }
+    // Check if we should play audio
+    const currentCount = dedupedCalls.length;
 
-  // If no more calls, stop audio immediately
-  if (currentCount === 0 && audioRef.current) {
-    stopNotificationAudio();
-  }
+    // Start (or resume) audio whenever there is at least one active call.
+    // This guarantees the tune doesn't stop until resolved, even if the first play attempt failed.
+    if (currentCount > 0 && notificationConfig) {
+      playNotificationAudio();
+    }
 
-  prevActiveCallsCount.current = currentCount;
-  setActiveCalls(dedupedCalls);
-}, [callMap, activeTab, user, notificationConfig, playNotificationAudio, stopNotificationAudio]);
+    // If no more calls, stop audio immediately
+    if (currentCount === 0 && audioRef.current) {
+      stopNotificationAudio();
+    }
+
+    prevActiveCallsCount.current = currentCount;
+    setActiveCalls(dedupedCalls);
+  }, [callMap, activeTab, user, notificationConfig, playNotificationAudio, stopNotificationAudio]);
 
   // Cleanup audio on unmount
   useEffect(() => {
@@ -564,6 +564,13 @@ useEffect(() => {
         "Room";
     }
 
+    // Bed number comes from the port's portNumber (each port on a device represents a bed)
+    const bedNumber =
+      call.port?.portNumber ??
+      (call as any).port?.device?.ports?.find(
+        (p: any) => p.portId === portId,
+      )?.portNumber;
+
     return {
       portId,
       roomNumber,
@@ -572,6 +579,7 @@ useEffect(() => {
       roomDisplayName,
       roomShortName,
       roomTypeName,
+      bedNumber,
     };
   }, []);
 
@@ -679,11 +687,10 @@ useEffect(() => {
                     setViewMode("ward");
                     setActiveTab(stations[0]?.id || "");
                   }}
-                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                    viewMode === "ward"
-                      ? "bg-white shadow text-gray-900"
-                      : "text-gray-500 hover:text-gray-700"
-                  }`}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${viewMode === "ward"
+                    ? "bg-white shadow text-gray-900"
+                    : "text-gray-500 hover:text-gray-700"
+                    }`}
                 >
                   Ward
                 </button>
@@ -700,11 +707,10 @@ useEffect(() => {
                       }
                     }
                   }}
-                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                    viewMode === "floor"
-                      ? "bg-white shadow text-gray-900"
-                      : "text-gray-500 hover:text-gray-700"
-                  }`}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${viewMode === "floor"
+                    ? "bg-white shadow text-gray-900"
+                    : "text-gray-500 hover:text-gray-700"
+                    }`}
                 >
                   Floor
                 </button>
@@ -829,19 +835,17 @@ useEffect(() => {
                           ? { backgroundColor: "#1e40af" }
                           : {}
                       }
-                      className={`px-4 py-2 rounded-lg font-semibold transition-all cursor-pointer shadow-sm text-sm ${
-                        activeFloorId === floor.id
-                          ? "text-white shadow-lg"
-                          : "bg-white text-gray-700 hover:bg-gray-100"
-                      }`}
+                      className={`px-4 py-2 rounded-lg font-semibold transition-all cursor-pointer shadow-sm text-sm ${activeFloorId === floor.id
+                        ? "text-white shadow-lg"
+                        : "bg-white text-gray-700 hover:bg-gray-100"
+                        }`}
                     >
                       {floor.name || `Floor ${floor.floorNumber}`}
                       <span
-                        className={`ml-2 px-2 py-0.5 rounded-full text-xs font-bold ${
-                          activeFloorId === floor.id
-                            ? "bg-white/20 text-white"
-                            : "bg-gray-200 text-gray-700"
-                        }`}
+                        className={`ml-2 px-2 py-0.5 rounded-full text-xs font-bold ${activeFloorId === floor.id
+                          ? "bg-white/20 text-white"
+                          : "bg-gray-200 text-gray-700"
+                          }`}
                       >
                         {floorCallCount}
                       </span>
@@ -871,19 +875,17 @@ useEffect(() => {
                           ? { backgroundColor: "#4F90C0" }
                           : {}
                       }
-                      className={`px-4 py-2 rounded-lg font-semibold transition-all cursor-pointer shadow-sm text-sm ${
-                        activeTab === station.id
-                          ? "text-white shadow-lg"
-                          : "bg-white text-gray-700 hover:bg-gray-100"
-                      }`}
+                      className={`px-4 py-2 rounded-lg font-semibold transition-all cursor-pointer shadow-sm text-sm ${activeTab === station.id
+                        ? "text-white shadow-lg"
+                        : "bg-white text-gray-700 hover:bg-gray-100"
+                        }`}
                     >
                       {station.name}
                       <span
-                        className={`ml-2 px-2 py-0.5 rounded-full text-xs font-bold ${
-                          activeTab === station.id
-                            ? "bg-white/20 text-white"
-                            : "bg-gray-200 text-gray-700"
-                        }`}
+                        className={`ml-2 px-2 py-0.5 rounded-full text-xs font-bold ${activeTab === station.id
+                          ? "bg-white/20 text-white"
+                          : "bg-gray-200 text-gray-700"
+                          }`}
                       >
                         {callCount}
                       </span>
@@ -1002,12 +1004,16 @@ useEffect(() => {
                       className={`absolute top-4 right-4 w-3.5 h-3.5 rounded-full ${priorityColor} animate-pulse`}
                     ></div>
 
-                    {/* Room-Bed format: B-252-1 or T-252-1 */}
+                    {/* Bed number instead of room number/name */}
                     <div
                       className="text-xl font-bold mb-2 whitespace-normal break-words leading-tight"
                       style={{ color: "#4F90C0" }}
                     >
-                      {display.roomDisplayName || display.roomShortName || display.roomNumber || display.portId || `${display.portType}-${display.roomNumber}`}
+                      {display.portDisplayName
+                        ? display.portDisplayName
+                        : display.bedNumber !== undefined && display.bedNumber !== null
+                          ? `Bed ${display.bedNumber}`
+                          : display.portId || display.roomDisplayName || display.roomShortName || display.roomNumber}
                     </div>
 
                     {/* Duration with progress bar */}
@@ -1048,7 +1054,7 @@ useEffect(() => {
               ALL CLEAR
             </div>
             <div className="text-gray-600">
-              No Active Calls 
+              No Active Calls
             </div>
           </div>
         )}
