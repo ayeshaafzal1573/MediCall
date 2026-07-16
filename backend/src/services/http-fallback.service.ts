@@ -298,7 +298,10 @@ class HTTPFallbackService {
 
       const port = device.ports[0];
       const isActive = entry.status === 1;
-      const eventTimestamp = new Date(entry.timestamp * 1000); // Convert Unix timestamp to Date
+      // Normalize timestamp (seconds vs milliseconds) for consistent dedup
+      const ts = entry.timestamp;
+      const eventTimestamp = ts > 1e12 ? new Date(ts) : new Date(ts * 1000); // Convert to Date
+
 
       // Update port state - just update timestamp
       await prisma.devicePort.update({
@@ -310,19 +313,20 @@ class HTTPFallbackService {
 
       // Handle CALL events (status = 1)
       if (isActive) {
-        // Check for active call already in progress (business logic guard)
+        // Check for duplicate CALL event based on exact timestamp (status‑agnostic)
         const existingCall = await prisma.callEvent.findFirst({
           where: {
             portId: port.id,
             eventType: "CALL",
-            status: { in: ["PENDING", "IN_PROGRESS"] },
+            timestamp: eventTimestamp,
           },
-          orderBy: { timestamp: "desc" },
         });
-
         if (existingCall) {
+          console.log(`⏭️ [HTTP_SYNC] Skipping duplicate CALL for unit ${unitId} at ${eventTimestamp.toISOString()} (already exists as ${existingCall.id})`);
           return;
         }
+
+        // Removed redundant status‑based duplicate check (timestamp guard already applied)
 
         // DB unique constraint on (portId, eventType, timestamp) acts as atomic dedup against MQTT race
         if (device.roomId && device.room) {
