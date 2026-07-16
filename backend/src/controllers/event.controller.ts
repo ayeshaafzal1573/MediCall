@@ -60,36 +60,50 @@ export class EventController {
     if (shift && shift !== "all") {
       where.shift = shift;
     }
-    // Incharge filter: resolve selected user's station assignments + shift
-    if (loggedByUserId) {
+    // SNI: station filter from getUserAccessibleStations already restricts to their ward
+    // Don't force loggedByUserId here — ingestion script creates calls with loggedByUserId=NULL
+    // Admin/HN can filter by specific SNI via dropdown below
+    if (loggedByUserId && user.role !== "SNI") {
+      // Admin/HN dropdown: resolve selected user's station assignments + shift
       const inchargeAssignments = await prisma.userStationAssignment.findMany({
         where: { userId: loggedByUserId, isActive: true },
         select: { stationId: true, shift: true },
       });
       if (inchargeAssignments.length > 0) {
-        const stationShiftPairs = inchargeAssignments.map(a => ({
-          stationId: a.stationId,
-          shift: a.shift,
-        }));
-        where.AND = (where.AND || []).concat([
-          {
-            OR: stationShiftPairs.map(pair => ({
-              AND: [
-                { stationId: pair.stationId },
-                { shift: pair.shift },
-              ],
-            })),
-          },
-        ]);
+        const stationIdsOnly = [...new Set(inchargeAssignments.map(a => a.stationId))];
+        const shiftsOnly = inchargeAssignments
+          .map(a => a.shift)
+          .filter((s): s is NonNullable<typeof s> => s !== null);
+
+        if (shiftsOnly.length > 0) {
+          // Has both station and shift assignments
+          const stationShiftPairs = inchargeAssignments
+            .filter(a => a.shift !== null)
+            .map(a => ({
+              stationId: a.stationId,
+              shift: a.shift as string,
+            }));
+          if (stationShiftPairs.length > 0) {
+            where.AND = (where.AND || []).concat([
+              {
+                OR: stationShiftPairs.map(pair => ({
+                  AND: [
+                    { stationId: pair.stationId },
+                    { shift: pair.shift },
+                  ],
+                })),
+              },
+            ]);
+          } else {
+            where.stationId = { in: stationIdsOnly };
+          }
+        } else {
+          // Station-only assignments (shift is null) — filter by station only
+          where.stationId = { in: stationIdsOnly };
+        }
       } else {
-        // Fallback: no assignments found, try direct loggedByUserId match
         where.loggedByUserId = loggedByUserId;
       }
-    }
-
-    // SNI: only see their own logged calls across all shifts
-    if (user.role === "SNI") {
-      where.loggedByUserId = user.id;
     }
     if (responseTimeFilter && responseTimeFilter !== "all") {
       const ranges: Record<string, { gte?: number; lte?: number; lt?: number; gt?: number }> = {
@@ -162,32 +176,39 @@ export class EventController {
       take: 1000,
     });
 
-    // Resolve shift incharge from station assignments for events without loggedByUser
+    // Resolve shift in-charge from station assignments for events without loggedByUser
     const eventsNeedingIncharge = events.filter(e => !e.loggedByUser && e.stationId);
     if (eventsNeedingIncharge.length > 0) {
       const stationIds = [...new Set(eventsNeedingIncharge.map(e => e.stationId))];
-      const shifts = [...new Set(eventsNeedingIncharge.map(e => e.shift))];
-
+      // Fetch assignments for these stations (shift may be null)
       const assignments = await prisma.userStationAssignment.findMany({
         where: {
           stationId: { in: stationIds },
-          shift: { in: shifts },
           isActive: true,
           user: { role: 'SNI' },
         },
-        include: {
-          user: { select: { id: true, name: true, role: true } },
-        },
+        include: { user: { select: { id: true, name: true, role: true } } },
       });
-
+      // Map by station‑shift and by station only (for null shift)
       const assignmentMap = new Map<string, { id: string; name: string; role: string }>();
+      const stationOnlyMap = new Map<string, { id: string; name: string; role: string }>();
       for (const a of assignments) {
-        assignmentMap.set(`${a.stationId}-${a.shift}`, a.user);
+        if (a.shift) {
+          assignmentMap.set(`${a.stationId}-${a.shift}`, a.user);
+        } else {
+          // If multiple users assign to same station without shift, keep first
+          if (!stationOnlyMap.has(a.stationId)) {
+            stationOnlyMap.set(a.stationId, a.user);
+          }
+        }
       }
-
       for (const event of eventsNeedingIncharge) {
         const key = `${event.stationId}-${event.shift}`;
-        const incharge = assignmentMap.get(key);
+        let incharge = assignmentMap.get(key);
+        if (!incharge) {
+          // Fallback to station‑only assignment when shift not defined
+          incharge = stationOnlyMap.get(event.stationId);
+        }
         if (incharge) {
           (event as any).loggedByUser = incharge;
         }

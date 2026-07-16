@@ -417,7 +417,7 @@ class MQTTService extends EventEmitter {
     } else if (timeStr >= eveningStart && timeStr < eveningEnd) {
       shift = 'EVENING';
     } else {
-      shift = 'NIGHT';
+          shift = 'NIGHT';
     }
 
     if (isActive) {
@@ -430,6 +430,8 @@ class MQTTService extends EventEmitter {
         },
         orderBy: { timestamp: 'desc' },
       });
+
+  
 
       if (existing) {
         return;
@@ -464,31 +466,38 @@ class MQTTService extends EventEmitter {
           throw err;
         }
       }
-    } else {
-      const activeCall = await prisma.callEvent.findFirst({
-        where: {
-          portId: port.id,
-          eventType: 'CALL',
-          status: { in: ['PENDING', 'IN_PROGRESS'] },
-        },
-        orderBy: { timestamp: 'desc' },
-      });
-
-      if (activeCall) {
-        const responseTimeSeconds = Math.round(
-          (eventTimestamp.getTime() - activeCall.timestamp.getTime()) / 1000,
-        );
-        await prisma.callEvent.update({
-          where: { id: activeCall.id },
-          data: {
-            status: 'RESOLVED',
-            responseTimeSeconds: Math.max(0, responseTimeSeconds),
-            resetAt: eventTimestamp,
+      } else {
+        const activeCall = await prisma.callEvent.findFirst({
+          where: {
+            portId: port.id,
+            eventType: 'CALL',
+            status: { in: ['PENDING', 'IN_PROGRESS'] },
+            timestamp: { lte: eventTimestamp }, // ensure call happened before reset
           },
+          orderBy: { timestamp: 'desc' },
         });
-        console.log(`[MQTT] Resolved CALL ${activeCall.id} for device ${deviceIdStr} port ${unitNum}`);
+
+        if (activeCall) {
+          const timeDiff = Math.abs(eventTimestamp.getTime() - activeCall.timestamp.getTime());
+          const SAFE_WINDOW_MS = 4 * 60 * 60 * 1000; // 4 hours
+          if (timeDiff > SAFE_WINDOW_MS) {
+            console.warn(`[MQTT] Stale reset ignored – mismatch exceeds safe window (${SAFE_WINDOW_MS / 3600000}h)`);
+            return;
+          }
+          const responseTimeSeconds = Math.round(
+            (eventTimestamp.getTime() - activeCall.timestamp.getTime()) / 1000,
+          );
+          await prisma.callEvent.update({
+            where: { id: activeCall.id },
+            data: {
+              status: 'RESOLVED',
+              responseTimeSeconds: Math.max(0, responseTimeSeconds),
+              resetAt: eventTimestamp,
+            },
+          });
+          console.log(`[MQTT] Resolved CALL ${activeCall.id} for device ${deviceIdStr} port ${unitNum}`);
+        }
       }
-    }
   }
 
   publish(topic: string, payload: any) {

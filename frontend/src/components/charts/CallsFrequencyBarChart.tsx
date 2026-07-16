@@ -21,16 +21,12 @@ interface CallsFrequencyBarChartProps {
   }>;
   selectedShift: "total" | "morning" | "evening" | "night";
   chartType: "line" | "bar";
-  isShiftIncharge: boolean;
-  currentShift: "MORNING" | "EVENING" | "NIGHT";
 }
 
 const CallsFrequencyBarChart: React.FC<CallsFrequencyBarChartProps> = ({
   data,
   selectedShift,
   chartType,
-  isShiftIncharge,
-  currentShift,
 }) => {
   // Format data based on selected shift
   const chartData = data.map((item) => {
@@ -39,20 +35,7 @@ const CallsFrequencyBarChart: React.FC<CallsFrequencyBarChartProps> = ({
       day: "numeric",
     });
 
-    if (isShiftIncharge) {
-      // For SNI, show only their current shift
-      const shiftKey = currentShift.toLowerCase() as
-        | "morning"
-        | "evening"
-        | "night";
-      return {
-        date: formattedDate,
-        [currentShift]: item[shiftKey],
-      };
-    }
-
     if (selectedShift === "total") {
-      // Show all shifts when "All Shifts" is selected - ensure order: Morning, Evening, Night
       return {
         date: formattedDate,
         Morning: item.morning,
@@ -61,7 +44,6 @@ const CallsFrequencyBarChart: React.FC<CallsFrequencyBarChartProps> = ({
       };
     }
 
-    // For MANAGER/ADMIN showing specific shift
     const shiftKey = selectedShift as "morning" | "evening" | "night";
     return {
       date: formattedDate,
@@ -171,25 +153,7 @@ const CallsFrequencyBarChart: React.FC<CallsFrequencyBarChartProps> = ({
 
   // Get bars to display based on selection - always in Morning, Evening, Night order
   const getBars = () => {
-    if (isShiftIncharge) {
-      const shiftNameMap = {
-        MORNING: "Morning Shift",
-        EVENING: "Evening Shift",
-        NIGHT: "Night Shift",
-      };
-      return [
-        <Bar
-          key={currentShift}
-          dataKey={currentShift}
-          name={shiftNameMap[currentShift]}
-          fill={colors[currentShift]}
-          radius={[8, 8, 0, 0]}
-        />,
-      ];
-    }
-
     if (selectedShift === "total") {
-      // Show all shifts when "All Shifts" is selected - always in Morning, Evening, Night order
       return [
         <Bar
           key="Morning"
@@ -215,7 +179,6 @@ const CallsFrequencyBarChart: React.FC<CallsFrequencyBarChartProps> = ({
       ];
     }
 
-    // Show specific shift
     const shiftKey = selectedShift.charAt(0).toUpperCase() + selectedShift.slice(1);
     const shiftName = `${shiftKey} Shift`;
     return [
@@ -231,26 +194,6 @@ const CallsFrequencyBarChart: React.FC<CallsFrequencyBarChartProps> = ({
 
   // Get lines to display based on selection - always in Morning, Evening, Night order
   const getLines = () => {
-    if (isShiftIncharge) {
-      const shiftNameMap = {
-        MORNING: "Morning Shift",
-        EVENING: "Evening Shift",
-        NIGHT: "Night Shift",
-      };
-      return [
-        <Line
-          key={currentShift}
-          type="monotone"
-          dataKey={currentShift}
-          name={shiftNameMap[currentShift]}
-          stroke={colors[currentShift]}
-          strokeWidth={2}
-          dot={{ fill: colors[currentShift], r: 4 }}
-          activeDot={{ r: 6 }}
-        />,
-      ];
-    }
-
     if (selectedShift === "total") {
       return [
         <Line
@@ -302,20 +245,7 @@ const CallsFrequencyBarChart: React.FC<CallsFrequencyBarChartProps> = ({
     ];
   };
 
-  console.log("CallsFrequencyBarChart - Input data:", data);
-  console.log(
-    "CallsFrequencyBarChart - Chart data after transform:",
-    chartData
-  );
-  console.log(
-    "CallsFrequencyBarChart - isShiftIncharge:",
-    isShiftIncharge,
-    "currentShift:",
-    currentShift
-  );
-
   if (!data || data.length === 0) {
-    console.log("CallsFrequencyBarChart - No data, returning empty state");
     return (
       <div className="h-64 flex items-center justify-center bg-gray-50 rounded-lg">
         <div className="text-center">

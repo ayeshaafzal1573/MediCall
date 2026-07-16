@@ -3,7 +3,7 @@ import { UserRole } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { prisma } from "../server";
 import { getUserAccessibleStations } from "../utils/rbac";
-import { getCurrentShiftAsync, getShiftBoundaries } from "../utils/shift";
+import { getShiftBoundaries, getApplicableShiftsForUser } from "../utils/shift";
 
 export class AuthController {
   /**
@@ -205,15 +205,30 @@ export class AuthController {
         return parseInt(config?.value || "300", 10);
       } catch { return 300; }
     })();
-    const currentShift = await getCurrentShiftAsync();
-    const now = new Date();
-    const boundaries = await getShiftBoundaries(now, currentShift);
+const now = new Date();
+    const applicableShifts = await getApplicableShiftsForUser(user.id);
     const stationIds = await getUserAccessibleStations(user.id, user.role);
+
+    // Build a boundary window per applicable shift, then OR them together
+    // so an SNI who started on MORNING but is still active in EVENING sees
+    // pending remarks from BOTH shifts, not just the current one.
+    const shiftRanges = await Promise.all(
+      applicableShifts.map(async (shift, index) => {
+        let shiftDate = now;
+        // Only the wrap-around case (assigned NIGHT, now MORNING/EVENING next day)
+        // has a leading NIGHT entry that actually belongs to yesterday.
+        if (index === 0 && shift === "NIGHT" && applicableShifts.length > 1) {
+          shiftDate = new Date(now);
+          shiftDate.setDate(shiftDate.getDate() - 1);
+        }
+        return getShiftBoundaries(shiftDate, shift as "MORNING" | "EVENING" | "NIGHT");
+      })
+    );
 
     const pendingCalls = await prisma.callEvent.findMany({
       where: {
         status: "RESOLVED",
-        resetAt: { gte: boundaries.start, lte: boundaries.end },
+        OR: shiftRanges.map((b) => ({ resetAt: { gte: b.start, lte: b.end } })),
         responseTimeSeconds: { gte: responseThreshold },
         remarks: null,
         ...(stationIds.length > 0 ? { room: { stationId: { in: stationIds } } } : {}),

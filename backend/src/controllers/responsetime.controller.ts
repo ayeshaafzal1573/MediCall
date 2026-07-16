@@ -1,7 +1,7 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import { prisma } from "../server";
 import { getUserAccessibleStations } from "../utils/rbac";
-import { getApplicableShiftsForUser, getShiftDate } from "../utils/shift";
+import { getShiftDate } from "../utils/shift";
 import { getOutlierThreshold } from "../utils/config";
 
 export class ResponseTimeController {
@@ -25,11 +25,8 @@ export class ResponseTimeController {
       stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
     };
 
-    // For SNI, filter by all applicable shifts (handles cross-shift users)
-    if (isShiftIncharge) {
-      const applicableShifts = await getApplicableShiftsForUser(user.id);
-      historicalWhere.shift = { in: applicableShifts };
-    }
+    // SNI: station filter from getUserAccessibleStations already restricts to their ward
+    // Don't force loggedByUserId — ingestion script creates calls with loggedByUserId=NULL
 
     if (startDate) {
       const start = new Date(startDate);
@@ -59,14 +56,9 @@ export class ResponseTimeController {
       }
     }
 
-    // Filter by loggedByUserId (shift incharge)
-    if (loggedByUserId) {
+    // Filter by loggedByUserId (admin/HN dropdown — SNI is already forced above)
+    if (loggedByUserId && user.role !== "SNI") {
       historicalWhere.loggedByUserId = loggedByUserId;
-    }
-
-    // SNI: only see their own logged calls
-    if (isShiftIncharge) {
-      historicalWhere.loggedByUserId = user.id;
     }
 
     // Filter by response time range

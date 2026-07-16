@@ -473,38 +473,43 @@ const LEDDashboard: React.FC = () => {
     console.log("[LED] Audio playing in permanent loop until all calls are resolved.");
   }, [notificationConfig]);
 
-  // Use callMap for real-time display
-  useEffect(() => {
-    const calls = Array.from(callMap.values()).filter((call) => {
-      // Filter by station
-      if (activeTab && call.stationId !== activeTab) return false;
-      if (user?.role === "SNI" && user.stationAssignments?.[0]) {
-        if (call.stationId !== user.stationAssignments[0].stationId)
-          return false;
-      }
-      return (
-        call.eventType === "CALL" &&
-        (call.status === "PENDING" || call.status === "IN_PROGRESS")
-      );
-    });
-
-    // Check if we should play audio
-    const currentCount = calls.length;
-
-    // Start (or resume) audio whenever there is at least one active call.
-    // This guarantees the tune doesn't stop until resolved, even if the first play attempt failed.
-    if (currentCount > 0 && notificationConfig) {
-      playNotificationAudio();
+useEffect(() => {
+  const calls = Array.from(callMap.values()).filter((call) => {
+    // Filter by station
+    if (activeTab && call.stationId !== activeTab) return false;
+    if (user?.role === "SNI" && user.stationAssignments?.[0]) {
+      if (call.stationId !== user.stationAssignments[0].stationId) return false;
     }
+    return (
+      call.eventType === "CALL" &&
+      (call.status === "PENDING" || call.status === "IN_PROGRESS")
+    );
+  });
 
-    // If no more calls, stop audio immediately
-    if (currentCount === 0 && audioRef.current) {
-      stopNotificationAudio();
-    }
+  const dedupedCalls = Array.from(
+    calls.reduce((map, call) => {
+      map.set(call.id, call);  
+      return map;
+    }, new Map<string, any>()).values()
+  );
 
-    prevActiveCallsCount.current = currentCount;
-    setActiveCalls(calls);
-  }, [callMap, activeTab, user, notificationConfig, playNotificationAudio, stopNotificationAudio]);
+  // Check if we should play audio
+  const currentCount = dedupedCalls.length;
+
+  // Start (or resume) audio whenever there is at least one active call.
+  // This guarantees the tune doesn't stop until resolved, even if the first play attempt failed.
+  if (currentCount > 0 && notificationConfig) {
+    playNotificationAudio();
+  }
+
+  // If no more calls, stop audio immediately
+  if (currentCount === 0 && audioRef.current) {
+    stopNotificationAudio();
+  }
+
+  prevActiveCallsCount.current = currentCount;
+  setActiveCalls(dedupedCalls);
+}, [callMap, activeTab, user, notificationConfig, playNotificationAudio, stopNotificationAudio]);
 
   // Cleanup audio on unmount
   useEffect(() => {
@@ -525,6 +530,8 @@ const LEDDashboard: React.FC = () => {
     const portDisplayName = call.port?.displayName || "";
     const roomDisplayName =
       call.room?.displayName || (call as any).port?.device?.room?.displayName;
+    const roomShortName =
+      call.room?.shortName || (call as any).port?.device?.room?.shortName;
     // Get room type name as received from backend (no short term mapping)
     const roomType =
       call.room?.roomType || (call as any).port?.device?.room?.roomType;
@@ -545,6 +552,7 @@ const LEDDashboard: React.FC = () => {
       portType,
       portDisplayName,
       roomDisplayName,
+      roomShortName,
       roomTypeName,
     };
   }, []);
@@ -981,7 +989,7 @@ const LEDDashboard: React.FC = () => {
                       className="text-xl font-bold mb-2 whitespace-normal break-words leading-tight"
                       style={{ color: "#4F90C0" }}
                     >
-                      {display.portId || `${display.portType}-${display.roomNumber}`}
+                      {display.roomDisplayName || display.roomShortName || display.roomNumber || display.portId || `${display.portType}-${display.roomNumber}`}
                     </div>
 
                     {/* Duration with progress bar */}

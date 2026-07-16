@@ -9,6 +9,12 @@ export class EscalationController {
    */
   static async create(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as any).user;
+
+    // Only HON can create escalations
+    if (user.role !== "HON") {
+      return reply.code(403).send({ error: "Only HON can create escalations" });
+    }
+
     const { callEventId, nurseUserId, nurseName, reason } = (request.body as any) as {
       callEventId: string;
       nurseUserId?: string;
@@ -86,6 +92,12 @@ export class EscalationController {
    */
   static async getAll(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as any).user;
+
+    // Only ADMIN, HON, and HN can view escalations
+    if (!["ADMIN", "HON", "HN"].includes(user.role)) {
+      return reply.code(403).send({ error: "Access denied" });
+    }
+
     const { startDate, endDate, stationId, nurseUserId } = (request.query as any) || {};
 
     const where: any = {};

@@ -232,54 +232,36 @@ export async function getApplicableShiftsForUser(userId: string): Promise<string
   const timings = await getShiftTimingsFromDB();
   const currentShift = await getCurrentShiftAsync();
 
-  // Find the user's most recent login log
-  const lastLogin = await prisma.userLoginLog.findFirst({
-    where: { userId },
-    orderBy: { loginAt: "desc" },
+  // Get the user's assigned shift from their user record
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { shift: true },
   });
 
-  // If no login log, fall back to current shift only
-  if (!lastLogin) {
+  const assignedShift = user?.shift as "MORNING" | "EVENING" | "NIGHT" | null;
+
+  if (!assignedShift) {
+    // No assigned shift: fall back to current shift only
     return [currentShift];
   }
 
-  const loginTime = lastLogin.loginAt;
-  const loginMinutes = loginTime.getHours() * 60 + loginTime.getMinutes();
-
-  const morningStart = timeToMinutes(timings.morningStart);
-  const eveningStart = timeToMinutes(timings.eveningStart);
-  const nightStart = timeToMinutes(timings.nightStart);
-
-  // Determine which shift the user logged in during
-  let loginShift: "MORNING" | "EVENING" | "NIGHT";
-  if (loginMinutes >= morningStart && loginMinutes < eveningStart) {
-    loginShift = "MORNING";
-  } else if (loginMinutes >= eveningStart && loginMinutes < nightStart) {
-    loginShift = "EVENING";
-  } else {
-    loginShift = "NIGHT";
-  }
-
-  // Build the list of applicable shifts from login shift to current shift
   const shiftOrder: ("MORNING" | "EVENING" | "NIGHT")[] = ["MORNING", "EVENING", "NIGHT"];
-  const loginIndex = shiftOrder.indexOf(loginShift);
+  const assignedIndex = shiftOrder.indexOf(assignedShift);
   const currentIndex = shiftOrder.indexOf(currentShift);
 
-  // If login shift == current shift, just return current
-  if (loginIndex === currentIndex) {
+  if (assignedIndex === currentIndex) {
     return [currentShift];
   }
 
-  // Build range from login to current (handles wrap-around for night shift)
+  // Build range from assigned shift to current shift
   const applicableShifts: string[] = [];
-  if (loginIndex <= currentIndex) {
-    // Same day progression (e.g., MORNING → EVENING)
-    for (let i = loginIndex; i <= currentIndex; i++) {
+  if (assignedIndex <= currentIndex) {
+    for (let i = assignedIndex; i <= currentIndex; i++) {
       applicableShifts.push(shiftOrder[i]);
     }
   } else {
-    // Cross-day (e.g., logged in NIGHT, now MORNING next day)
-    for (let i = loginIndex; i < shiftOrder.length; i++) {
+    // Cross-day (e.g., assigned NIGHT, now MORNING next day)
+    for (let i = assignedIndex; i < shiftOrder.length; i++) {
       applicableShifts.push(shiftOrder[i]);
     }
     for (let i = 0; i <= currentIndex; i++) {

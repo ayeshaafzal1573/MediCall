@@ -2,7 +2,7 @@ import { FastifyRequest, FastifyReply } from "fastify";
 import { prisma } from "../server";
 import { getUserAccessibleStations } from "../utils/rbac";
 import { getOutlierThreshold, getResponseTimeThreshold } from "../utils/config";
-import { getShiftTimingsFromDB, getApplicableShiftsForUser } from "../utils/shift";
+import { getShiftTimingsFromDB } from "../utils/shift";
 
 export class OverviewController {
   /**
@@ -47,14 +47,8 @@ export class OverviewController {
       where.shift = shiftFilter;
     }
 
-    // SNI: only see their own logged calls across all shifts they worked
-    if (user.role === "SNI") {
-      where.loggedByUserId = user.id;
-      const applicableShifts = await getApplicableShiftsForUser(user.id);
-      if (!shiftFilter || shiftFilter === "all") {
-        where.shift = { in: applicableShifts };
-      }
-    }
+    // SNI: station filter from getUserAccessibleStations already restricts to their ward
+    // Don't force loggedByUserId — ingestion script creates calls with loggedByUserId=NULL
 
     // Determine time window: use provided date range or fall back to current shift
     const timings = await getShiftTimingsFromDB();
@@ -65,11 +59,19 @@ export class OverviewController {
 
     let timeWindowStart: Date;
     let timeWindowEnd: Date;
+    let skipTimeWindowFilter = false;
 
     if (startDate && endDate) {
       timeWindowStart = new Date(startDate);
       timeWindowEnd = new Date(endDate);
       timeWindowEnd.setHours(23, 59, 59, 999);
+    } else if (user.role === "SNI" && !shiftFilter) {
+      // SNI without explicit date range: skip timestamp filter, rely on shift filter only
+      // This allows SNI to see their logged calls across all applicable shifts
+      skipTimeWindowFilter = true;
+      // Set dummy values (won't be used)
+      timeWindowStart = new Date(0);
+      timeWindowEnd = new Date();
     } else {
       const now = new Date();
       const hour = now.getHours();
@@ -121,13 +123,18 @@ export class OverviewController {
       }
     }
 
+    // Conditionally apply timestamp filter (SNI without date range skips it)
+    const timestampFilter = skipTimeWindowFilter
+      ? {}
+      : { timestamp: { gte: timeWindowStart, lt: timeWindowEnd } };
+
     // On-time calls count: resolved calls with responseTimeSeconds <= threshold (on time = did not exceed)
     const onTimeCallsCount = await prisma.callEvent.count({
       where: {
         ...where,
         status: "RESOLVED",
         responseTimeSeconds: { gte: 0, lte: responseTimeThreshold },
-        timestamp: { gte: timeWindowStart, lt: timeWindowEnd },
+        ...timestampFilter,
       },
     });
 
@@ -151,10 +158,7 @@ export class OverviewController {
           ...where,
           status: "RESOLVED",
           responseTimeSeconds: rangeFilter,
-          timestamp: {
-            gte: timeWindowStart,
-            lt: timeWindowEnd,
-          },
+          ...timestampFilter,
         };
 
         callsQuery = {
@@ -189,42 +193,57 @@ export class OverviewController {
       }
     }
 
-    if (!callsQuery) {
-      callsQuery = {
-        where: {
-          ...where,
-          timestamp: {
-            gte: timeWindowStart,
-            lt: timeWindowEnd,
-          },
-        },
+    // Build the main calls query
+    // Active calls (PENDING/IN_PROGRESS) always show regardless of time window
+    // Resolved calls only show within the time window
+    const callsInclude = {
+      port: {
         include: {
-          port: {
+          device: {
             include: {
-              device: {
+              room: {
                 include: {
-                  room: {
-                    include: {
-                      roomType: true,
-                      station: {
-                        include: { floor: true },
-                      },
-                    },
+                  roomType: true,
+                  station: {
+                    include: { floor: true },
                   },
                 },
               },
             },
           },
-          loggedByUser: {
-            select: {
-              id: true,
-              name: true,
-              role: true,
-            },
-          },
         },
-        orderBy: [{ status: "asc" }, { timestamp: "desc" }],
-      };
+      },
+      loggedByUser: {
+        select: {
+          id: true,
+          name: true,
+          role: true,
+        },
+      },
+    };
+
+    if (!callsQuery) {
+      if (skipTimeWindowFilter) {
+        // SNI: no time window, just station filter
+        callsQuery = {
+          where: { ...where },
+          include: callsInclude,
+          orderBy: [{ status: "asc" }, { timestamp: "desc" }],
+        };
+      } else {
+        // ADMIN/HON/HN: active calls always visible, resolved within window
+        callsQuery = {
+          where: {
+            ...where,
+            OR: [
+              { status: { in: ["PENDING", "IN_PROGRESS"] } },
+              timestampFilter,
+            ],
+          },
+          include: callsInclude,
+          orderBy: [{ status: "asc" }, { timestamp: "desc" }],
+        };
+      }
     }
 
     const callsRaw = await prisma.callEvent.findMany(callsQuery);
@@ -241,14 +260,10 @@ export class OverviewController {
       };
     });
 
-    // ALWAYS calculate active calls count for stats (regardless of filter)
+    // Active calls count for stats: always without time window (they are ongoing)
     const activeCallsStatsWhere = {
       ...where,
       status: { in: ["PENDING", "IN_PROGRESS"] },
-      timestamp: {
-        gte: timeWindowStart,
-        lt: timeWindowEnd,
-      },
     };
 
     const activeCallsCountForStats = await prisma.callEvent.count({
@@ -259,10 +274,7 @@ export class OverviewController {
     const shiftWhere = {
       ...where,
       eventType: "CALL",
-      timestamp: {
-        gte: timeWindowStart,
-        lt: timeWindowEnd,
-      },
+      ...timestampFilter,
     };
 
     const totalCalls = await prisma.callEvent.count({
@@ -284,10 +296,7 @@ export class OverviewController {
         eventType: "CALL",
         status: "RESOLVED",
         responseTimeSeconds: { not: null, gte: 0 },
-        timestamp: {
-          gte: timeWindowStart,
-          lt: timeWindowEnd,
-        },
+        ...timestampFilter,
       },
       _avg: {
         responseTimeSeconds: true,
@@ -306,10 +315,7 @@ export class OverviewController {
         status: "RESOLVED",
         responseTimeSeconds: { not: null, gte: 0 },
         loggedByUserId: { not: null },
-        timestamp: {
-          gte: timeWindowStart,
-          lt: timeWindowEnd,
-        },
+        ...timestampFilter,
       },
       _avg: { responseTimeSeconds: true },
       _count: { responseTimeSeconds: true },

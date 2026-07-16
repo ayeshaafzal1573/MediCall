@@ -74,6 +74,7 @@ interface CallLogEntry extends CallEvent {
 const ReportingDashboard: React.FC = () => {
   const { user } = useAuth();
   const isHN = user?.role === "HN" || user?.role === "SNI" || user?.role === "HON";
+  const isSNI = user?.role === "SNI";
   // Only ADMIN sees activity & audit tabs; HN, SNI, HON only see Call Logs
   const [activeTab, setActiveTab] = useState<ReportingTab>(isHN ? "calls" : "activity");
   const [loginLogs, setLoginLogs] = useState<LoginLog[]>([]);
@@ -370,32 +371,46 @@ const ReportingDashboard: React.FC = () => {
 
   // Audit log sorting
   type SortableAuditLog = AuditLog & {
-    updaterName: string;
-    updaterEmail: string;
-    updatedRemarkText: string;
-    previousRemarkText: string;
-  };
+  updaterName: string;
+  updaterEmail: string;
+  updatedRemarkText: string;
+  previousRemarkText: string;
+  escalationReason: string;
+  escalationInCharge: string;
+};
 
   const sortableAuditLogs: SortableAuditLog[] = filteredAuditLogs.map((log) => ({
     ...log,
     updaterName: log.updatedByUser.name,
     updaterEmail: log.updatedByUser.email,
-    updatedRemarkText: log.updatedRemark || "",
-    previousRemarkText: log.previousRemark || "",
+    updatedRemarkText: log.updatedRemark || "N/A",
+    previousRemarkText: log.previousRemark || "N/A",
     callEventStationName: (log.callEvent as any)?.station?.name || "N/A",
+    escalationReason: (log as any).escalation?.reason || "N/A",
+    escalationInCharge: (log as any).escalation?.inCharge || "N/A",
   }));
 
   const { sortedData: sortedAuditLogs, handleSort: handleAuditSort, getSortIcon: getAuditSortIcon, getSortClass: getAuditSortClass } =
     useTableSort<SortableAuditLog>(sortableAuditLogs);
 
   // Build enriched call logs with display fields
+  const dedupedCallEvents = useMemo(() => {
+    const map = new Map<string, CallEvent>();
+    callEvents.forEach((c) => {
+      if (!map.has(c.id) || new Date(c.timestamp) > new Date(map.get(c.id)!.timestamp)) {
+        map.set(c.id, c);
+      }
+    });
+    return Array.from(map.values());
+  }, [callEvents]);
+
   const enrichedCallLogs: CallLogEntry[] = useMemo(() => {
-    return callEvents.map((call) => ({
+    return dedupedCallEvents.map((call) => ({
       ...call,
       shiftInchargeName: getShiftInchargeName(call),
       waitTimeDisplay: formatResponseTime(call),
     }));
-  }, [callEvents]);
+  }, [dedupedCallEvents]);
 
   // Apply local search
   const filteredCallLogs = useMemo(() => {
@@ -454,6 +469,8 @@ const ReportingDashboard: React.FC = () => {
           ? `${log.callEvent.port.device.room.roomNumber || "N/A"}`
           : "N/A",
         Ward: (log.callEvent as any)?.station?.name || "N/A",
+        "Escalation Reason": log.escalationReason,
+        "Escalation In‑Charge": log.escalationInCharge,
         "Updated At": formatDateTime(log.updatedAt),
       }));
 
@@ -485,12 +502,14 @@ const ReportingDashboard: React.FC = () => {
       ]);
       await exportTableToPDF("User Login/Logout Report", "User Activity Logs", headers, data, "Login Logs");
     } else if (activeTab === "audit") {
-      const headers = ["Updated By", "Previous Remark", "Updated Remark", "Ward", "Updated At"];
+      const headers = ["Updated By", "Previous Remark", "Updated Remark", "Ward", "Escalation Reason", "Escalation In‑Charge", "Updated At"];
       const data = sortedAuditLogs.map((log) => [
         log.updatedByUser.name,
         log.previousRemark || "(none)",
         log.updatedRemark,
         (log.callEvent as any)?.station?.name || "N/A",
+        log.escalationReason,
+        log.escalationInCharge,
         formatDateTime(log.updatedAt),
       ]);
       await exportTableToPDF("Remarks Audit Report", "Remarks Change History", headers, data, "Remarks Audit Logs");
@@ -583,7 +602,7 @@ const ReportingDashboard: React.FC = () => {
   const renderCallLogsTab = () => (
     <>
       {/* Filters specific to Call Logs */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-6 gap-2 mb-4 p-5">
+      <div className={`grid gap-2 mb-4 p-5 ${isSNI ? "grid-cols-2 sm:grid-cols-2 xl:grid-cols-4" : "grid-cols-2 sm:grid-cols-2 xl:grid-cols-6"}`}>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Shift</label>
           <select
@@ -624,28 +643,32 @@ const ReportingDashboard: React.FC = () => {
             <option value="more10">More than 10 mins</option>
           </select>
         </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Shift Incharge</label>
-          <select
-            value={selectedIncharge}
-            onChange={(e) => setSelectedIncharge(e.target.value)}
-            className="w-full"
-          >
-            <option value="all">All Incharges</option>
-            {inchargeOptions.map((opt) => (
-              <option key={opt.id} value={opt.id}>{opt.displayName}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Room</label>
-          <UniversalDropdown
-            label="Room"
-            items={roomOptions}
-            selected={selectedRooms}
-            onChange={setSelectedRooms}
-          />
-        </div>
+        {!isSNI && (
+          <>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Shift Incharge</label>
+              <select
+                value={selectedIncharge}
+                onChange={(e) => setSelectedIncharge(e.target.value)}
+                className="w-full"
+              >
+                <option value="all">All Incharges</option>
+                {inchargeOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>{opt.displayName}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Room</label>
+              <UniversalDropdown
+                label="Room"
+                items={roomOptions}
+                selected={selectedRooms}
+                onChange={setSelectedRooms}
+              />
+            </div>
+          </>
+        )}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1 opacity-0 pointer-events-none">Clear</label>
           <button
@@ -653,7 +676,7 @@ const ReportingDashboard: React.FC = () => {
               setSelectedRooms([]);
               setSelectedStatus("all");
               setSelectedShift("all");
-              setSelectedIncharge("all");
+              if (!isSNI) setSelectedIncharge("all");
               setSelectedResponseTime("all");
             }}
             className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
@@ -975,6 +998,8 @@ const ReportingDashboard: React.FC = () => {
                     { key: "previousRemarkText", label: "Previous Remark" },
                     { key: "updatedRemarkText", label: "Updated Remark" },
                     { key: "callEventStationName", label: "Ward" },
+                    { key: "escalationReason", label: "Escalation Reason" },
+                    { key: "escalationInCharge", label: "Escalation In‑Charge" },
                     { key: "updatedAt", label: "Date & Time" },
                   ].map((col) => (
                     <th
@@ -1009,6 +1034,12 @@ const ReportingDashboard: React.FC = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {(log.callEvent as any)?.station?.name || "N/A"}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {log.escalationReason}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {log.escalationInCharge}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {formatDateTime(log.updatedAt)}

@@ -63,7 +63,6 @@ const CallsFrequencyDashboard: React.FC = () => {
     responseTimeFilter: "all",
   });
 
-  const currentShift = getCurrentShift();
   const isShiftIncharge = user?.role === "SNI";
   const isHeadNurse = user?.role === "HN";
   const isHouseOfNursing = user?.role === "HON";
@@ -264,64 +263,54 @@ const CallsFrequencyDashboard: React.FC = () => {
       {/* Summary Cards */}
       {data && (
         <div
-          className={`grid grid-cols-4 gap-6 ${isShiftIncharge ? "md:grid-cols-1" : "md:grid-cols-4"
-            }`}
+          className="grid grid-cols-4 gap-6"
         >
-          {/* Show only current shift card for SNI, all cards for HON/ADMIN */}
-          {!isShiftIncharge && (
-            <div className="bg-white rounded-lg shadow p-6">
-              <div className="flex items-center justify-between mb-2">
-                <Bell className="w-8 h-8 text-blue-500" />
-              </div>
-              <p className="text-sm text-gray-600">Total Calls</p>
-              <p className="text-3xl font-bold text-blue-600 mt-2">
-                {shiftTotals.total}
-              </p>
-              <p className="text-xs text-gray-500 mt-1">All shifts combined</p>
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex items-center justify-between mb-2">
+              <Bell className="w-8 h-8 text-blue-500" />
             </div>
-          )}
-          {(!isShiftIncharge || currentShift === "MORNING") && (
-            <div className="bg-white rounded-lg shadow p-6">
-              <div className="flex items-center justify-between mb-2">
-                <TrendingUp className="w-8 h-8 text-green-500" />
-              </div>
-              <p className="text-sm text-gray-600">Morning Shift</p>
-              <p className="text-3xl font-bold text-green-600 mt-2">
-                {shiftTotals.morning}
-              </p>
-              <p className="text-xs text-gray-500 mt-1">
-                {getShiftTimingDisplay("MORNING")}
-              </p>
+            <p className="text-sm text-gray-600">Total Calls</p>
+            <p className="text-3xl font-bold text-blue-600 mt-2">
+              {shiftTotals.total}
+            </p>
+            <p className="text-xs text-gray-500 mt-1">All shifts combined</p>
+          </div>
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex items-center justify-between mb-2">
+              <TrendingUp className="w-8 h-8 text-green-500" />
             </div>
-          )}
-          {(!isShiftIncharge || currentShift === "EVENING") && (
-            <div className="bg-white rounded-lg shadow p-6">
-              <div className="flex items-center justify-between mb-2">
-                <TrendingUp className="w-8 h-8 text-orange-500" />
-              </div>
-              <p className="text-sm text-gray-600">Evening Shift</p>
-              <p className="text-3xl font-bold text-orange-600 mt-2">
-                {shiftTotals.evening}
-              </p>
-              <p className="text-xs text-gray-500 mt-1">
-                {getShiftTimingDisplay("EVENING")}
-              </p>
+            <p className="text-sm text-gray-600">Morning Shift</p>
+            <p className="text-3xl font-bold text-green-600 mt-2">
+              {shiftTotals.morning}
+            </p>
+            <p className="text-xs text-gray-500 mt-1">
+              {getShiftTimingDisplay("MORNING")}
+            </p>
+          </div>
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex items-center justify-between mb-2">
+              <TrendingUp className="w-8 h-8 text-orange-500" />
             </div>
-          )}
-          {(!isShiftIncharge || currentShift === "NIGHT") && (
-            <div className="bg-white rounded-lg shadow p-6">
-              <div className="flex items-center justify-between mb-2">
-                <TrendingUp className="w-8 h-8 text-purple-500" />
-              </div>
-              <p className="text-sm text-gray-600">Night Shift</p>
-              <p className="text-3xl font-bold text-purple-600 mt-2">
-                {shiftTotals.night}
-              </p>
-              <p className="text-xs text-gray-500 mt-1">
-                {getShiftTimingDisplay("NIGHT")}
-              </p>
+            <p className="text-sm text-gray-600">Evening Shift</p>
+            <p className="text-3xl font-bold text-orange-600 mt-2">
+              {shiftTotals.evening}
+            </p>
+            <p className="text-xs text-gray-500 mt-1">
+              {getShiftTimingDisplay("EVENING")}
+            </p>
+          </div>
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex items-center justify-between mb-2">
+              <TrendingUp className="w-8 h-8 text-purple-500" />
             </div>
-          )}
+            <p className="text-sm text-gray-600">Night Shift</p>
+            <p className="text-3xl font-bold text-purple-600 mt-2">
+              {shiftTotals.night}
+            </p>
+            <p className="text-xs text-gray-500 mt-1">
+              {getShiftTimingDisplay("NIGHT")}
+            </p>
+          </div>
         </div>
       )}
 
@@ -515,79 +504,62 @@ const CallsFrequencyDashboard: React.FC = () => {
 
             {/* Shift Selection Buttons */}
             <div className="flex gap-2 mb-6">
-              {isShiftIncharge ? (
-                /* SNI: Show only their current shift button (non-clickable) */
-                <div
-                  style={{ backgroundColor: "#4F90C0" }}
-                  className="px-4 py-2 rounded-lg font-medium text-white"
-                >
-                  {currentShift === "MORNING"
-                    ? "Morning Shift"
-                    : currentShift === "EVENING"
-                      ? "Evening Shift"
-                      : "Night Shift"}
-                </div>
-              ) : (
-                /* ADMIN, HON, HN: Show all shift toggle buttons */
-                <>
-                  <button
-                    onClick={() => setSelectedShift("total")}
-                    style={
-                      selectedShift === "total"
-                        ? { backgroundColor: "#4F90C0" }
-                        : {}
-                    }
-                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "total"
-                      ? "text-white"
-                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                      }`}
-                  >
-                    All Shifts
-                  </button>
-                  <button
-                    onClick={() => setSelectedShift("morning")}
-                    style={
-                      selectedShift === "morning"
-                        ? { backgroundColor: "#4F90C0" }
-                        : {}
-                    }
-                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "morning"
-                      ? "text-white"
-                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                      }`}
-                  >
-                    Morning
-                  </button>
-                  <button
-                    onClick={() => setSelectedShift("evening")}
-                    style={
-                      selectedShift === "evening"
-                        ? { backgroundColor: "#4F90C0" }
-                        : {}
-                    }
-                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "evening"
-                      ? "text-white"
-                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                      }`}
-                  >
-                    Evening
-                  </button>
-                  <button
-                    onClick={() => setSelectedShift("night")}
-                    style={
-                      selectedShift === "night"
-                        ? { backgroundColor: "#4F90C0" }
-                        : {}
-                    }
-                    className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "night"
-                      ? "text-white"
-                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                      }`}
-                  >
-                    Night
-                  </button>
-                </>
-              )}
+              <button
+                onClick={() => setSelectedShift("total")}
+                style={
+                  selectedShift === "total"
+                    ? { backgroundColor: "#4F90C0" }
+                    : {}
+                }
+                className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "total"
+                  ? "text-white"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  }`}
+              >
+                All Shifts
+              </button>
+              <button
+                onClick={() => setSelectedShift("morning")}
+                style={
+                  selectedShift === "morning"
+                    ? { backgroundColor: "#4F90C0" }
+                    : {}
+                }
+                className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "morning"
+                  ? "text-white"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  }`}
+              >
+                Morning
+              </button>
+              <button
+                onClick={() => setSelectedShift("evening")}
+                style={
+                  selectedShift === "evening"
+                    ? { backgroundColor: "#4F90C0" }
+                    : {}
+                }
+                className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "evening"
+                  ? "text-white"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  }`}
+              >
+                Evening
+              </button>
+              <button
+                onClick={() => setSelectedShift("night")}
+                style={
+                  selectedShift === "night"
+                    ? { backgroundColor: "#4F90C0" }
+                    : {}
+                }
+                className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "night"
+                  ? "text-white"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  }`}
+              >
+                Night
+              </button>
             </div>
 
             {/* Bar Chart */}
@@ -596,8 +568,6 @@ const CallsFrequencyDashboard: React.FC = () => {
                 data={data.trends}
                 selectedShift={selectedShift}
                 chartType={chartType}
-                isShiftIncharge={isShiftIncharge}
-                currentShift={currentShift}
               />
             </div>
 

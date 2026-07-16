@@ -1,7 +1,6 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import { prisma } from "../server";
 import { getUserAccessibleStations } from "../utils/rbac";
-import { getApplicableShiftsForUser } from "../utils/shift";
 
 export class CallsFrequencyController {
   /**
@@ -22,11 +21,8 @@ export class CallsFrequencyController {
       stationId: stationIds.length > 0 ? { in: stationIds } : undefined,
     };
 
-    // For SNI, filter by all applicable shifts (handles cross-shift users)
-    if (isShiftIncharge) {
-      const applicableShifts = await getApplicableShiftsForUser(user.id);
-      historicalWhere.shift = { in: applicableShifts };
-    }
+    // SNI: station filter from getUserAccessibleStations already restricts to their ward
+    // Don't force loggedByUserId — ingestion script creates calls with loggedByUserId=NULL
 
     if (startDate) {
       const start = new Date(startDate);
@@ -55,13 +51,9 @@ export class CallsFrequencyController {
         historicalWhere.stationId = { in: allowedStations };
       }
     }
-    if (loggedByUserId) {
+    // Admin/HN dropdown filter — SNI already restricted by station filter above
+    if (loggedByUserId && user.role !== "SNI") {
       historicalWhere.loggedByUserId = loggedByUserId;
-    }
-
-    // SNI: only see their own logged calls
-    if (isShiftIncharge) {
-      historicalWhere.loggedByUserId = user.id;
     }
 
     // Filter by response time range
@@ -112,10 +104,8 @@ export class CallsFrequencyController {
       },
     };
 
-    // SNI: KPI cards also show only their own data
-    if (isShiftIncharge) {
-      currentStatsWhere.loggedByUserId = user.id;
-    }
+    // SNI: station filter from getUserAccessibleStations already restricts to their ward
+    // Don't force loggedByUserId — ingestion script creates calls with loggedByUserId=NULL
 
     if (roomId) {
       const roomIds = Array.isArray(roomId)

@@ -361,20 +361,27 @@ class HTTPFallbackService {
         }
       } else {
         // Handle RESET events (status = 0)
-        // Find pending call to resolve
+        // Find pending call to resolve with timestamp check
         const pendingCall = await prisma.callEvent.findFirst({
           where: {
             portId: port.id,
             eventType: "CALL",
             status: { in: ["PENDING", "IN_PROGRESS"] },
+            timestamp: { lte: eventTimestamp }, // ensure call before reset
           },
           orderBy: { timestamp: "desc" },
         });
 
         if (pendingCall) {
+          const timeDiff = Math.abs(eventTimestamp.getTime() - pendingCall.timestamp.getTime());
+          const SAFE_WINDOW_MS = 4 * 60 * 60 * 1000; // 4 hours
+          if (timeDiff > SAFE_WINDOW_MS) {
+            console.warn(`[HTTP_SYNC] Stale reset ignored – mismatch exceeds safe window (${SAFE_WINDOW_MS / 3600000}h)`);
+            return;
+          }
           // Calculate response time from call timestamp to reset timestamp
           const responseTimeSeconds = Math.floor(
-            (eventTimestamp.getTime() - pendingCall.timestamp.getTime()) / 1000
+            (eventTimestamp.getTime() - pendingCall.timestamp.getTime()) / 1000,
           );
 
           await prisma.callEvent.update({
@@ -387,9 +394,7 @@ class HTTPFallbackService {
             },
           });
           console.log(
-            `✅ [HTTP_SYNC] Resolved CALL event ${
-              pendingCall.id
-            } at ${eventTimestamp.toISOString()} (response time: ${responseTimeSeconds}s)`
+            `✅ [HTTP_SYNC] Resolved CALL event ${pendingCall.id} at ${eventTimestamp.toISOString()} (response time: ${responseTimeSeconds}s)`,
           );
         }
       }
