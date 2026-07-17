@@ -4,7 +4,7 @@ import { mqttTopicMapping } from "../config/mqtt.mapping";
 import { websocketService } from "./websocket.service";
 import { heartbeatMonitorService } from "./heartbeat-monitor.service";
 import { prisma } from "../server";
-// Dedup handled by DB unique constraint on (portId, eventType, timestamp)
+
 
 type BrokerType = "local" | "cloud";
 
@@ -309,16 +309,8 @@ class MQTTService extends EventEmitter {
         console.log(`[MQTT] Updated heartbeat for device: ${topicInfo.deviceId} IP: ${data.ip || 'unknown'}`);
       }
 
-      // Save CALL/RESET events to database directly
-      if (topicInfo.type === "event" && topicInfo.deviceId && topicInfo.unitNum !== undefined) {
-        try {
-          await this.saveCallEvent(topicInfo.deviceId, topicInfo.unitNum, data, topic);
-        } catch (error) {
-          console.error(`[MQTT] Error saving event for device ${topicInfo.deviceId}:`, error);
-        }
-      }
-
-      // Broadcast via WebSocket
+      // Broadcast via WebSocket for instant UI refresh
+      // (DB writes are handled exclusively by ingestion.py)
       websocketService.broadcast({
         type: "MQTT_MESSAGE",
         topic,
@@ -329,176 +321,6 @@ class MQTTService extends EventEmitter {
       });
     } catch (error) {
       console.error("❌ [MQTT] Error parsing MQTT message:", error);
-    }
-  }
-
-  private async saveCallEvent(deviceIdStr: string, unitNum: number, data: any, topic: string) {
-    let device = await prisma.device.findFirst({
-      where: { deviceId: deviceIdStr },
-      include: {
-        room: true,
-        ports: {
-          where: { portNumber: unitNum },
-        },
-      },
-    });
-
-    if (!device) {
-      // Auto-create device + ports if not found
-      const newDevice = await prisma.device.create({
-        data: {
-          deviceId: deviceIdStr,
-          ipAddress: data.ip || "0.0.0.0",
-          connectionStatus: "ONLINE",
-          lastSeenAt: new Date(),
-          lastConnectedAt: new Date(),
-          status: "ACTIVE",
-          totalPorts: 6,
-          testMode: data.m === 0,
-        },
-      });
-      const portData = Array.from({ length: 6 }, (_, i) => ({
-        deviceId: newDevice.id,
-        portNumber: i + 1,
-        portId: `${deviceIdStr}-P${i + 1}`,
-        portType: "BED" as const,
-        isActive: true,
-      }));
-      await prisma.devicePort.createMany({ data: portData });
-      console.log(`[MQTT] Auto-created device ${deviceIdStr} with 6 ports for event`);
-
-      // Re-fetch with ports
-      device = await prisma.device.findFirst({
-        where: { deviceId: deviceIdStr },
-        include: {
-          room: true,
-          ports: { where: { portNumber: unitNum } },
-        },
-      });
-    }
-
-    if (!device) return;
-
-    if (!device.room) {
-      console.warn(`[MQTT] Device ${deviceIdStr} has no room assigned - cannot save event (assign room via admin panel)`);
-      return;
-    }
-
-    const port = device.ports[0];
-    if (!port) {
-      console.warn(`[MQTT] Port ${unitNum} not found for device ${deviceIdStr}`);
-      return;
-    }
-
-    const locationType: string = data.lt || 'b';
-    const status: number = data.s ?? 0;
-    const unixTimestamp: number = data.t || Math.floor(Date.now() / 1000);
-    const eventTimestamp = new Date(unixTimestamp * 1000);
-    const isActive = status === 1;
-    const portType = locationType === 't' ? 'TOILET' : 'BED';
-    const priority = portType === 'TOILET' ? 'HIGH' : 'NORMAL';
-
-    // Load shift timings from DB
-    const shiftConfigs = await prisma.systemConfig.findMany({
-      where: { category: 'SHIFT' },
-    });
-    const timings: Record<string, string> = {};
-    shiftConfigs.forEach((c) => { timings[c.key] = c.value; });
-    const morningStart = timings['SHIFT_MORNING_START'] || '08:30';
-    const morningEnd = timings['SHIFT_MORNING_END'] || '14:30';
-    const eveningStart = timings['SHIFT_EVENING_START'] || '14:30';
-    const eveningEnd = timings['SHIFT_EVENING_END'] || '20:30';
-
-    const now = new Date();
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    let shift: string;
-    if (timeStr >= morningStart && timeStr < morningEnd) {
-      shift = 'MORNING';
-    } else if (timeStr >= eveningStart && timeStr < eveningEnd) {
-      shift = 'EVENING';
-    } else {
-      shift = 'NIGHT';
-    }
-
-    if (isActive) {
-      // Check for active call already in progress (business logic guard)
-      const existing = await prisma.callEvent.findFirst({
-        where: {
-          portId: port.id,
-          eventType: 'CALL',
-          status: { in: ['PENDING', 'IN_PROGRESS'] },
-        },
-        orderBy: { timestamp: 'desc' },
-      });
-
-      if (existing) {
-        return;
-      }
-
-      // Guard: only persist events that came from a real MQTT publish.
-      // A missing/empty topic means this call didn't genuinely arrive via
-      // MQTT (e.g. malformed message, or a code path that isn't the live
-      // broker), so don't create a CallEvent for it.
-      if (!topic || topic.trim() === '') {
-        console.warn(
-          `[MQTT] Skipping CALL creation for device ${deviceIdStr} port ${unitNum} - missing/empty mqttTopic`
-        );
-        return;
-      }
-
-      // DB unique constraint on (portId, eventType, timestamp) acts as atomic dedup against HTTP-sync race
-      try {
-        await prisma.callEvent.create({
-          data: {
-            eventType: 'CALL',
-            portId: port.id,
-            deviceId: device.id,
-            roomId: device.room.id,
-            stationId: device.room.stationId,
-            shift: shift as any,
-            priority: priority as any,
-            status: 'PENDING',
-            timestamp: eventTimestamp,
-            mqttTopic: topic,
-            mqttReceivedAt: new Date(),
-            mqttPublishedAt: eventTimestamp,
-            syncStatus: 'SYNCED',
-            wasOffline: false,
-            syncedAt: new Date(),
-          },
-        });
-        console.log(`[MQTT] Created CALL event for device ${deviceIdStr} port ${unitNum}`);
-      } catch (err: any) {
-        if (err.code === 'P2002') {
-          console.log(`[MQTT] Skipped duplicate CALL for device ${deviceIdStr} port ${unitNum} (unique constraint collision)`);
-        } else {
-          throw err;
-        }
-      }
-    } else {
-      const activeCall = await prisma.callEvent.findFirst({
-        where: {
-          portId: port.id,
-          eventType: 'CALL',
-          status: { in: ['PENDING', 'IN_PROGRESS'] },
-        },
-        orderBy: { timestamp: 'desc' },
-      });
-
-      if (activeCall) {
-        const responseTimeSeconds = Math.round(
-          (eventTimestamp.getTime() - activeCall.timestamp.getTime()) / 1000,
-        );
-        await prisma.callEvent.update({
-          where: { id: activeCall.id },
-          data: {
-            status: 'RESOLVED',
-            responseTimeSeconds: Math.max(0, responseTimeSeconds),
-            resetAt: eventTimestamp,
-          },
-        });
-        console.log(`[MQTT] Resolved CALL ${activeCall.id} for device ${deviceIdStr} port ${unitNum}`);
-      }
     }
   }
 

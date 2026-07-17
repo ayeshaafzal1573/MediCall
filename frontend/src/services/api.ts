@@ -355,6 +355,18 @@ class ApiService {
     );
   }
 
+  async bulkUpdateRemarks(
+    items: Array<{ eventId: string; remark: string }>,
+  ): Promise<{ updated: number; events: CallEvent[] }> {
+    return this.request<{ updated: number; events: CallEvent[] }>(
+      "/api/events/remarks/bulk",
+      {
+        method: "POST",
+        body: JSON.stringify({ items }),
+      },
+    );
+  }
+
   async checkPendingRemarks(): Promise<{
     pendingCount: number;
     pendingCalls: Array<{

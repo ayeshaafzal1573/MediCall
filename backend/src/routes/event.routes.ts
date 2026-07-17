@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { validate } from '../middleware/validation.middleware';
 import { requireRole } from '../middleware/rbac.middleware';
-import { eventListSchema, eventAssignSchema, eventResetSchema, eventLogSchema, eventUpdateRemarksSchema } from '../validations/event.validation';
+import { eventListSchema, eventAssignSchema, eventResetSchema, eventLogSchema, eventUpdateRemarksSchema, eventBulkUpdateRemarksSchema } from '../validations/event.validation';
 import { EventController } from '../controllers/event.controller';
 
 export default async function eventRoutes(fastify: FastifyInstance) {
@@ -76,6 +76,25 @@ export default async function eventRoutes(fastify: FastifyInstance) {
       ],
     },
     EventController.log
+  );
+
+  // Bulk update remarks (for SNI, ADMIN, HON, HN)
+  fastify.post(
+    '/remarks/bulk',
+    {
+      preHandler: [
+        async (request, reply) => {
+          try {
+            await request.jwtVerify();
+          } catch (err) {
+            reply.code(401).send({ error: 'Unauthorized' });
+          }
+        },
+        requireRole('SNI', 'ADMIN', 'HON', 'HN'),
+        validate(eventBulkUpdateRemarksSchema),
+      ],
+    },
+    EventController.bulkUpdateRemarks
   );
 
   // Update remarks (for SNI, ADMIN, HON, HN)

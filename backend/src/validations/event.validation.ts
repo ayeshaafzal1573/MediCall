@@ -51,3 +51,17 @@ export const eventUpdateRemarksSchema = z.object({
     remarks: z.string().min(1, 'Remarks cannot be empty'),
   }),
 });
+
+export const eventBulkUpdateRemarksSchema = z.object({
+  body: z.object({
+    items: z
+      .array(
+        z.object({
+          eventId: z.string().uuid('Invalid event ID'),
+          remark: z.string().min(1, 'Remark cannot be empty'),
+        }),
+      )
+      .min(1, 'At least one item is required')
+      .max(100, 'Cannot update more than 100 events at once'),
+  }),
+});

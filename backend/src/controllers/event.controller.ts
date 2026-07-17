@@ -375,6 +375,54 @@ export class EventController {
   }
 
   /**
+   * Bulk update remarks for multiple call events in a single transaction
+   */
+  static async bulkUpdateRemarks(request: FastifyRequest, reply: FastifyReply) {
+    const { items } = (request.body as any);
+    const user = (request as any).user;
+
+    const eventIds = items.map((i: any) => i.eventId);
+    const events = await prisma.callEvent.findMany({
+      where: { id: { in: eventIds } },
+    });
+
+    if (events.length === 0) {
+      return reply.code(404).send({ error: 'No events found' });
+    }
+
+    const eventMap = new Map(events.map((e) => [e.id, e]));
+    const auditEntries: any[] = [];
+    const updateCalls: { where: { id: string }; data: { remarks: string } }[] = [];
+
+    for (const item of items) {
+      const event = eventMap.get(item.eventId);
+      if (!event) continue;
+
+      auditEntries.push({
+        callEventId: item.eventId,
+        previousRemark: event.remarks || null,
+        updatedRemark: item.remark,
+        updatedByUserId: user.id,
+      });
+
+      updateCalls.push({
+        where: { id: item.eventId },
+        data: { remarks: item.remark },
+      });
+    }
+
+    const updatedEvents = await prisma.$transaction(async (tx) => {
+      const results = await Promise.all(
+        updateCalls.map((c) => tx.callEvent.update(c)),
+      );
+      await (tx as any).remarksAuditLog.createMany({ data: auditEntries });
+      return results;
+    });
+
+    return { updated: updatedEvents.length, events: updatedEvents };
+  }
+
+  /**
    * Get audit logs for a specific call event
    */
   static async getAuditLogs(request: FastifyRequest, reply: FastifyReply) {

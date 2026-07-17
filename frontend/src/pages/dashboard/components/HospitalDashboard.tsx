@@ -257,13 +257,16 @@ const HospitalDashboard: React.FC = () => {
     );
     if (entries.length === 0) return;
     setSavingAll(true);
-    for (const [callId, remark] of entries) {
-      try {
-        await apiService.updateRemarks(callId, remark.trim());
-        setPendingRemarksCalls((prev) => prev.filter((c) => c.id !== callId));
-      } catch (err) {
-        console.error("Failed to save remark for", callId, err);
-      }
+    try {
+      const items = entries.map(([callId, remark]) => ({
+        eventId: callId,
+        remark: remark.trim(),
+      }));
+      await apiService.bulkUpdateRemarks(items);
+      const savedIds = new Set(entries.map(([id]) => id));
+      setPendingRemarksCalls((prev) => prev.filter((c) => !savedIds.has(c.id)));
+    } catch (err) {
+      console.error("Failed to bulk save remarks:", err);
     }
     setRemarkInputs({});
     setSavingAll(false);
@@ -614,17 +617,19 @@ const HospitalDashboard: React.FC = () => {
                       const text = bulkRemark.trim();
                       if (!text || selectedCallIds.size === 0) return;
                       setSavingBulk(true);
-                      const selected = pendingRemarksCalls.filter((c) => selectedCallIds.has(c.id));
-                      for (const call of selected) {
-                        try {
-                          await apiService.updateRemarks(call.id, text);
-                        } catch (err) {
-                          console.error("Failed to save remark for", call.id, err);
-                        }
+                      try {
+                        const selected = pendingRemarksCalls.filter((c) => selectedCallIds.has(c.id));
+                        const items = selected.map((call) => ({
+                          eventId: call.id,
+                          remark: text,
+                        }));
+                        await apiService.bulkUpdateRemarks(items);
+                        setPendingRemarksCalls((prev) => prev.filter((c) => !selectedCallIds.has(c.id)));
+                        setSelectedCallIds(new Set());
+                        setBulkRemark("");
+                      } catch (err) {
+                        console.error("Failed to bulk save remarks:", err);
                       }
-                      setPendingRemarksCalls((prev) => prev.filter((c) => !selectedCallIds.has(c.id)));
-                      setSelectedCallIds(new Set());
-                      setBulkRemark("");
                       setSavingBulk(false);
                     }}
                     disabled={!bulkRemark.trim() || savingBulk || selectedCallIds.size === 0}
