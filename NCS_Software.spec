@@ -65,6 +65,15 @@ try:
     if not (frontend_dir / 'node_modules').exists():
         subprocess.run(['npm', 'install'], cwd=str(frontend_dir), shell=True, check=True)
     subprocess.run(['npm', 'run', 'build'], cwd=str(frontend_dir), shell=True, check=True)
+    # SPA fallback fix - this build step regenerates dist from scratch, which
+    # wipes out any 404.html created earlier by build_production.bat. Recreate
+    # it here so http-server can serve it on unmatched client-side routes.
+    if frontend_dist.exists():
+        import shutil as _shutil
+        index_html = frontend_dist / 'index.html'
+        if index_html.exists():
+            _shutil.copy2(str(index_html), str(frontend_dist / '404.html'))
+            print("OK Added: frontend/dist/404.html (SPA fallback)")
 except Exception as e:
     print(f"WARN  Frontend build failed: {e}")
 

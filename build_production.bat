@@ -118,6 +118,11 @@ if "%FRONTEND_ONLY%"=="1" (
         exit /b 1
     )
 
+    REM SPA fallback fix - duplicate index.html as 404.html so http-server
+    REM serves it on unmatched routes, letting React Router take over
+    echo   Adding SPA fallback for client-side routing...
+    copy /Y "dist\index.html" "dist\404.html" >nul
+
     cd ..
     echo.
     echo ========================================
@@ -264,6 +269,11 @@ if not exist "dist" (
     pause
     exit /b 1
 )
+
+REM SPA fallback fix - duplicate index.html as 404.html so http-server
+REM serves it on unmatched routes, letting React Router take over
+echo   Adding SPA fallback for client-side routing...
+copy /Y "dist\index.html" "dist\404.html" >nul
 
 echo   [✓] Frontend built successfully
 cd ..
