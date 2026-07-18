@@ -779,7 +779,7 @@ const LEDDashboard: React.FC = () => {
               {completionRate.toFixed(0)}%
             </div>
             <div className="text-xs text-blue-700 font-medium text-center">
-              This shift
+              Today
             </div>
           </div>
 

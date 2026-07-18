@@ -662,9 +662,9 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
             <div className="p-3 text-blue-500"><Activity className="w-6 h-6" /></div>
           </div>
           <div className="mt-4 pt-2 border-t border-slate-100 flex items-center gap-3">
-            <span className="text-xs text-gray-600">{currentShift} Shift</span>
+            <span className="text-xs text-gray-600">Today</span>
             <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-1 py-1 rounded-full text-center">
-              {getShiftTiming(currentShift)}
+              {currentDate}
             </span>
           </div>
         </div>

@@ -128,13 +128,21 @@ export class OverviewController {
       ? {}
       : { timestamp: { gte: timeWindowStart, lt: timeWindowEnd } };
 
-    // On-time calls count: resolved calls with responseTimeSeconds <= threshold (on time = did not exceed)
+    // Today's date range (00:00:00 to 23:59:59) for scoping active calls and today's stats
+    const nowForToday = new Date();
+    const todayStart = new Date(nowForToday.getFullYear(), nowForToday.getMonth(), nowForToday.getDate(), 0, 0, 0);
+    const todayEnd = new Date(nowForToday.getFullYear(), nowForToday.getMonth(), nowForToday.getDate(), 23, 59, 59, 999);
+    const todayTimestampFilter = skipTimeWindowFilter
+      ? {}
+      : { timestamp: { gte: todayStart, lt: todayEnd } };
+
+    // On-time calls count: resolved calls today with responseTimeSeconds <= threshold
     const onTimeCallsCount = await prisma.callEvent.count({
       where: {
         ...where,
         status: "RESOLVED",
         responseTimeSeconds: { gte: 0, lte: responseTimeThreshold },
-        ...timestampFilter,
+        ...todayTimestampFilter,
       },
     });
 
@@ -231,12 +239,12 @@ export class OverviewController {
           orderBy: [{ status: "asc" }, { timestamp: "desc" }],
         };
       } else {
-        // ADMIN/HON/HN: active calls always visible, resolved within window
+        // ADMIN/HON/HN: active calls within today, resolved within shift window
         callsQuery = {
           where: {
             ...where,
             OR: [
-              { status: { in: ["PENDING", "IN_PROGRESS"] } },
+              { status: { in: ["PENDING", "IN_PROGRESS"] }, ...todayTimestampFilter },
               timestampFilter,
             ],
           },
@@ -260,43 +268,44 @@ export class OverviewController {
       };
     });
 
-    // Active calls count for stats: always without time window (they are ongoing)
+    // Active calls count for stats: scoped to today (not all-time) to avoid inflated counts
     const activeCallsStatsWhere = {
       ...where,
       status: { in: ["PENDING", "IN_PROGRESS"] },
+      ...todayTimestampFilter,
     };
 
     const activeCallsCountForStats = await prisma.callEvent.count({
       where: activeCallsStatsWhere,
     });
 
-    // Get total stats for the current shift window only
-    const shiftWhere = {
+    // Get total stats for today (not just current shift)
+    const todayWhere = {
       ...where,
       eventType: "CALL",
-      ...timestampFilter,
+      ...todayTimestampFilter,
     };
 
     const totalCalls = await prisma.callEvent.count({
-      where: shiftWhere,
+      where: todayWhere,
     });
 
-    // Resolved calls = CALL events that have been resolved
+    // Resolved calls = CALL events that have been resolved today
     const resolvedCalls = await prisma.callEvent.count({
       where: {
-        ...shiftWhere,
+        ...todayWhere,
         status: "RESOLVED",
       },
     });
 
-    // Avg Response Time = Average of responseTimeSeconds from ALL RESOLVED calls
+    // Avg Response Time = Average of responseTimeSeconds from TODAY's RESOLVED calls
     const avgResponseTimeResult = await prisma.callEvent.aggregate({
       where: {
         ...where,
         eventType: "CALL",
         status: "RESOLVED",
         responseTimeSeconds: { not: null, gte: 0 },
-        ...timestampFilter,
+        ...todayTimestampFilter,
       },
       _avg: {
         responseTimeSeconds: true,
@@ -306,7 +315,7 @@ export class OverviewController {
     const avgResponseTimeSeconds =
       avgResponseTimeResult._avg.responseTimeSeconds || 0;
 
-    // Per-user metrics: avg response time per user (ALL resolved calls)
+    // Per-user metrics: avg response time per user (TODAY's resolved calls)
     const perUserAvgResponse = await prisma.callEvent.groupBy({
       by: ["loggedByUserId"],
       where: {
@@ -315,7 +324,7 @@ export class OverviewController {
         status: "RESOLVED",
         responseTimeSeconds: { not: null, gte: 0 },
         loggedByUserId: { not: null },
-        ...timestampFilter,
+        ...todayTimestampFilter,
       },
       _avg: { responseTimeSeconds: true },
       _count: { responseTimeSeconds: true },
