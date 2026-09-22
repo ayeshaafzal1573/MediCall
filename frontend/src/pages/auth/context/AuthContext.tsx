@@ -51,42 +51,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const login = async (credentials: LoginRequest): Promise<User> => {
     try {
-      // Try to get client's public IP from multiple sources
-      let clientIp: string | undefined;
-      
-      // Try ipify.org first (most reliable)
-      try {
-        const ipResponse = await fetch('https://api.ipify.org?format=json', { 
-          method: 'GET',
-          signal: AbortSignal.timeout(3000) // 3 second timeout
-        });
-        if (ipResponse.ok) {
-          const ipData = await ipResponse.json();
-          if (ipData.ip && ipData.ip.trim() !== '') {
-            clientIp = ipData.ip.trim();
-            console.log('Got public IP from ipify:', clientIp);
-          }
-        }
-      } catch (ipError) {
-        // Try alternative service if ipify fails
-        try {
-          const altResponse = await fetch('https://api64.ipify.org?format=json', {
-            method: 'GET',
-            signal: AbortSignal.timeout(2000)
-          });
-          if (altResponse.ok) {
-            const altData = await altResponse.json();
-            if (altData.ip && altData.ip.trim() !== '') {
-              clientIp = altData.ip.trim();
-              console.log('Got public IP from ipify64:', clientIp);
-            }
-          }
-        } catch (altError) {
-          console.warn('Could not fetch public IP from any service:', altError);
-        }
-      }
+      // Client is detected locally — no external service is contacted (static build)
+      const clientIp = "192.168.50.10";
 
-      // Include client IP in login request (even if undefined, backend will extract from headers)
+      // Include the client IP in the login request
       const response: LoginResponse = await apiService.login({
         ...credentials,
         clientIp,

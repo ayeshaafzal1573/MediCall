@@ -37,7 +37,7 @@ select:hover {
 }
 
 select:focus {
-  border-color: #4f90c0 !important;
+  border-color: #0F766E !important;
   box-shadow: 0 0 0 2px rgb(79 144 192 / 0.3) !important;
   outline: none !important;
 }
@@ -97,8 +97,8 @@ select:disabled {
 }
 
 .ncs-btn-primary {
-  border: 1px solid #4f90c0;
-  background: #4f90c0;
+  border: 1px solid #0F766E;
+  background: #0F766E;
   color: #fff;
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
 }
@@ -136,7 +136,7 @@ select:disabled {
 }
 
 .ncs-input:focus {
-  border-color: #4f90c0;
+  border-color: #0F766E;
   box-shadow: 0 0 0 2px rgb(79 144 192 / 0.25);
   outline: none;
 }

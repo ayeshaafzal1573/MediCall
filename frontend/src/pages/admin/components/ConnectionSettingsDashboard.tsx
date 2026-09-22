@@ -89,7 +89,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="w-12 h-12 border-4 border-[#0D5A96] border-t-transparent rounded-full animate-spin"></div>
+        <div className="w-12 h-12 border-4 border-[#0D9488] border-t-transparent rounded-full animate-spin"></div>
       </div>
     );
   }
@@ -115,7 +115,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
       <div className="p-6 bg-white shadow rounded-lg border border-gray-100 flex justify-between items-center">
         <div>
           <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <Server className="w-6 h-6 text-[#0D5A96]" />
+            <Server className="w-6 h-6 text-[#0D9488]" />
             Connection Settings
           </h2>
           <p className="text-sm text-gray-600 mt-1">
@@ -125,7 +125,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="flex items-center gap-2 px-5 py-2.5 bg-[#0D5A96] text-white rounded-lg hover:bg-opacity-90 transition-opacity font-medium disabled:opacity-50"
+          className="flex items-center gap-2 px-5 py-2.5 bg-[#0D9488] text-white rounded-lg hover:bg-opacity-90 transition-opacity font-medium disabled:opacity-50"
         >
           {saving ? <Loader className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           {saving ? "Saving..." : "Save Config"}
@@ -141,7 +141,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
             <select
               value={config.nodeEnv}
               onChange={(e) => setConfig({ ...config, nodeEnv: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] outline-none transition"
             >
               <option value="development">Development</option>
               <option value="production">Production</option>
@@ -153,7 +153,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
             <select
               value={config.logLevel}
               onChange={(e) => setConfig({ ...config, logLevel: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] outline-none transition"
             >
               <option value="info">Info</option>
               <option value="debug">Debug</option>
@@ -167,7 +167,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
               type="text"
               value={config.host}
               onChange={(e) => setConfig({ ...config, host: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] outline-none transition"
               placeholder="0.0.0.0"
             />
           </div>
@@ -177,7 +177,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
               type="number"
               value={config.port}
               onChange={(e) => setConfig({ ...config, port: parseInt(e.target.value) || 3000 })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] outline-none transition"
               placeholder="3000"
             />
           </div>
@@ -187,7 +187,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
               type="password"
               value={config.jwtSecret}
               onChange={(e) => setConfig({ ...config, jwtSecret: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] outline-none transition"
               placeholder="A strong, completely randomized 32-character phrase."
             />
           </div>
@@ -197,7 +197,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
               type="text"
               value={config.frontendApiUrl}
               onChange={(e) => setConfig({ ...config, frontendApiUrl: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] outline-none transition"
               placeholder="http://localhost:3000"
             />
           </div>
@@ -207,7 +207,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
               type="text"
               value={config.frontendWsUrl}
               onChange={(e) => setConfig({ ...config, frontendWsUrl: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] outline-none transition"
               placeholder="ws://localhost:3000"
             />
           </div>
@@ -225,7 +225,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
                 type="text"
                 value={config.localBrokerUrl}
                 onChange={(e) => setConfig({ ...config, localBrokerUrl: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] outline-none transition"
                 placeholder="e.g., 192.168.1.100 or localhost"
               />
             </div>
@@ -235,7 +235,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
                 type="number"
                 value={config.localBrokerPort}
                 onChange={(e) => setConfig({ ...config, localBrokerPort: parseInt(e.target.value) || 1883 })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] outline-none transition"
                 placeholder="1883"
               />
             </div>
@@ -252,7 +252,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
                 type="text"
                 value={config.cloudBrokerUrl}
                 onChange={(e) => setConfig({ ...config, cloudBrokerUrl: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] outline-none transition"
                 placeholder="e.g., m12.cloudmqtt.com"
               />
             </div>
@@ -262,7 +262,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
                 type="number"
                 value={config.cloudBrokerPort}
                 onChange={(e) => setConfig({ ...config, cloudBrokerPort: parseInt(e.target.value) || 8883 })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] outline-none transition"
                 placeholder="8883"
               />
             </div>
@@ -272,7 +272,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
                 type="text"
                 value={config.mqttTopicPrefix}
                 onChange={(e) => setConfig({ ...config, mqttTopicPrefix: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] outline-none transition"
                 placeholder="e.g., ah/2/NCS"
               />
             </div>
@@ -289,7 +289,7 @@ const ConnectionSettingsDashboard: React.FC = () => {
               type="text"
               value={config.databaseUrl}
               onChange={(e) => setConfig({ ...config, databaseUrl: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] outline-none transition"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] outline-none transition"
               placeholder="postgresql://user:password@localhost:5433/ncs_db?schema=public"
             />
           </div>

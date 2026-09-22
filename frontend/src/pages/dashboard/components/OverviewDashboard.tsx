@@ -657,13 +657,13 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
           <div className="flex items-start justify-between">
             <div>
               <p className="text-sm font-semibold text-slate-500">Total Calls</p>
-              <p className="text-3xl font-bold text-blue-600">{displayedStats.totalCalls}</p>
+              <p className="text-3xl font-bold text-teal-600">{displayedStats.totalCalls}</p>
             </div>
-            <div className="p-3 text-blue-500"><Activity className="w-6 h-6" /></div>
+            <div className="p-3 text-teal-500"><Activity className="w-6 h-6" /></div>
           </div>
           <div className="mt-4 pt-2 border-t border-slate-100 flex items-center gap-3">
             <span className="text-xs text-gray-600">Today</span>
-            <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-1 py-1 rounded-full text-center">
+            <span className="text-xs font-semibold text-teal-600 bg-teal-50 px-1 py-1 rounded-full text-center">
               {currentDate}
             </span>
           </div>
@@ -758,7 +758,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
           placeholder="Search location, room, ward..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-[42px] w-full rounded-xl border border-slate-200 pl-9 pr-4 py-2 text-sm text-slate-700 outline-none focus:border-[#4F90C0] focus:ring-2 focus:ring-[#4F90C0]/25"
+          className="h-[42px] w-full rounded-xl border border-slate-200 pl-9 pr-4 py-2 text-sm text-slate-700 outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/25"
         />
       </div>
 
@@ -811,7 +811,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                           },
                         }))
                       }
-                      className="h-[42px] w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-[#4F90C0] focus:ring-2 focus:ring-[#4F90C0]/25 sm:w-40"
+                      className="h-[42px] w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/25 sm:w-40"
                     />
                     <input
                       type="date"
@@ -825,7 +825,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                           },
                         }))
                       }
-                      className="h-[42px] w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-[#4F90C0] focus:ring-2 focus:ring-[#4F90C0]/25 sm:w-40"
+                      className="h-[42px] w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/25 sm:w-40"
                     />
                   </>
                 )}
@@ -887,7 +887,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
           <div className="py-24 text-center">
             <div
               className="w-12 h-12 border-4 rounded-full animate-spin mx-auto mb-4"
-              style={{ borderColor: "#4F90C0", borderTopColor: "transparent" }}
+              style={{ borderColor: "#0F766E", borderTopColor: "transparent" }}
             ></div>
             <p className="text-sm text-slate-500 font-medium">
               Loading {activeFilter === "all" ? "active" : "resolved"} calls...
@@ -973,14 +973,14 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                           call.status === "PENDING"
                             ? "bg-amber-50 text-amber-800 border-amber-100"
                             : call.status === "IN_PROGRESS"
-                              ? "bg-blue-50 text-blue-800 border-blue-100"
+                              ? "bg-teal-50 text-teal-800 border-teal-100"
                               : "bg-emerald-50 text-emerald-800 border-emerald-100"
                         }`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${
                             call.status === "PENDING"
                               ? "bg-amber-500 animate-pulse"
                               : call.status === "IN_PROGRESS"
-                                ? "bg-blue-500 animate-pulse"
+                                ? "bg-teal-500 animate-pulse"
                                 : "bg-emerald-500"
                           }`} />
                           {call.status === "PENDING"
@@ -1035,7 +1035,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                                   }
                                 }}
                                 autoFocus
-                                className="w-40 px-2 py-1 text-xs border border-blue-300 rounded bg-blue-50 focus:bg-white focus:border-blue-500 outline-none"
+                                className="w-40 px-2 py-1 text-xs border border-teal-300 rounded bg-teal-50 focus:bg-white focus:border-teal-500 outline-none"
                               />
                               <button
                                 onClick={() => handleSaveRemark(call.id)}
@@ -1043,7 +1043,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                                   savingRemarks[call.id] ||
                                   !(editingRemarks[call.id]?.trim())
                                 }
-                                className="px-2 py-1 text-xs font-semibold text-white bg-blue-600 rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                                className="px-2 py-1 text-xs font-semibold text-white bg-teal-600 rounded hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                               >
                                 {savingRemarks[call.id] ? "..." : "Save"}
                               </button>
@@ -1083,7 +1083,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                                   setIsEditingRemarks((prev) => ({ ...prev, [call.id]: true }));
                                   setEditingRemarks((prev) => ({ ...prev, [call.id]: call.remarks || "" }));
                                 }}
-                                className="opacity-0 group-hover/remark:opacity-100 p-1 text-slate-400 hover:text-blue-600 transition-opacity cursor-pointer"
+                                className="opacity-0 group-hover/remark:opacity-100 p-1 text-slate-400 hover:text-teal-600 transition-opacity cursor-pointer"
                                 title="Edit remark"
                               >
                                 <Pencil className="w-3 h-3" />
@@ -1095,7 +1095,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = () => {
                                 setIsEditingRemarks((prev) => ({ ...prev, [call.id]: true }));
                                 setEditingRemarks((prev) => ({ ...prev, [call.id]: "" }));
                               }}
-                              className="text-xs text-slate-400 hover:text-blue-600 cursor-pointer flex items-center gap-1"
+                              className="text-xs text-slate-400 hover:text-teal-600 cursor-pointer flex items-center gap-1"
                             >
                               <Pencil className="w-3 h-3" />
                               Add

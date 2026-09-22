@@ -360,8 +360,8 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
 
       <div className="bg-white rounded-lg shadow-lg p-6">
         <div className="flex items-center gap-3 mb-6">
-          <Settings className="w-6 h-6 text-[#0D5A96]" />
-          <h2 className="text-2xl font-bold text-[#0D5A96]">
+          <Settings className="w-6 h-6 text-[#0D9488]" />
+          <h2 className="text-2xl font-bold text-[#0D9488]">
             Device Control Panel
           </h2>
         </div>
@@ -445,7 +445,7 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
                         [unitNum.toString()]: e.target.value as "b" | "t",
                       })
                     }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                   >
                     <option value="b">Bed</option>
                     <option value="t">Toilet</option>
@@ -456,7 +456,7 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
             <button
               onClick={() => handleSendCommand("lt")}
               disabled={loading && activeCommand === "lt"}
-              className="flex items-center gap-2 px-4 py-2 bg-[#0D5A96] text-white rounded-lg hover:bg-[#0a4a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 px-4 py-2 bg-[#0D9488] text-white rounded-lg hover:bg-[#0F766E] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading && activeCommand === "lt" ? (
                 <Loader className="w-4 h-4 animate-spin" />
@@ -483,7 +483,7 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
                 id="resetAll"
                 checked={resetAllUnits}
                 onChange={(e) => setResetAllUnits(e.target.checked)}
-                className="w-4 h-4 text-[#0D5A96] border-gray-300 rounded focus:ring-[#0D5A96]"
+                className="w-4 h-4 text-[#0D9488] border-gray-300 rounded focus:ring-[#0D9488]"
               />
               <label
                 htmlFor="resetAll"
@@ -501,7 +501,7 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
                 <select
                   value={resetUnit}
                   onChange={(e) => setResetUnit(parseInt(e.target.value, 10))}
-                  className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                 >
                   {[1, 2, 3, 4, 5, 6].map((num) => (
                     <option key={num} value={num}>
@@ -548,8 +548,8 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
             </p>
 
             {selectedDevice && (
-              <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                <p className="text-sm text-blue-800">
+              <div className="mb-4 p-3 bg-teal-50 border border-teal-200 rounded-lg">
+                <p className="text-sm text-teal-800">
                   <span className="font-semibold">Current Mode:</span>{" "}
                   {testModeEnabled ? (
                     <span className="text-green-600 font-bold">Enabled</span>
@@ -765,7 +765,7 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
                           key={`reset-${port}`}
                           className={`p-3 rounded-lg border-2 transition-all ${
                             resetStates[port]
-                              ? "bg-blue-500 border-blue-600 text-white"
+                              ? "bg-teal-500 border-teal-600 text-white"
                               : "bg-white border-gray-300 text-gray-700"
                           }`}
                         >
@@ -777,7 +777,7 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
                               <div
                                 className={`text-[10px] mb-1 ${
                                   resetStates[port]
-                                    ? "text-blue-100"
+                                    ? "text-teal-100"
                                     : "text-gray-500"
                                 }`}
                               >
@@ -816,7 +816,7 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({
                 id="restartConfirm"
                 checked={restartConfirm}
                 onChange={(e) => setRestartConfirm(e.target.checked)}
-                className="w-4 h-4 text-[#0D5A96] border-gray-300 rounded focus:ring-[#0D5A96]"
+                className="w-4 h-4 text-[#0D9488] border-gray-300 rounded focus:ring-[#0D9488]"
               />
               <label htmlFor="restartConfirm" className="text-sm text-gray-700">
                 I understand this will restart the device

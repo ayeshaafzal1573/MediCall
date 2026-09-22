@@ -2,7 +2,7 @@ import { Chart, ChartType, ChartOptions, registerables } from "chart.js";
 
 Chart.register(...registerables);
 
-const CHART_COLORS = ["#0D5A96", "#F59E0B", "#10B981", "#8B5CF6", "#EF4444", "#EC4899", "#6366F1", "#14B8A6"];
+const CHART_COLORS = ["#0D9488", "#F59E0B", "#10B981", "#8B5CF6", "#EF4444", "#EC4899", "#6366F1", "#14B8A6"];
 
 export interface ChartImage {
   title: string;

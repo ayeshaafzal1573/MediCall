@@ -308,7 +308,7 @@ const StationsDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={() => setShowCreateModal(true)}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
@@ -316,7 +316,7 @@ const StationsDashboard: React.FC = () => {
               </button>
               <button
                 onClick={handleExportExcel}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
@@ -324,7 +324,7 @@ const StationsDashboard: React.FC = () => {
               </button>
               <button
                 onClick={handleExportPDF}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
@@ -332,7 +332,7 @@ const StationsDashboard: React.FC = () => {
               </button>
               <button
                 onClick={handleImportExcel}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
@@ -343,7 +343,7 @@ const StationsDashboard: React.FC = () => {
           <div className="flex justify-end mb-4">
             <button
               onClick={downloadStationsTemplate}
-              className="text-sm text-[#0D5A96] hover:underline cursor-pointer"
+              className="text-sm text-[#0D9488] hover:underline cursor-pointer"
             >
               Download Import Template
             </button>
@@ -357,14 +357,14 @@ const StationsDashboard: React.FC = () => {
               placeholder="Search wards by name, screen name, or floor..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent"
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] focus:border-transparent"
             />
           </div>
         </div>
 
         {loading ? (
           <div className="p-12 text-center">
-            <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <div className="w-12 h-12 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
             <p className="text-gray-600">Loading wards...</p>
           </div>
         ) : (
@@ -460,7 +460,7 @@ const StationsDashboard: React.FC = () => {
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => openEditModal(station)}
-                          className="text-blue-600 hover:text-blue-900 cursor-pointer"
+                          className="text-teal-600 hover:text-teal-900 cursor-pointer"
                           title="Edit"
                         >
                           <Edit className="w-4 h-4" />
@@ -516,7 +516,7 @@ const StationsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, name: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                   placeholder="e.g., ICU Ward"
                 />
               </div>
@@ -530,7 +530,7 @@ const StationsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, screenName: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                   placeholder="e.g., ICU"
                 />
               </div>
@@ -543,7 +543,7 @@ const StationsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, floorId: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                 >
                   <option value="">-- Select a Floor --</option>
                   {floors.map((floor) => (
@@ -562,7 +562,7 @@ const StationsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, description: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                   rows={3}
                   placeholder="Optional description"
                 />
@@ -579,7 +579,7 @@ const StationsDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleCreateStation}
-                  style={{ backgroundColor: "#4F90C0" }}
+                  style={{ backgroundColor: "#0F766E" }}
                   className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
                   Add Ward
@@ -619,7 +619,7 @@ const StationsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, name: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                 />
               </div>
               <div>
@@ -632,7 +632,7 @@ const StationsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, screenName: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                 />
               </div>
               <div>
@@ -644,7 +644,7 @@ const StationsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, floorId: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                 >
                   <option value="">-- Select a Floor --</option>
                   {floors.map((floor) => (
@@ -663,7 +663,7 @@ const StationsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, description: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                   rows={3}
                 />
               </div>
@@ -680,7 +680,7 @@ const StationsDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleUpdateStation}
-                  style={{ backgroundColor: "#4F90C0" }}
+                  style={{ backgroundColor: "#0F766E" }}
                   className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
                   Update Ward
@@ -705,7 +705,7 @@ const StationsDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={confirmDelete}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Yes
@@ -715,7 +715,7 @@ const StationsDashboard: React.FC = () => {
                   setShowDeleteModal(false);
                   setStationToDelete(null);
                 }}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 No
@@ -734,7 +734,7 @@ const StationsDashboard: React.FC = () => {
             <div className="flex justify-end">
               <button
                 onClick={() => setShowErrorModal(false)}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 OK

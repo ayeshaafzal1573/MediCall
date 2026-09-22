@@ -331,7 +331,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+        <div className="w-12 h-12 border-4 border-teal-600 border-t-transparent rounded-full animate-spin"></div>
       </div>
     );
   }
@@ -357,7 +357,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
         <div className="flex justify-between items-center mb-6">
           <div>
             <h3 className="text-xl font-bold text-slate-900 mb-2 flex items-center gap-2">
-              <Clock className="w-6 h-6 text-blue-600" />
+              <Clock className="w-6 h-6 text-teal-600" />
               Shift Timings Configuration
             </h3>
             <p className="text-sm text-slate-500">
@@ -539,7 +539,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
               value={dashboardViewMode}
               onChange={(e) => setDashboardViewMode(e.target.value)}
               disabled={user?.role !== "ADMIN"}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent disabled:bg-gray-100"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] focus:border-transparent disabled:bg-gray-100"
             >
               <option value="ward">Ward-wise</option>
               <option value="floor">Floor-wise</option>
@@ -648,7 +648,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                         <button
                           onClick={() => handleEditLEDConfig(config)}
-                          className="text-blue-600 hover:text-blue-900 mr-4 cursor-pointer"
+                          className="text-teal-600 hover:text-teal-900 mr-4 cursor-pointer"
                         >
                           <Edit className="w-4 h-4 inline" />
                         </button>
@@ -722,7 +722,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                       name: e.target.value,
                     })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                   placeholder="e.g., Default, Custom"
                 />
               </div>
@@ -754,7 +754,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                       });
                     }
                   }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                 />
                 <p className="text-xs text-gray-500 mt-1">
                   Green indicator: 0 to this value (in minutes)
@@ -797,7 +797,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                       });
                     }
                   }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                 />
                 <p className="text-xs text-gray-500 mt-1">
                   Orange indicator: &gt; {ledConfigFormData.greenThreshold} and
@@ -817,7 +817,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                       description: e.target.value,
                     })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                   rows={3}
                   placeholder="Optional description"
                 />
@@ -834,7 +834,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                       isActive: e.target.checked,
                     })
                   }
-                  className="w-4 h-4 text-[#0D5A96] border-gray-300 rounded focus:ring-[#0D5A96]"
+                  className="w-4 h-4 text-[#0D9488] border-gray-300 rounded focus:ring-[#0D9488]"
                 />
                 <label
                   htmlFor="isActive"
@@ -867,7 +867,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                       ? handleUpdateLEDConfig
                       : handleCreateLEDConfig
                   }
-                  style={{ backgroundColor: "#4F90C0" }}
+                  style={{ backgroundColor: "#0F766E" }}
                   className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
                 >
                   {editingLEDConfig ? "Update" : "Add Config"}
@@ -904,7 +904,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={handleDeleteLEDConfig}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Yes, Delete
@@ -914,7 +914,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                   setShowLEDDeleteModal(false);
                   setLedConfigToDelete(null);
                 }}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Cancel
@@ -929,7 +929,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
         <div className="flex justify-between items-center mb-6">
           <div>
             <h3 className="text-xl font-bold text-slate-900 mb-2 flex items-center gap-2">
-              <Activity className="w-6 h-6 text-blue-600" />
+              <Activity className="w-6 h-6 text-teal-600" />
               Response Time Outlier Threshold
             </h3>
             <p className="text-sm text-slate-500">
@@ -958,7 +958,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
             value={thresholdValue}
             onChange={(e) => setThresholdValue(e.target.value)}
             disabled={user?.role !== "ADMIN"}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
           />
           <p className="text-xs text-gray-500 mt-1">
             Current value: {thresholdValue} seconds ({Math.floor(parseInt(thresholdValue, 10) / 60)} min {parseInt(thresholdValue, 10) % 60} sec)
@@ -971,7 +971,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
         <div className="flex justify-between items-center mb-6">
           <div>
             <h3 className="text-xl font-bold text-slate-900 mb-2 flex items-center gap-2">
-              <Clock className="w-6 h-6 text-blue-600" />
+              <Clock className="w-6 h-6 text-teal-600" />
               SNI Remarks Threshold
             </h3>
             <p className="text-sm text-slate-500">
@@ -1000,7 +1000,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
             value={responseThresholdValue}
             onChange={(e) => setResponseThresholdValue(e.target.value)}
             disabled={user?.role !== "ADMIN"}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
           />
           <p className="text-xs text-gray-500 mt-1">
             Current value: {responseThresholdValue} seconds ({Math.floor(parseInt(responseThresholdValue, 10) / 60)} min {parseInt(responseThresholdValue, 10) % 60} sec)
@@ -1013,7 +1013,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
         <div className="flex justify-between items-center mb-6">
           <div>
             <h3 className="text-xl font-bold text-slate-900 mb-2 flex items-center gap-2">
-              <Clock className="w-6 h-6 text-blue-600" />
+              <Clock className="w-6 h-6 text-teal-600" />
               Audio Notification Settings
             </h3>
             <p className="text-sm text-slate-500">
@@ -1046,7 +1046,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                       checked={!notifFormData.useCustomTune}
                       onChange={() => setNotifFormData({ ...notifFormData, useCustomTune: false })}
                       disabled={user?.role !== "ADMIN"}
-                      className="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                      className="w-4 h-4 text-teal-600 focus:ring-teal-500"
                     />
                     <span className="ml-2 text-sm text-gray-700">Default Tune</span>
                   </label>
@@ -1056,7 +1056,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                       checked={notifFormData.useCustomTune}
                       onChange={() => setNotifFormData({ ...notifFormData, useCustomTune: true })}
                       disabled={user?.role !== "ADMIN"}
-                      className="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                      className="w-4 h-4 text-teal-600 focus:ring-teal-500"
                     />
                     <span className="ml-2 text-sm text-gray-700">Custom Tune</span>
                   </label>
@@ -1098,7 +1098,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-sm"
                     />
                   </div>
-                  <label className="px-4 py-2 bg-blue-50 text-blue-600 border border-blue-200 rounded-lg text-sm font-medium cursor-pointer hover:bg-blue-100 transition-colors flex items-center gap-2">
+                  <label className="px-4 py-2 bg-teal-50 text-teal-600 border border-teal-200 rounded-lg text-sm font-medium cursor-pointer hover:bg-teal-100 transition-colors flex items-center gap-2">
                     <Upload className="w-4 h-4" />
                     Choose File
                     <input
@@ -1127,7 +1127,7 @@ const ShiftTimingsConfigDashboard: React.FC = () => {
                   type="text"
                   value="Forever"
                   disabled={true}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100 font-semibold text-blue-700"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100 font-semibold text-teal-700"
                 />
                 <p className="text-xs text-gray-500 mt-1">Bell will ring until resolved</p>
               </div>

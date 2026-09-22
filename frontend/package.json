@@ -41,6 +41,7 @@
     "tailwindcss": "^4.1.13",
     "tailwindcss-cli": "^0.1.2",
     "typescript": "^5.5.3",
+    "typescript-eslint": "^8.70.1",
     "vite": "^6.0.0"
   }
 }

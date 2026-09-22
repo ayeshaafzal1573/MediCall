@@ -435,7 +435,7 @@ const RoomsDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={() => setShowCreateModal(true)}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
@@ -443,7 +443,7 @@ const RoomsDashboard: React.FC = () => {
               </button>
               <button
                 onClick={handleExportExcel}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
@@ -451,7 +451,7 @@ const RoomsDashboard: React.FC = () => {
               </button>
               <button
                 onClick={handleExportPDF}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
@@ -459,7 +459,7 @@ const RoomsDashboard: React.FC = () => {
               </button>
               <button
                 onClick={handleImportExcel}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
@@ -470,7 +470,7 @@ const RoomsDashboard: React.FC = () => {
           <div className="flex justify-end mb-4">
             <button
               onClick={downloadRoomsTemplate}
-              className="text-sm text-[#0D5A96] hover:underline cursor-pointer"
+              className="text-sm text-[#0D9488] hover:underline cursor-pointer"
             >
               Download Import Template
             </button>
@@ -484,14 +484,14 @@ const RoomsDashboard: React.FC = () => {
               placeholder="Search rooms by number, type, name, or ward..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent"
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] focus:border-transparent"
             />
           </div>
         </div>
 
         {loading ? (
           <div className="p-12 text-center">
-            <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <div className="w-12 h-12 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
             <p className="text-gray-600">Loading rooms...</p>
           </div>
         ) : (
@@ -625,7 +625,7 @@ const RoomsDashboard: React.FC = () => {
                             return deviceIsExternal;
                           }) && (
                             <span
-                              className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 cursor-help"
+                              className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-teal-100 text-teal-800 cursor-help"
                               title="This room uses ports from devices in other rooms"
                             >
                               Shared
@@ -653,7 +653,7 @@ const RoomsDashboard: React.FC = () => {
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => openEditModal(room)}
-                          className="text-blue-600 hover:text-blue-900 cursor-pointer"
+                          className="text-teal-600 hover:text-teal-900 cursor-pointer"
                           title="Edit"
                         >
                           <Edit className="w-4 h-4" />
@@ -709,7 +709,7 @@ const RoomsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, roomNumber: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                   placeholder="e.g., 201, ICU-1"
                 />
               </div>
@@ -723,7 +723,7 @@ const RoomsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, displayName: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                   placeholder="Optional custom name"
                 />
               </div>
@@ -737,7 +737,7 @@ const RoomsDashboard: React.FC = () => {
                     onChange={(e) =>
                       setFormData({ ...formData, roomTypeId: e.target.value })
                     }
-                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                   >
                     <option value="">-- Select a Type --</option>
                     {roomTypes.map((rt) => (
@@ -783,7 +783,7 @@ const RoomsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, description: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                   rows={3}
                   placeholder="Optional description"
                 />
@@ -800,7 +800,7 @@ const RoomsDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleCreateRoom}
-                  style={{ backgroundColor: "#4F90C0" }}
+                  style={{ backgroundColor: "#0F766E" }}
                   className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
                 >
                   Add Room
@@ -840,7 +840,7 @@ const RoomsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, roomNumber: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                 />
               </div>
               <div>
@@ -853,7 +853,7 @@ const RoomsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, displayName: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                 />
               </div>
               <div>
@@ -866,7 +866,7 @@ const RoomsDashboard: React.FC = () => {
                     onChange={(e) =>
                       setFormData({ ...formData, roomTypeId: e.target.value })
                     }
-                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                   >
                     <option value="">-- Select a Type --</option>
                     {roomTypes.map((rt) => (
@@ -912,7 +912,7 @@ const RoomsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, description: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                   rows={3}
                 />
               </div>
@@ -929,7 +929,7 @@ const RoomsDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleUpdateRoom}
-                  style={{ backgroundColor: "#4F90C0" }}
+                  style={{ backgroundColor: "#0F766E" }}
                   className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
                 >
                   Update Room
@@ -954,7 +954,7 @@ const RoomsDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={confirmDelete}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Yes
@@ -964,7 +964,7 @@ const RoomsDashboard: React.FC = () => {
                   setShowDeleteModal(false);
                   setRoomToDelete(null);
                 }}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 No
@@ -983,7 +983,7 @@ const RoomsDashboard: React.FC = () => {
             <div className="flex justify-end">
               <button
                 onClick={() => setShowErrorModal(false)}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 OK
@@ -1042,7 +1042,7 @@ const RoomsDashboard: React.FC = () => {
                               name: e.target.value,
                             })
                       }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                       placeholder="e.g., ICU Room"
                     />
                   </div>
@@ -1068,7 +1068,7 @@ const RoomsDashboard: React.FC = () => {
                               shortName: e.target.value,
                             })
                       }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                       placeholder="e.g., ICU"
                     />
                   </div>
@@ -1093,7 +1093,7 @@ const RoomsDashboard: React.FC = () => {
                               description: e.target.value,
                             })
                       }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                       rows={3}
                       placeholder="Optional description"
                     />
@@ -1103,7 +1103,7 @@ const RoomsDashboard: React.FC = () => {
                       <>
                         <button
                           onClick={handleUpdateRoomType}
-                          className="flex-1 px-4 py-2 bg-[#0D5A96] text-white rounded-lg hover:bg-[#0a4676] transition-colors font-medium text-sm"
+                          className="flex-1 px-4 py-2 bg-[#0D9488] text-white rounded-lg hover:bg-[#0F766E] transition-colors font-medium text-sm"
                         >
                           Update Type
                         </button>
@@ -1117,7 +1117,7 @@ const RoomsDashboard: React.FC = () => {
                     ) : (
                       <button
                         onClick={handleCreateRoomType}
-                        style={{ backgroundColor: "#4F90C0" }}
+                        style={{ backgroundColor: "#0F766E" }}
                         className="w-full px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity font-medium text-sm"
                       >
                         Create Type
@@ -1138,7 +1138,7 @@ const RoomsDashboard: React.FC = () => {
                       key={rt.id}
                       className={`p-3 rounded-lg border flex justify-between items-center transition-all ${
                         editingRoomType?.id === rt.id
-                          ? "border-[#0D5A96] bg-blue-50"
+                          ? "border-[#0D9488] bg-teal-50"
                           : "border-gray-200 hover:bg-gray-50"
                       }`}
                     >
@@ -1155,7 +1155,7 @@ const RoomsDashboard: React.FC = () => {
                       <div className="flex items-center gap-1 ml-4">
                         <button
                           onClick={() => setEditingRoomType(rt)}
-                          className="p-1.5 text-blue-600 hover:bg-blue-100 rounded-md transition-colors"
+                          className="p-1.5 text-teal-600 hover:bg-teal-100 rounded-md transition-colors"
                           title="Edit"
                         >
                           <Edit className="w-4 h-4" />

@@ -249,7 +249,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
             <>
               <button
                 onClick={() => exportResponseTimeToExcel(data)}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
@@ -268,10 +268,10 @@ const CallsResponseTimeDashboard: React.FC = () => {
         >
           <div className="bg-white rounded-lg shadow p-6">
             <div className="flex items-center justify-between mb-2">
-              <Clock className="w-8 h-8 text-blue-500" />
+              <Clock className="w-8 h-8 text-teal-500" />
             </div>
             <p className="text-sm text-gray-600">Avg Response Time</p>
-            <p className="text-3xl font-bold text-blue-600 mt-2">
+            <p className="text-3xl font-bold text-teal-600 mt-2">
               {formatTime(Math.round(shiftAverages.all))}
             </p>
             <p className="text-xs text-gray-500 mt-1">All shifts combined</p>
@@ -317,7 +317,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
 
       {loading ? (
         <div className="bg-white rounded-lg shadow p-12 text-center">
-          <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <div className="w-12 h-12 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-gray-600">Loading response time data...</p>
         </div>
       ) : data ? (
@@ -502,7 +502,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
                 onClick={() => setSelectedShift("all")}
                 style={
                   selectedShift === "all"
-                    ? { backgroundColor: "#4F90C0" }
+                    ? { backgroundColor: "#0F766E" }
                     : {}
                 }
                 className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
@@ -517,7 +517,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
                 onClick={() => setSelectedShift("morning")}
                 style={
                   selectedShift === "morning"
-                    ? { backgroundColor: "#4F90C0" }
+                    ? { backgroundColor: "#0F766E" }
                     : {}
                 }
                 className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
@@ -532,7 +532,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
                 onClick={() => setSelectedShift("evening")}
                 style={
                   selectedShift === "evening"
-                    ? { backgroundColor: "#4F90C0" }
+                    ? { backgroundColor: "#0F766E" }
                     : {}
                 }
                 className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
@@ -547,7 +547,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
                 onClick={() => setSelectedShift("night")}
                 style={
                   selectedShift === "night"
-                    ? { backgroundColor: "#4F90C0" }
+                    ? { backgroundColor: "#0F766E" }
                     : {}
                 }
                 className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
@@ -610,7 +610,7 @@ const CallsResponseTimeDashboard: React.FC = () => {
                             placeholder="Search across all columns..."
                             value={globalSearch}
                             onChange={(e) => setGlobalSearch(e.target.value)}
-                            className="w-full pl-9 pr-3 py-1.5 text-xs border border-gray-200 rounded-lg bg-white focus:border-blue-400 focus:ring-1 focus:ring-blue-100 outline-none"
+                            className="w-full pl-9 pr-3 py-1.5 text-xs border border-gray-200 rounded-lg bg-white focus:border-teal-400 focus:ring-1 focus:ring-teal-100 outline-none"
                           />
                         </div>
                       </th>

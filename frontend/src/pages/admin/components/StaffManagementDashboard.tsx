@@ -453,7 +453,7 @@ const StaffManagementDashboard: React.FC = () => {
           <div className="flex justify-end mb-4">
             <button
               onClick={downloadStaffTemplate}
-              className="text-sm font-semibold text-[#4F90C0] hover:underline cursor-pointer"
+              className="text-sm font-semibold text-[#0F766E] hover:underline cursor-pointer"
             >
               Download Import Template
             </button>
@@ -461,7 +461,7 @@ const StaffManagementDashboard: React.FC = () => {
 
           {/* Search Bar */}
           <div className="relative group">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-blue-500 transition-colors duration-200 pointer-events-none" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-teal-500 transition-colors duration-200 pointer-events-none" />
 
             <input
               type="text"
@@ -481,8 +481,8 @@ const StaffManagementDashboard: React.FC = () => {
       outline-none
 
       hover:border-slate-300
-      focus:border-blue-500
-      focus:ring-4 focus:ring-blue-100
+      focus:border-teal-500
+      focus:ring-4 focus:ring-teal-100
       focus:shadow-md
     "
             />
@@ -491,7 +491,7 @@ const StaffManagementDashboard: React.FC = () => {
 
         {loading ? (
           <div className="p-12 text-center">
-            <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <div className="w-12 h-12 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
             <p className="text-gray-600">Loading staff...</p>
           </div>
         ) : (
@@ -586,7 +586,7 @@ const StaffManagementDashboard: React.FC = () => {
                             u.role === "HN" ||
                             u.roleRef?.code === "HON" ||
                             u.roleRef?.code === "HN"
-                            ? "bg-blue-100 text-blue-800"
+                            ? "bg-teal-100 text-teal-800"
                             : "bg-green-100 text-green-800"
                           }`}
                       >
@@ -609,7 +609,7 @@ const StaffManagementDashboard: React.FC = () => {
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => openEditModal(u)}
-                          className="text-blue-600 hover:text-blue-900 cursor-pointer"
+                          className="text-teal-600 hover:text-teal-900 cursor-pointer"
                           title="Edit"
                         >
                           <Edit className="w-4 h-4" />
@@ -746,7 +746,7 @@ const StaffManagementDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, shift: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                 >
                   <option value="">-- Select Shift --</option>
                   <option value="MORNING">Morning</option>
@@ -768,7 +768,7 @@ const StaffManagementDashboard: React.FC = () => {
                         <label
                           key={station.id}
                           className={`flex items-center gap-2 px-3 py-2 rounded-md cursor-pointer transition-colors ${isSelected
-                              ? "bg-blue-50 border border-blue-200"
+                              ? "bg-teal-50 border border-teal-200"
                               : "hover:bg-gray-50 border border-transparent"
                             }`}
                         >
@@ -783,7 +783,7 @@ const StaffManagementDashboard: React.FC = () => {
                                   : [...formData.stationIds, station.id],
                               });
                             }}
-                            className="w-4 h-4 text-[#0D5A96] border-gray-300 rounded focus:ring-[#0D5A96]"
+                            className="w-4 h-4 text-[#0D9488] border-gray-300 rounded focus:ring-[#0D9488]"
                           />
                           <span className="text-sm text-gray-700">
                             {station.name} - Floor {station.floor?.floorNumber || "N/A"}
@@ -808,7 +808,7 @@ const StaffManagementDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleCreateUser}
-                  style={{ backgroundColor: "#4F90C0" }}
+                  style={{ backgroundColor: "#0F766E" }}
                   className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
                   Add Staff
@@ -936,7 +936,7 @@ const StaffManagementDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, shift: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                 >
                   <option value="">-- Select Shift --</option>
                   <option value="MORNING">Morning</option>
@@ -958,7 +958,7 @@ const StaffManagementDashboard: React.FC = () => {
                         <label
                           key={station.id}
                           className={`flex items-center gap-2 px-3 py-2 rounded-md cursor-pointer transition-colors ${isSelected
-                              ? "bg-blue-50 border border-blue-200"
+                              ? "bg-teal-50 border border-teal-200"
                               : "hover:bg-gray-50 border border-transparent"
                             }`}
                         >
@@ -973,7 +973,7 @@ const StaffManagementDashboard: React.FC = () => {
                                   : [...formData.stationIds, station.id],
                               });
                             }}
-                            className="w-4 h-4 text-[#0D5A96] border-gray-300 rounded focus:ring-[#0D5A96]"
+                            className="w-4 h-4 text-[#0D9488] border-gray-300 rounded focus:ring-[#0D9488]"
                           />
                           <span className="text-sm text-gray-700">
                             {station.name} - Floor {station.floor?.floorNumber || "N/A"}
@@ -1001,7 +1001,7 @@ const StaffManagementDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleUpdateUser}
-                  style={{ backgroundColor: "#4F90C0" }}
+                  style={{ backgroundColor: "#0F766E" }}
                   className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
                   Update Staff
@@ -1038,7 +1038,7 @@ const StaffManagementDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={confirmDelete}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Yes, Delete
@@ -1048,7 +1048,7 @@ const StaffManagementDashboard: React.FC = () => {
                   setShowDeleteModal(false);
                   setUserToDelete(null);
                 }}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Cancel
@@ -1067,7 +1067,7 @@ const StaffManagementDashboard: React.FC = () => {
             <div className="flex justify-end">
               <button
                 onClick={() => setShowErrorModal(false)}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 OK

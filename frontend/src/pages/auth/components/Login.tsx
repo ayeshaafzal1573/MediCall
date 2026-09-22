@@ -1,9 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
-import { Eye, EyeOff, User, Lock, AlertCircle } from "lucide-react";
-import asaniLogo from "../../../assets/asani-logo.jpg";
-import imamLogo from "../../../assets/imam-logo.png";
+import { Eye, EyeOff, User, Lock, AlertCircle, HeartPulse } from "lucide-react";
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -32,41 +30,26 @@ const Login: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0D5A96] flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-teal-700 via-teal-600 to-cyan-700 flex items-center justify-center p-4">
       <div className="max-w-md w-full space-y-8 animate-fade-in">
         {/* Header */}
         <div className="text-center">
-          <div className="flex justify-center gap-4 mb-6 animate-bounce-in">
-            <a
-              href="https://asani.io"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="bg-white p-4 rounded-2xl shadow-2xl transform hover:scale-105 transition-transform duration-300 cursor-pointer"
-            >
-              <img
-                src={asaniLogo}
-                alt="Asani Logo"
-                className="w-28 h-auto rounded-lg"
-              />
-            </a>
-            <a
-              href="https://www.imamclinic.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="bg-white p-4 rounded-2xl shadow-2xl transform hover:scale-105 transition-transform duration-300 cursor-pointer"
-            >
-              <img
-                src={imamLogo}
-                alt="Imam Clinic Logo"
-                className="w-28 h-auto rounded-lg"
-              />
-            </a>
+          <div className="flex justify-center mb-6 animate-bounce-in">
+            <div className="bg-white p-5 rounded-2xl shadow-2xl transform hover:scale-105 transition-transform duration-300 cursor-pointer">
+              <div className="flex flex-col items-center justify-center gap-2 px-4 py-1">
+                <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-teal-600 to-cyan-600 flex items-center justify-center shadow-lg">
+                  <HeartPulse className="h-9 w-9 text-white" />
+                </div>
+                <span className="text-2xl font-extrabold tracking-tight text-teal-700">MediCall</span>
+                <span className="text-[10px] font-medium uppercase tracking-widest text-gray-400">Nurse Calling System</span>
+              </div>
+            </div>
           </div>
-          <h2 className="text-4xl font-bold text-white mb-2 drop-shadow-lg">
-            Nurse Calling System
+          <h2 className="text-3xl font-bold text-white mb-2 drop-shadow-lg">
+            Welcome back
           </h2>
-          <p className="text-blue-100 text-lg font-medium">
-            Login to your account
+          <p className="text-teal-100 text-lg font-medium">
+            Login to continue
           </p>
         </div>
 
@@ -87,7 +70,7 @@ const Login: React.FC = () => {
               </label>
               <div className="relative group">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <User className="h-5 w-5 text-gray-400 group-focus-within:text-[#0D5A96] transition-colors" />
+                  <User className="h-5 w-5 text-gray-400 group-focus-within:text-[#0D9488] transition-colors" />
                 </div>
                 <input
                   type="email"
@@ -97,7 +80,7 @@ const Login: React.FC = () => {
                     setEmail(e.target.value);
                     setError("");
                   }}
-                  className="block w-full pl-12 pr-4 py-3.5 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-[#0D5A96] focus:border-[#0D5A96] transition-all duration-200 bg-gray-50 focus:bg-white placeholder-gray-400"
+                  className="block w-full pl-12 pr-4 py-3.5 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-[#0D9488] focus:border-[#0D9488] transition-all duration-200 bg-gray-50 focus:bg-white placeholder-gray-400"
                   placeholder="Enter your email address"
                   autoComplete="email"
                 />
@@ -111,7 +94,7 @@ const Login: React.FC = () => {
               </label>
               <div className="relative group">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-gray-400 group-focus-within:text-[#0D5A96] transition-colors" />
+                  <Lock className="h-5 w-5 text-gray-400 group-focus-within:text-[#0D9488] transition-colors" />
                 </div>
                 <input
                   type={showPassword ? "text" : "password"}
@@ -121,7 +104,7 @@ const Login: React.FC = () => {
                     setPassword(e.target.value);
                     setError("");
                   }}
-                  className="block w-full pl-12 pr-12 py-3.5 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-[#0D5A96] focus:border-[#0D5A96] transition-all duration-200 bg-gray-50 focus:bg-white placeholder-gray-400"
+                  className="block w-full pl-12 pr-12 py-3.5 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-[#0D9488] focus:border-[#0D9488] transition-all duration-200 bg-gray-50 focus:bg-white placeholder-gray-400"
                   placeholder="Enter your password"
                   autoComplete="current-password"
                 />
@@ -132,9 +115,9 @@ const Login: React.FC = () => {
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? (
-                    <EyeOff className="h-5 w-5 text-gray-400 hover:text-[#0D5A96] transition-colors" />
+                    <EyeOff className="h-5 w-5 text-gray-400 hover:text-[#0D9488] transition-colors" />
                   ) : (
-                    <Eye className="h-5 w-5 text-gray-400 hover:text-[#0D5A96] transition-colors" />
+                    <Eye className="h-5 w-5 text-gray-400 hover:text-[#0D9488] transition-colors" />
                   )}
                 </button>
               </div>
@@ -144,7 +127,7 @@ const Login: React.FC = () => {
             <button
               type="submit"
               disabled={loading || !email || !password}
-              className="w-full bg-gradient-to-r from-[#0D5A96] to-blue-600 hover:from-[#0a4a7a] hover:to-blue-700 disabled:from-gray-400 disabled:to-gray-500 text-white py-3.5 px-4 rounded-xl font-semibold transition-all duration-200 focus:ring-2 focus:ring-[#0D5A96] focus:ring-offset-2 transform hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:transform-none shadow-lg hover:shadow-xl cursor-pointer"
+              className="w-full bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-500 text-white py-3.5 px-4 rounded-xl font-semibold transition-all duration-200 focus:ring-2 focus:ring-[#0D9488] focus:ring-offset-2 transform hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:transform-none shadow-lg hover:shadow-xl cursor-pointer"
             >
               {loading ? (
                 <div className="flex items-center justify-center">
@@ -162,14 +145,9 @@ const Login: React.FC = () => {
         <div className="text-center">
           <p className="text-white/90 text-sm">
             Powered by{" "}
-            <a
-              href="https://asani.io"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-white font-semibold hover:text-cyan-200 hover:underline transition-colors"
-            >
-              Asani.io
-            </a>
+            <span className="text-white font-semibold">
+              MediCall
+            </span>
           </p>
         </div>
       </div>

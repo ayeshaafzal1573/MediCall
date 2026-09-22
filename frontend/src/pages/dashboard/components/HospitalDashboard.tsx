@@ -23,6 +23,7 @@ import {
   ChevronRight,
   AlertTriangle,
   X,
+  HeartPulse,
 } from "lucide-react";
 import OverviewDashboard from "./OverviewDashboard";
 import CallsFrequencyDashboard from "./CallsFrequencyDashboard";
@@ -37,7 +38,6 @@ import ConnectionSettingsDashboard from "../../admin/components/ConnectionSettin
 import StaffManagementDashboard from "../../admin/components/StaffManagementDashboard";
 import DevicesDashboard from "../../admin/components/DevicesDashboard";
 import ReportingDashboard from "../../admin/components/ReportingDashboard";
-import asaniLogo from "../../../assets/asani-logo.jpg";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { apiService } from "../../../services/api";
 import { websocketService } from "../../../services/websocket";
@@ -399,13 +399,15 @@ const HospitalDashboard: React.FC = () => {
         <div className="p-3 flex items-center justify-between border-b border-gray-200 min-h-[64px]">
           {!sidebarCollapsed ? (
             <>
-              <div className="flex items-center justify-center flex-1">
-                <img
-                  src={asaniLogo}
-                  alt="Asani Logo"
-                  className="h-9 w-auto object-contain cursor-pointer hover:opacity-80 transition-opacity"
-                  onClick={() => window.open("https://asani.io", "_blank")}
-                />
+              <div className="flex items-center justify-center flex-1 gap-2 cursor-pointer hover:opacity-80 transition-opacity"
+                onClick={() => window.open("https://medicall.app", "_blank")} title="MediCall">
+                <div className="h-9 w-9 rounded-lg bg-teal-600 flex items-center justify-center shrink-0">
+                  <HeartPulse className="w-5 h-5 text-white" />
+                </div>
+                <div className="flex flex-col leading-tight">
+                  <span className="text-lg font-bold text-teal-700">MediCall</span>
+                  <span className="text-[10px] text-gray-500 uppercase tracking-wider">Nurse Calling System</span>
+                </div>
               </div>
               <button
                 onClick={toggleSidebar}
@@ -417,12 +419,13 @@ const HospitalDashboard: React.FC = () => {
             </>
           ) : (
             <div className="w-full flex flex-col items-center gap-2">
-              <img
-                src="/favicon.ico"
-                alt="NCS"
-                className="h-7 w-7 object-contain cursor-pointer hover:opacity-80 transition-opacity"
-                onClick={() => window.open("https://asani.io", "_blank")}
-              />
+              <div
+                className="h-9 w-9 rounded-lg bg-teal-600 flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity"
+                onClick={() => window.open("https://medicall.app", "_blank")}
+                title="MediCall"
+              >
+                <HeartPulse className="w-5 h-5 text-white" />
+              </div>
               <button
                 onClick={toggleSidebar}
                 className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
@@ -448,7 +451,7 @@ const HospitalDashboard: React.FC = () => {
                     onClick={() => navigate(`/dashboard/${item.key}`)}
                     className={`group relative w-full text-left py-3 rounded-lg font-medium text-sm transition-all duration-200 flex items-center gap-3 cursor-pointer ${sidebarCollapsed ? "justify-center px-2" : "px-4"
                       } ${isActive
-                        ? "bg-gradient-to-r from-blue-50 to-cyan-50 text-[#0D5A96] shadow-sm"
+                        ? "bg-gradient-to-r from-teal-50 to-cyan-50 text-[#0F766E] shadow-sm"
                         : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                       }`}
                     title={sidebarCollapsed ? item.label : ""}
@@ -461,7 +464,7 @@ const HospitalDashboard: React.FC = () => {
                       <span className="flex-1 truncate">{item.label}</span>
                     )}
                     {sidebarCollapsed && isActive && (
-                      <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-[#0D5A96] rounded-r-full"></div>
+                      <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-[#0D9488] rounded-r-full"></div>
                     )}
                   </button>
                 </li>
@@ -531,20 +534,50 @@ const HospitalDashboard: React.FC = () => {
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 overflow-auto">
-        {activeTab === "overview" && <OverviewDashboard />}
-        {activeTab === "LED" && <LEDDashboard />}
-        {activeTab === "frequency" && <CallsFrequencyDashboard />}
-        {activeTab === "response" && <CallsResponseTimeDashboard />}
-        {activeTab === "beds" && <BedsDashboard />}
-        {activeTab === "rooms" && <RoomsDashboard />}
-        {activeTab === "stations" && <StationsDashboard />}
-        {activeTab === "floors" && <FloorsDashboard />}
-        {activeTab === "shift-timings" && <ShiftTimingsConfigDashboard />}
-        {activeTab === "connection-settings" && <ConnectionSettingsDashboard />}
-        {activeTab === "staff" && <StaffManagementDashboard />}
-        {activeTab === "devices" && <DevicesDashboard />}
-        {activeTab === "reporting" && <ReportingDashboard />}
+      <main className="flex-1 flex flex-col overflow-hidden">
+        <header className="sticky top-0 z-40 bg-gradient-to-r from-teal-700 via-teal-600 to-cyan-600 shadow-sm">
+          <div className="flex items-center justify-between px-6 py-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="text-white/60 text-xs font-bold uppercase tracking-wider hidden md:inline">
+                MediCall
+              </span>
+              <span className="text-white/40 hidden md:inline">/</span>
+              <h1 className="text-white font-semibold text-lg truncate">
+                {navItems.find((i) => i.key === activeTab)?.label || "Dashboard"}
+              </h1>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-sm text-white text-xs font-semibold">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-300"></span>
+                </span>
+                LIVE
+              </div>
+              <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-sm text-white text-sm">
+                <div className="h-6 w-6 rounded-full bg-white/25 flex items-center justify-center text-xs font-bold">
+                  {getRoleInitials(user.role)}
+                </div>
+                <span className="font-medium truncate max-w-[160px]">{user.name}</span>
+              </div>
+            </div>
+          </div>
+        </header>
+        <div className="flex-1 overflow-auto">
+          {activeTab === "overview" && <OverviewDashboard />}
+          {activeTab === "LED" && <LEDDashboard />}
+          {activeTab === "frequency" && <CallsFrequencyDashboard />}
+          {activeTab === "response" && <CallsResponseTimeDashboard />}
+          {activeTab === "beds" && <BedsDashboard />}
+          {activeTab === "rooms" && <RoomsDashboard />}
+          {activeTab === "stations" && <StationsDashboard />}
+          {activeTab === "floors" && <FloorsDashboard />}
+          {activeTab === "shift-timings" && <ShiftTimingsConfigDashboard />}
+          {activeTab === "connection-settings" && <ConnectionSettingsDashboard />}
+          {activeTab === "staff" && <StaffManagementDashboard />}
+          {activeTab === "devices" && <DevicesDashboard />}
+          {activeTab === "reporting" && <ReportingDashboard />}
+        </div>
       </main>
 
       {/* Pending Remarks Modal */}
@@ -600,8 +633,8 @@ const HospitalDashboard: React.FC = () => {
               </p>
 
               {/* Bulk remark for selected calls */}
-              <div className="p-3 bg-blue-50 rounded-xl border border-blue-200">
-                <label className="text-xs font-semibold text-blue-700 mb-1.5 block">
+              <div className="p-3 bg-teal-50 rounded-xl border border-teal-200">
+                <label className="text-xs font-semibold text-teal-700 mb-1.5 block">
                   Remark for Selected ({selectedCallIds.size} of {pendingRemarksCalls.length})
                 </label>
                 <div className="flex gap-2">
@@ -610,7 +643,7 @@ const HospitalDashboard: React.FC = () => {
                     placeholder={selectedCallIds.size > 0 ? "Type a remark for selected calls..." : "Select calls above first..."}
                     value={bulkRemark}
                     onChange={(e) => setBulkRemark(e.target.value)}
-                    className="flex-1 px-3 py-2 text-sm border border-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                    className="flex-1 px-3 py-2 text-sm border border-teal-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
                   />
                   <button
                     onClick={async () => {
@@ -633,7 +666,7 @@ const HospitalDashboard: React.FC = () => {
                       setSavingBulk(false);
                     }}
                     disabled={!bulkRemark.trim() || savingBulk || selectedCallIds.size === 0}
-                    className="px-3 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap transition-colors"
+                    className="px-3 py-2 text-sm font-semibold text-white bg-teal-600 rounded-lg hover:bg-teal-700 active:bg-teal-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap transition-colors"
                   >
                     {savingBulk ? "Applying..." : `Apply to Selected (${selectedCallIds.size})`}
                   </button>
@@ -658,7 +691,7 @@ const HospitalDashboard: React.FC = () => {
                             return next;
                           });
                         }}
-                        className="mt-1 h-4 w-4 rounded border-slate-300 text-[#0D5A96] focus:ring-[#0D5A96]/20 cursor-pointer"
+                        className="mt-1 h-4 w-4 rounded border-slate-300 text-[#0D9488] focus:ring-[#0D9488]/20 cursor-pointer"
                       />
                       <div className="mt-0.5 p-1.5 rounded-lg bg-rose-50 text-rose-500 shrink-0">
                         <Bell className="w-4 h-4" />
@@ -703,7 +736,7 @@ const HospitalDashboard: React.FC = () => {
                       onChange={(e) =>
                         setRemarkInputs((prev) => ({ ...prev, [call.id]: e.target.value }))
                       }
-                      className="flex-1 px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0D5A96]/20 focus:border-[#0D5A96] resize-none placeholder:text-slate-400"
+                      className="flex-1 px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 focus:border-[#0D9488] resize-none placeholder:text-slate-400"
                     />
                     <button
                       onClick={async () => {
@@ -730,7 +763,7 @@ const HospitalDashboard: React.FC = () => {
                         }
                       }}
                       disabled={!remarkInputs[call.id]?.trim() || savingRemarks[call.id]}
-                      className="self-stretch px-4 py-2 text-sm font-semibold text-white bg-[#0D5A96] rounded-lg hover:bg-[#0A4A7A] active:bg-[#083A6A] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap transition-colors"
+                      className="self-stretch px-4 py-2 text-sm font-semibold text-white bg-[#0D9488] rounded-lg hover:bg-[#0F766E] active:bg-[#115E59] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap transition-colors"
                     >
                       {savingRemarks[call.id] ? (
                         <span className="flex items-center gap-1">
@@ -793,7 +826,7 @@ const HospitalDashboard: React.FC = () => {
                     navigate("/dashboard/overview");
                     setActiveTab("overview");
                   }}
-                  className="px-4 py-2 text-sm font-semibold text-white bg-[#0D5A96] rounded-lg hover:bg-[#0A4A7A] active:bg-[#083A6A] cursor-pointer transition-colors"
+                  className="px-4 py-2 text-sm font-semibold text-white bg-[#0D9488] rounded-lg hover:bg-[#0F766E] active:bg-[#115E59] cursor-pointer transition-colors"
                 >
                   Add in Overview
                 </button>

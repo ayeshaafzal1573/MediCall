@@ -688,7 +688,7 @@ const ReportingDashboard: React.FC = () => {
 
       {loading ? (
         <div className="p-12 text-center">
-          <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <div className="w-12 h-12 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-gray-600">Loading call logs...</p>
         </div>
       ) : sortedCallLogs.length === 0 ? (
@@ -758,14 +758,14 @@ const ReportingDashboard: React.FC = () => {
                       call.status === "PENDING"
                         ? "bg-amber-50 text-amber-800 border-amber-100"
                         : call.status === "IN_PROGRESS"
-                          ? "bg-blue-50 text-blue-800 border-blue-100"
+                          ? "bg-teal-50 text-teal-800 border-teal-100"
                           : "bg-emerald-50 text-emerald-800 border-emerald-100"
                     }`}>
                       <span className={`w-1.5 h-1.5 rounded-full ${
                         call.status === "PENDING"
                           ? "bg-amber-500 animate-pulse"
                           : call.status === "IN_PROGRESS"
-                            ? "bg-blue-500 animate-pulse"
+                            ? "bg-teal-500 animate-pulse"
                             : "bg-emerald-500"
                       }`} />
                       {call.status === "PENDING"
@@ -910,7 +910,7 @@ const ReportingDashboard: React.FC = () => {
           {/* Tab-specific filters and content */}
           {activeTab !== "calls" && (
             <div className="relative group">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-blue-500 transition-colors duration-200 pointer-events-none" />
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-teal-500 transition-colors duration-200 pointer-events-none" />
               <input
                 type="text"
                 placeholder={
@@ -920,7 +920,7 @@ const ReportingDashboard: React.FC = () => {
                 }
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-12 rounded-2xl border border-slate-200 bg-white/90 pl-12 pr-4 text-sm text-slate-700 placeholder:text-slate-400 shadow-sm transition-all duration-200 outline-none hover:border-slate-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 focus:shadow-md"
+                className="w-full h-12 rounded-2xl border border-slate-200 bg-white/90 pl-12 pr-4 text-sm text-slate-700 placeholder:text-slate-400 shadow-sm transition-all duration-200 outline-none hover:border-slate-300 focus:border-teal-500 focus:ring-4 focus:ring-teal-100 focus:shadow-md"
               />
             </div>
           )}
@@ -930,7 +930,7 @@ const ReportingDashboard: React.FC = () => {
           renderCallLogsTab()
         ) : loading ? (
           <div className="p-12 text-center">
-            <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <div className="w-12 h-12 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
             <p className="text-gray-600">Loading data...</p>
           </div>
         ) : activeTab === "activity" ? (
@@ -970,7 +970,7 @@ const ReportingDashboard: React.FC = () => {
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`px-2 py-1 text-xs font-medium rounded-full ${
                         log.user.role === "ADMIN" ? "bg-red-100 text-red-800"
-                          : log.user.role === "HON" || log.user.role === "HN" ? "bg-blue-100 text-blue-800"
+                          : log.user.role === "HON" || log.user.role === "HN" ? "bg-teal-100 text-teal-800"
                             : "bg-green-100 text-green-800"
                       }`}>
                         {log.user.roleRef?.name || log.user.role.replace(/_/g, " ")}
@@ -1061,7 +1061,7 @@ const ReportingDashboard: React.FC = () => {
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-full bg-blue-100 text-blue-600">
+                <div className="p-2.5 rounded-full bg-teal-100 text-teal-600">
                   <Download className="w-5 h-5" />
                 </div>
                 <div>
@@ -1097,7 +1097,7 @@ const ReportingDashboard: React.FC = () => {
                       setSelectedColumns(CALL_LOG_COLUMNS.map((c) => c.key));
                     }
                   }}
-                  className="text-sm text-blue-600 hover:text-blue-800 font-medium cursor-pointer"
+                  className="text-sm text-teal-600 hover:text-teal-800 font-medium cursor-pointer"
                 >
                   {selectedColumns.length === CALL_LOG_COLUMNS.length
                     ? "Deselect All"
@@ -1114,7 +1114,7 @@ const ReportingDashboard: React.FC = () => {
                     <div
                       className={`w-5 h-5 rounded flex items-center justify-center border transition-colors ${
                         selectedColumns.includes(col.key)
-                          ? "bg-blue-600 border-blue-600 text-white"
+                          ? "bg-teal-600 border-teal-600 text-white"
                           : "border-slate-300 bg-white"
                       }`}
                     >
@@ -1162,7 +1162,7 @@ const ReportingDashboard: React.FC = () => {
                   setPendingExportType(null);
                 }}
                 disabled={selectedColumns.length === 0}
-                className="px-4 py-2 text-sm font-semibold text-white bg-[#0D5A96] rounded-lg hover:bg-[#0A4A7A] active:bg-[#083A6A] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                className="px-4 py-2 text-sm font-semibold text-white bg-[#0D9488] rounded-lg hover:bg-[#0F766E] active:bg-[#115E59] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
               >
                 Export {pendingExportType === "excel" ? "Excel" : "PDF"}
               </button>

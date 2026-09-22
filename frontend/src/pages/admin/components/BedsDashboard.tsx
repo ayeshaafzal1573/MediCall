@@ -560,7 +560,7 @@ const BedsDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={() => setShowCreateModal(true)}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
@@ -568,7 +568,7 @@ const BedsDashboard: React.FC = () => {
               </button>
               <button
                 onClick={handleExportExcel}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
@@ -576,7 +576,7 @@ const BedsDashboard: React.FC = () => {
               </button>
               <button
                 onClick={handleExportPDF}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
@@ -584,7 +584,7 @@ const BedsDashboard: React.FC = () => {
               </button>
               <button
                 onClick={handleImportExcel}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
@@ -595,7 +595,7 @@ const BedsDashboard: React.FC = () => {
           <div className="flex justify-end mb-4">
             <button
               onClick={downloadBedsTemplate}
-              className="text-sm text-[#0D5A96] hover:underline cursor-pointer"
+              className="text-sm text-[#0D9488] hover:underline cursor-pointer"
             >
               Download Import Template
             </button>
@@ -609,14 +609,14 @@ const BedsDashboard: React.FC = () => {
               placeholder="Search beds by port ID, type, device, or room..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent"
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] focus:border-transparent"
             />
           </div>
         </div>
 
         {loading ? (
           <div className="p-12 text-center">
-            <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <div className="w-12 h-12 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
             <p className="text-gray-600">Loading beds...</p>
           </div>
         ) : (
@@ -739,7 +739,7 @@ const BedsDashboard: React.FC = () => {
                       <span
                         className={`px-2 py-1 text-xs font-medium rounded-full ${
                           bed.portType === "BED"
-                            ? "bg-blue-100 text-blue-800"
+                            ? "bg-teal-100 text-teal-800"
                             : "bg-purple-100 text-purple-800"
                         }`}
                       >
@@ -757,7 +757,7 @@ const BedsDashboard: React.FC = () => {
                           bed.device?.roomId &&
                           bed.roomId !== bed.device.roomId && (
                             <span
-                              className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 cursor-help"
+                              className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-teal-100 text-teal-800 cursor-help"
                               title="This bed uses a device from another room"
                             >
                               Shared
@@ -780,7 +780,7 @@ const BedsDashboard: React.FC = () => {
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => openEditModal(bed)}
-                          className="text-blue-600 hover:text-blue-900 cursor-pointer"
+                          className="text-teal-600 hover:text-teal-900 cursor-pointer"
                           title="Edit"
                         >
                           <Edit className="w-4 h-4" />
@@ -912,7 +912,7 @@ const BedsDashboard: React.FC = () => {
                     })
                   }
                   disabled={!formData.deviceId}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] disabled:bg-gray-100"
                 >
                   {[1, 2, 3, 4, 5, 6].map((portNum) => {
                     const selectedDevice = devices.find(
@@ -945,7 +945,7 @@ const BedsDashboard: React.FC = () => {
                       portType: e.target.value as "BED" | "TOILET",
                     })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                 >
                   <option value="BED">BED</option>
                   <option value="TOILET">TOILET</option>
@@ -964,7 +964,7 @@ const BedsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, displayName: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                   placeholder="e.g., Bed 1, Main Toilet"
                 />
               </div>
@@ -980,7 +980,7 @@ const BedsDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleCreateBed}
-                  style={{ backgroundColor: "#4F90C0" }}
+                  style={{ backgroundColor: "#0F766E" }}
                   className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
                   Add Bed
@@ -1104,7 +1104,7 @@ const BedsDashboard: React.FC = () => {
                     })
                   }
                   disabled={!formData.deviceId}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] disabled:bg-gray-100"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] disabled:bg-gray-100"
                 >
                   {[1, 2, 3, 4, 5, 6].map((portNum) => {
                     const selectedDevice = devices.find(
@@ -1138,7 +1138,7 @@ const BedsDashboard: React.FC = () => {
                       portType: e.target.value as "BED" | "TOILET",
                     })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                 >
                   <option value="BED">BED</option>
                   <option value="TOILET">TOILET</option>
@@ -1154,7 +1154,7 @@ const BedsDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, displayName: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                 />
               </div>
               <div className="flex justify-end gap-3 pt-4">
@@ -1170,7 +1170,7 @@ const BedsDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleUpdateBed}
-                  style={{ backgroundColor: "#4F90C0" }}
+                  style={{ backgroundColor: "#0F766E" }}
                   className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
                   Update Bed
@@ -1195,7 +1195,7 @@ const BedsDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={confirmDelete}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Yes
@@ -1205,7 +1205,7 @@ const BedsDashboard: React.FC = () => {
                   setShowDeleteModal(false);
                   setBedToDelete(null);
                 }}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="flex-1 px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 No
@@ -1224,7 +1224,7 @@ const BedsDashboard: React.FC = () => {
             <div className="flex justify-end">
               <button
                 onClick={() => setShowErrorModal(false)}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 OK

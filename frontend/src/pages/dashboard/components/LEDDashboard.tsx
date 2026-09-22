@@ -667,12 +667,12 @@ const LEDDashboard: React.FC = () => {
               Nurse Call Monitor
             </div>
             {(user?.role === "HN" || user?.role === "SNI") && user?.stationAssignments?.[0] && currentStation && (
-              <div className="text-sm font-semibold text-[#4F90C0] mt-0.5">
+              <div className="text-sm font-semibold text-[#0F766E] mt-0.5">
                 {currentStation.name}
               </div>
             )}
             {user?.role === "HON" && (
-              <div className="text-sm font-semibold text-[#4F90C0] mt-0.5">
+              <div className="text-sm font-semibold text-[#0F766E] mt-0.5">
                 All Wards
               </div>
             )}
@@ -766,19 +766,19 @@ const LEDDashboard: React.FC = () => {
           </div>
 
           {/* Completion Rate Card */}
-          <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 shadow-sm border border-blue-200">
+          <div className="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 shadow-sm border border-teal-200">
             <div className="flex items-center justify-center mb-2.5">
-              <div className="flex items-center gap-2 text-blue-600">
+              <div className="flex items-center gap-2 text-teal-600">
                 <Activity className="w-4 h-4" />
                 <span className="text-xs font-semibold uppercase tracking-wide">
                   Completion
                 </span>
               </div>
             </div>
-            <div className="text-3xl font-bold text-blue-600 mb-1.5 text-center">
+            <div className="text-3xl font-bold text-teal-600 mb-1.5 text-center">
               {completionRate.toFixed(0)}%
             </div>
-            <div className="text-xs text-blue-700 font-medium text-center">
+            <div className="text-xs text-teal-700 font-medium text-center">
               Today
             </div>
           </div>
@@ -872,7 +872,7 @@ const LEDDashboard: React.FC = () => {
                       onClick={() => setActiveTab(station.id)}
                       style={
                         activeTab === station.id
-                          ? { backgroundColor: "#4F90C0" }
+                          ? { backgroundColor: "#0F766E" }
                           : {}
                       }
                       className={`px-4 py-2 rounded-lg font-semibold transition-all cursor-pointer shadow-sm text-sm ${activeTab === station.id
@@ -901,7 +901,7 @@ const LEDDashboard: React.FC = () => {
           <div className="flex flex-col items-center justify-center h-64 bg-white rounded-xl shadow-sm">
             <div
               className="w-12 h-12 border-4 rounded-full animate-spin mb-4"
-              style={{ borderColor: "#4F90C0", borderTopColor: "transparent" }}
+              style={{ borderColor: "#0F766E", borderTopColor: "transparent" }}
             ></div>
             <p className="text-gray-600">Loading active calls...</p>
           </div>
@@ -1007,7 +1007,7 @@ const LEDDashboard: React.FC = () => {
                     {/* Bed number instead of room number/name */}
                     <div
                       className="text-xl font-bold mb-2 whitespace-normal break-words leading-tight"
-                      style={{ color: "#4F90C0" }}
+                      style={{ color: "#0F766E" }}
                     >
                       {display.portDisplayName
                         ? display.portDisplayName

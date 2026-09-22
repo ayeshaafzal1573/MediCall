@@ -4,7 +4,7 @@ import html2canvas from "html2canvas";
 import type { CallEvent } from "../types";
 import type { ChartImage } from "./chartGenerator";
 
-const BUTTON_COLOR = "#4F90C0"; // rgb(79, 144, 192)
+const BUTTON_COLOR = "#0F766E"; // rgb(79, 144, 192)
 
 /**
  * Export Overview Dashboard data to PDF

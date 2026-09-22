@@ -313,7 +313,7 @@ const DevicesDashboard: React.FC = () => {
       case "AP_MODE":
         return "bg-yellow-100 text-yellow-800";
       case "CONNECTING":
-        return "bg-blue-100 text-blue-800";
+        return "bg-teal-100 text-teal-800";
       default:
         return "bg-gray-100 text-gray-800";
     }
@@ -397,11 +397,11 @@ const DevicesDashboard: React.FC = () => {
               <p className="text-sm text-gray-600">
                 Manage nurse calling devices
               </p>
-              <p className="text-xs text-blue-600 mt-1">
+              <p className="text-xs text-teal-600 mt-1">
                 💡 To assign rooms to devices, go to{" "}
                 <button
                   onClick={() => navigate("/dashboard/beds")}
-                  className="font-bold underline hover:text-blue-800 cursor-pointer"
+                  className="font-bold underline hover:text-teal-800 cursor-pointer"
                 >
                   Beds Management
                 </button>{" "}
@@ -411,7 +411,7 @@ const DevicesDashboard: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={() => setShowCreateModal(true)}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
@@ -419,7 +419,7 @@ const DevicesDashboard: React.FC = () => {
               </button>
               <button
                 onClick={handleExportExcel}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
@@ -427,7 +427,7 @@ const DevicesDashboard: React.FC = () => {
               </button>
               <button
                 onClick={handleExportPDF}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
@@ -435,7 +435,7 @@ const DevicesDashboard: React.FC = () => {
               </button>
               <button
                 onClick={handleImportExcel}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
@@ -446,7 +446,7 @@ const DevicesDashboard: React.FC = () => {
           <div className="flex justify-end mb-4">
             <button
               onClick={downloadDevicesTemplate}
-              className="text-sm text-[#0D5A96] hover:underline cursor-pointer"
+              className="text-sm text-[#0D9488] hover:underline cursor-pointer"
             >
               Download Import Template
             </button>
@@ -460,14 +460,14 @@ const DevicesDashboard: React.FC = () => {
               placeholder="Search by device ID or room number..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96] focus:border-transparent"
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488] focus:border-transparent"
             />
           </div>
         </div>
 
         {loading ? (
           <div className="p-12 text-center">
-            <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <div className="w-12 h-12 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
             <p className="text-gray-600">Loading devices...</p>
           </div>
         ) : sortedData.length === 0 ? (
@@ -578,7 +578,7 @@ const DevicesDashboard: React.FC = () => {
                               port.roomId !== device.roomId,
                           ) && (
                             <span
-                              className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 cursor-help"
+                              className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-teal-100 text-teal-800 cursor-help"
                               title="This device serves multiple rooms"
                             >
                               Shared
@@ -622,7 +622,7 @@ const DevicesDashboard: React.FC = () => {
                       <div className="flex items-center gap-3">
                         <button
                           onClick={() => handleDeviceClick(device)}
-                          className="text-[#0D5A96] hover:text-[#0a4a7a] flex items-center gap-1 cursor-pointer"
+                          className="text-[#0D9488] hover:text-[#0F766E] flex items-center gap-1 cursor-pointer"
                           title="Control Device"
                         >
                           <Settings className="w-4 h-4" />
@@ -630,7 +630,7 @@ const DevicesDashboard: React.FC = () => {
                         </button>
                         <button
                           onClick={() => handleEditClick(device)}
-                          className="text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
+                          className="text-teal-600 hover:text-teal-800 flex items-center gap-1 cursor-pointer"
                           title="Edit Device"
                         >
                           <Edit className="w-4 h-4" />
@@ -710,7 +710,7 @@ const DevicesDashboard: React.FC = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, deviceId: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D5A96]"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D9488]"
                   placeholder="e.g., NCSABCDE or D-201"
                 />
               </div>
@@ -773,7 +773,7 @@ const DevicesDashboard: React.FC = () => {
                     setFormData({ ...formData, totalPorts: numVal });
                     setPortError("");
                   }}
-                  className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-[#0D5A96] ${portError ? "border-red-500" : "border-gray-300"
+                  className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-[#0D9488] ${portError ? "border-red-500" : "border-gray-300"
                     }`}
                   placeholder="1-6"
                 />
@@ -799,7 +799,7 @@ const DevicesDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleCreateDevice}
-                  style={{ backgroundColor: "#4F90C0" }}
+                  style={{ backgroundColor: "#0F766E" }}
                   className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
                   Add Device
@@ -867,7 +867,7 @@ const DevicesDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleAssignRoom}
-                  style={{ backgroundColor: "#4F90C0" }}
+                  style={{ backgroundColor: "#0F766E" }}
                   className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
                   Assign Room
@@ -961,7 +961,7 @@ const DevicesDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleUpdateDevice}
-                  style={{ backgroundColor: "#4F90C0" }}
+                  style={{ backgroundColor: "#0F766E" }}
                   className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer text-sm"
                 >
                   Save Changes
@@ -1027,7 +1027,7 @@ const DevicesDashboard: React.FC = () => {
             <div className="flex justify-end">
               <button
                 onClick={() => setShowErrorModal(false)}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 OK

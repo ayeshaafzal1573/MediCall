@@ -36,7 +36,7 @@ export const OutlierToggle: React.FC<OutlierToggleProps> = ({
         type="checkbox"
         checked={local}
         onChange={handleChange}
-        className="h-4 w-4 rounded border-slate-300 text-[#4F90C0] focus:ring-[#4F90C0]"
+        className="h-4 w-4 rounded border-slate-300 text-[#0F766E] focus:ring-[#0F766E]"
       />
       <span>Exclude calls &gt; 10 min from averages</span>
     </label>

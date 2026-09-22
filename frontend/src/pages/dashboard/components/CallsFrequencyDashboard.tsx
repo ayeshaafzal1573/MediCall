@@ -248,7 +248,7 @@ const CallsFrequencyDashboard: React.FC = () => {
             <>
               <button
                 onClick={() => exportCallsFrequencyToExcel(data)}
-                style={{ backgroundColor: "#4F90C0" }}
+                style={{ backgroundColor: "#0F766E" }}
                 className="px-4 py-2 text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
@@ -267,10 +267,10 @@ const CallsFrequencyDashboard: React.FC = () => {
         >
           <div className="bg-white rounded-lg shadow p-6">
             <div className="flex items-center justify-between mb-2">
-              <Bell className="w-8 h-8 text-blue-500" />
+              <Bell className="w-8 h-8 text-teal-500" />
             </div>
             <p className="text-sm text-gray-600">Total Calls</p>
-            <p className="text-3xl font-bold text-blue-600 mt-2">
+            <p className="text-3xl font-bold text-teal-600 mt-2">
               {shiftTotals.total}
             </p>
             <p className="text-xs text-gray-500 mt-1">All shifts combined</p>
@@ -316,7 +316,7 @@ const CallsFrequencyDashboard: React.FC = () => {
 
       {loading ? (
         <div className="bg-white rounded-lg shadow p-12 text-center">
-          <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <div className="w-12 h-12 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-gray-600">Loading call frequency data...</p>
         </div>
       ) : data ? (
@@ -508,7 +508,7 @@ const CallsFrequencyDashboard: React.FC = () => {
                 onClick={() => setSelectedShift("total")}
                 style={
                   selectedShift === "total"
-                    ? { backgroundColor: "#4F90C0" }
+                    ? { backgroundColor: "#0F766E" }
                     : {}
                 }
                 className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "total"
@@ -522,7 +522,7 @@ const CallsFrequencyDashboard: React.FC = () => {
                 onClick={() => setSelectedShift("morning")}
                 style={
                   selectedShift === "morning"
-                    ? { backgroundColor: "#4F90C0" }
+                    ? { backgroundColor: "#0F766E" }
                     : {}
                 }
                 className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "morning"
@@ -536,7 +536,7 @@ const CallsFrequencyDashboard: React.FC = () => {
                 onClick={() => setSelectedShift("evening")}
                 style={
                   selectedShift === "evening"
-                    ? { backgroundColor: "#4F90C0" }
+                    ? { backgroundColor: "#0F766E" }
                     : {}
                 }
                 className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "evening"
@@ -550,7 +550,7 @@ const CallsFrequencyDashboard: React.FC = () => {
                 onClick={() => setSelectedShift("night")}
                 style={
                   selectedShift === "night"
-                    ? { backgroundColor: "#4F90C0" }
+                    ? { backgroundColor: "#0F766E" }
                     : {}
                 }
                 className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer ${selectedShift === "night"
@@ -583,7 +583,7 @@ const CallsFrequencyDashboard: React.FC = () => {
                     placeholder="Search across all columns..."
                     value={globalSearch}
                     onChange={(e) => setGlobalSearch(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:border-blue-400 focus:ring-1 focus:ring-blue-100 outline-none"
+                    className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:border-teal-400 focus:ring-1 focus:ring-teal-100 outline-none"
                   />
                   <svg className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -641,7 +641,7 @@ const CallsFrequencyDashboard: React.FC = () => {
                         <td className="px-4 py-3 whitespace-nowrap text-sm text-center font-bold text-gray-900">
                           {trend.total}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-center font-bold text-blue-600">
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-center font-bold text-teal-600">
                           {trend.morningPercent}%
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-sm text-center font-bold text-orange-600">
@@ -673,7 +673,7 @@ const CallsFrequencyDashboard: React.FC = () => {
                           0,
                         )}
                       </td>
-                      <td className="px-4 py-3 text-sm text-center font-bold text-blue-600">
+                      <td className="px-4 py-3 text-sm text-center font-bold text-teal-600">
                         {(() => {
                           const total = data.trends.reduce(
                             (sum, t) => sum + t.morning + t.evening + t.night,

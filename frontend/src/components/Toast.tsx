@@ -39,7 +39,7 @@ const Toast: React.FC<ToastProps> = ({
       case "warning":
         return "bg-yellow-600";
       case "info":
-        return "bg-blue-600";
+        return "bg-teal-600";
       default:
         return "bg-gray-600";
     }

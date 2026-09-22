@@ -169,7 +169,7 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
         className={`flex min-h-[42px] w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-left text-sm font-semibold text-slate-700 shadow-2xs transition-all duration-200 ${disabled
             ? "cursor-not-allowed bg-slate-50 text-slate-400"
             : "cursor-pointer hover:bg-slate-50"
-          } ${isOpen ? "ring-2 ring-[#4F90C0]/30" : ""}`}
+          } ${isOpen ? "ring-2 ring-[#0F766E]/30" : ""}`}
       >
         <div className="flex-1 truncate">
           {selectedOption ? (
@@ -213,7 +213,7 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Search..."
-                className="w-full rounded-xl border border-slate-200 py-2 pl-8 pr-3 text-sm outline-none transition-all focus:border-[#4F90C0] focus:ring-2 focus:ring-[#4F90C0]/20"
+                className="w-full rounded-xl border border-slate-200 py-2 pl-8 pr-3 text-sm outline-none transition-all focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20"
               />
             </div>
           </div>
@@ -233,7 +233,7 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                     handleSelect(option.value);
                   }}
                   className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors ${option.value === value
-                      ? "bg-blue-50/70 font-semibold text-blue-800"
+                      ? "bg-teal-50/70 font-semibold text-teal-800"
                       : "text-slate-600 hover:bg-slate-50"
                     }`}
                 >
@@ -246,7 +246,7 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                     )}
                   </div>
                   {option.value === value && (
-                    <Check className="h-4 w-4 shrink-0 text-[#4F90C0] stroke-[3]" />
+                    <Check className="h-4 w-4 shrink-0 text-[#0F766E] stroke-[3]" />
                   )}
                 </button>
               ))

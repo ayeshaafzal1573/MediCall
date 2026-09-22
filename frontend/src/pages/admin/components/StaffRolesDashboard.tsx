@@ -198,7 +198,7 @@ const RolesDashboard: React.FC = () => {
             resetForm();
             setShowCreateModal(true);
           }}
-          className="px-4 py-2 bg-[#4F90C0] text-white rounded-lg text-sm font-medium hover:opacity-90 transition-all flex items-center gap-2 cursor-pointer"
+          className="px-4 py-2 bg-[#0F766E] text-white rounded-lg text-sm font-medium hover:opacity-90 transition-all flex items-center gap-2 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           Add New Role
@@ -214,7 +214,7 @@ const RolesDashboard: React.FC = () => {
             placeholder="Search by role name or code..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#4F90C0] focus:border-transparent transition-all"
+            className="w-full pl-10 pr-4 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E] focus:border-transparent transition-all"
           />
         </div>
       </div>
@@ -265,7 +265,7 @@ const RolesDashboard: React.FC = () => {
                 <tr>
                   <td colSpan={7} className="px-6 py-12 text-center">
                     <div className="flex justify-center flex-col items-center gap-3">
-                      <div className="w-8 h-8 border-2 border-[#4F90C0] border-t-transparent rounded-full animate-spin"></div>
+                      <div className="w-8 h-8 border-2 border-[#0F766E] border-t-transparent rounded-full animate-spin"></div>
                       <p className="text-sm text-gray-500 font-medium">
                         Loading roles...
                       </p>
@@ -312,7 +312,7 @@ const RolesDashboard: React.FC = () => {
                       <div className="flex items-center gap-2">
                         <div className="w-12 bg-gray-100 rounded-full h-1.5 overflow-hidden">
                           <div
-                            className="bg-[#4F90C0] h-full"
+                            className="bg-[#0F766E] h-full"
                             style={{
                               width: `${Math.min(role.accessLevel, 100)}%`,
                             }}
@@ -326,7 +326,7 @@ const RolesDashboard: React.FC = () => {
                     <td className="px-6 py-4">
                       <div className="flex flex-wrap gap-1">
                         {role.canAccessAllStations && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-teal-50 text-teal-700 border border-teal-100">
                             All Wards
                           </span>
                         )}
@@ -351,7 +351,7 @@ const RolesDashboard: React.FC = () => {
                         <button
                           onClick={() => openEditModal(role)}
                           disabled={role.code === "ADMIN"}
-                          className={`p-1 rounded-md border border-transparent transition-colors ${role.code === "ADMIN" ? "text-gray-300 cursor-not-allowed" : "text-gray-400 hover:text-[#4F90C0] hover:bg-white hover:border-gray-200 cursor-pointer"}`}
+                          className={`p-1 rounded-md border border-transparent transition-colors ${role.code === "ADMIN" ? "text-gray-300 cursor-not-allowed" : "text-gray-400 hover:text-[#0F766E] hover:bg-white hover:border-gray-200 cursor-pointer"}`}
                           title={
                             role.code === "ADMIN"
                               ? "Admin Role Locked"
@@ -396,7 +396,7 @@ const RolesDashboard: React.FC = () => {
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transform transition-all">
               <div className="mt-2 p-6 flex items-center justify-between border-b border-gray-100">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 bg-blue-50 text-[#4F90C0] rounded-xl">
+                  <div className="p-2 bg-teal-50 text-[#0F766E] rounded-xl">
                     <Shield className="w-6 h-6" />
                   </div>
                   <div>
@@ -424,7 +424,7 @@ const RolesDashboard: React.FC = () => {
                     </label>
                     <input
                       type="text"
-                      className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#4F90C0] focus:border-transparent transition-all"
+                      className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E] focus:border-transparent transition-all"
                       placeholder="e.g. NURSE"
                       value={formData.code}
                       onChange={(e) =>
@@ -440,7 +440,7 @@ const RolesDashboard: React.FC = () => {
                       Access Level <span className="text-red-500">*</span>
                     </label>
                     <select
-                      className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#4F90C0] focus:border-transparent transition-all cursor-pointer"
+                      className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E] focus:border-transparent transition-all cursor-pointer"
                       value={formData.accessLevel}
                       onChange={(e) =>
                         setFormData({
@@ -469,7 +469,7 @@ const RolesDashboard: React.FC = () => {
                   </label>
                   <input
                     type="text"
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#4F90C0] focus:border-transparent transition-all"
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E] focus:border-transparent transition-all"
                     placeholder="e.g. Registered Nurse"
                     value={formData.name}
                     onChange={(e) =>
@@ -484,7 +484,7 @@ const RolesDashboard: React.FC = () => {
                   </label>
                   <textarea
                     rows={2}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#4F90C0] focus:border-transparent transition-all resize-none"
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E] focus:border-transparent transition-all resize-none"
                     placeholder="Briefly describe the responsibilities of this role..."
                     value={formData.description}
                     onChange={(e) =>
@@ -560,7 +560,7 @@ const RolesDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleCreateRole}
-                  className="flex-1 px-4 py-2.5 bg-[#4F90C0] text-white rounded-xl text-sm font-semibold hover:opacity-90 shadow-md shadow-blue-200 transition-all cursor-pointer"
+                  className="flex-1 px-4 py-2.5 bg-[#0F766E] text-white rounded-xl text-sm font-semibold hover:opacity-90 shadow-md shadow-teal-200 transition-all cursor-pointer"
                 >
                   Create Role
                 </button>
@@ -573,7 +573,7 @@ const RolesDashboard: React.FC = () => {
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transform transition-all">
               <div className="mt-2 p-6 flex items-center justify-between border-b border-gray-100">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 bg-blue-50 text-[#4F90C0] rounded-xl">
+                  <div className="p-2 bg-teal-50 text-[#0F766E] rounded-xl">
                     <Edit className="w-6 h-6" />
                   </div>
                   <div>
@@ -599,13 +599,13 @@ const RolesDashboard: React.FC = () => {
                     <label className="block text-sm font-semibold text-gray-700 mb-1.5">
                       Role{" "}
                       {selectedRole.isSystemRole && (
-                        <Lock className="inline w-3 h-3 text-[#4F90C0] ml-1" />
+                        <Lock className="inline w-3 h-3 text-[#0F766E] ml-1" />
                       )}
                     </label>
                     <input
                       type="text"
                       disabled={selectedRole.isSystemRole}
-                      className={`w-full px-4 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#4F90C0] focus:border-transparent transition-all ${
+                      className={`w-full px-4 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E] focus:border-transparent transition-all ${
                         selectedRole.isSystemRole
                           ? "bg-gray-100 text-gray-500 border-gray-200 cursor-not-allowed"
                           : "bg-gray-50 border-gray-200"
@@ -624,7 +624,7 @@ const RolesDashboard: React.FC = () => {
                       Access Level <span className="text-red-500">*</span>
                     </label>
                     <select
-                      className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#4F90C0] focus:border-transparent transition-all cursor-pointer"
+                      className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E] focus:border-transparent transition-all cursor-pointer"
                       value={formData.accessLevel}
                       onChange={(e) =>
                         setFormData({
@@ -653,7 +653,7 @@ const RolesDashboard: React.FC = () => {
                   </label>
                   <input
                     type="text"
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#4F90C0] focus:border-transparent transition-all"
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E] focus:border-transparent transition-all"
                     value={formData.name}
                     onChange={(e) =>
                       setFormData({ ...formData, name: e.target.value })
@@ -667,7 +667,7 @@ const RolesDashboard: React.FC = () => {
                   </label>
                   <textarea
                     rows={2}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#4F90C0] focus:border-transparent transition-all resize-none"
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E] focus:border-transparent transition-all resize-none"
                     value={formData.description}
                     onChange={(e) =>
                       setFormData({ ...formData, description: e.target.value })
@@ -742,7 +742,7 @@ const RolesDashboard: React.FC = () => {
                 </button>
                 <button
                   onClick={handleUpdateRole}
-                  className="flex-1 px-4 py-2.5 bg-[#4F90C0] text-white rounded-xl text-sm font-semibold hover:opacity-90 shadow-md shadow-blue-200 transition-all cursor-pointer"
+                  className="flex-1 px-4 py-2.5 bg-[#0F766E] text-white rounded-xl text-sm font-semibold hover:opacity-90 shadow-md shadow-teal-200 transition-all cursor-pointer"
                 >
                   Save Changes
                 </button>
@@ -787,7 +787,7 @@ const RolesDashboard: React.FC = () => {
                   </button>
                   <button
                     onClick={handleDeleteRole}
-                    className="flex-1 px-4 py-2.5 bg-[#4F90C0] text-white rounded-xl text-sm font-semibold hover:opacity-90 shadow-md shadow-blue-200 transition-all cursor-pointer"
+                    className="flex-1 px-4 py-2.5 bg-[#0F766E] text-white rounded-xl text-sm font-semibold hover:opacity-90 shadow-md shadow-teal-200 transition-all cursor-pointer"
                   >
                     Delete Role
                   </button>

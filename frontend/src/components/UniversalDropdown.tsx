@@ -20,7 +20,7 @@ type UniversalDropdownProps = {
 };
 
 const dropdownButtonClass =
-  "flex min-h-[42px] w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs transition-all duration-200 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#4F90C0]/30 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
+  "flex min-h-[42px] w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs transition-all duration-200 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#0F766E]/30 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
 
 export const UniversalDropdown: React.FC<UniversalDropdownProps> = ({
   label,
@@ -161,7 +161,7 @@ export const UniversalDropdown: React.FC<UniversalDropdownProps> = ({
           {summary()}
         </span>
         {selected.length > 0 && (
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#4F90C0] text-[10px] font-bold text-white">
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0F766E] text-[10px] font-bold text-white">
             {selected.length}
           </span>
         )}
@@ -203,7 +203,7 @@ export const UniversalDropdown: React.FC<UniversalDropdownProps> = ({
                   onMouseDown={(event) => handleItem(event, item.id)}
                   className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors ${
                     selectedItem
-                      ? "bg-blue-50/70 font-semibold text-blue-800"
+                      ? "bg-teal-50/70 font-semibold text-teal-800"
                       : "text-slate-600 hover:bg-slate-50"
                   }`}
                 >
@@ -211,7 +211,7 @@ export const UniversalDropdown: React.FC<UniversalDropdownProps> = ({
                     <div
                       className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition-colors ${
                         selectedItem
-                          ? "border-[#4F90C0] bg-[#4F90C0]"
+                          ? "border-[#0F766E] bg-[#0F766E]"
                           : "border-slate-300 bg-white"
                       }`}
                     >
@@ -240,7 +240,7 @@ export const UniversalDropdown: React.FC<UniversalDropdownProps> = ({
                 event.stopPropagation();
                 setTempSelected(items.map((item) => item.id));
               }}
-              className="flex-1 rounded-xl bg-blue-50/50 px-3 py-2 text-xs font-bold text-[#4F90C0] transition-colors hover:bg-blue-50"
+              className="flex-1 rounded-xl bg-teal-50/50 px-3 py-2 text-xs font-bold text-[#0F766E] transition-colors hover:bg-teal-50"
             >
               Select All
             </button>
@@ -253,7 +253,7 @@ export const UniversalDropdown: React.FC<UniversalDropdownProps> = ({
                 onChange(tempSelected);
                 close();
               }}
-              className="flex-1 rounded-xl bg-[#4F90C0] px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-[#4F90C0]/90"
+              className="flex-1 rounded-xl bg-[#0F766E] px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0F766E]/90"
             >
               Done
             </button>

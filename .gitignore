@@ -1,6 +1,6 @@
 dashboard.jsx
 *.pdf
-*Images 
+*Images
 *.docx
 *.ino
 build/
@@ -11,3 +11,4 @@ build/
 dist/
 node_modules/
 nssm/
+.DS_Store
